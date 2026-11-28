@@ -196,6 +196,22 @@ If the model has `tools: true` and `thinking: true` and tolerates agentic use:
 - **Other agents**: Check `~/git/ai-dotfiles/configs/` for available agents
 - **[handle-think-EXTINTO 12/nov/2026] variants**: When deploying a `[handle-think-EXTINTO 12/nov/2026]` variant with a custom display name, prefix the name with 🧠 emoji
 
+## 7b. Modelos de pesos PRODUZIDOS LOCALMENTE (surgery/hand-built)
+
+Quando o GGUF não existe em hub (surgery, loop training-free, weights manuais),
+o registro usa o pattern de FONTE (estreado 28/nov com lfm3-loop-1.7b):
+1. MODELS dict baixa o ARQUIVO-FONTE oficial (ex.: Q8_0 do tuned) pra
+   `models/<grupo>/`, com sha256 anotado no comentário;
+2. scripts/<surgery>.sh no repo faz a transformação + o CHECK de exatidão +
+   imprime o sha256 do output (idempotente: se o output existe, exit 0);
+3. o case statement tem arm própria ANTES do `*)` que chama download_model +
+   surgery (o `*)` primeiro engole tudo);
+4. os 5 pontos de registro continuam obrigatórios (header, dict, Available,
+   case, show_sizes), e os scripts operacionais vivem vendoreados em
+   scripts/ com attribution no comentário do shell.
+Precedente completo: `lfm3-1.7b-loop` + `scripts/lfm3_loop_surgery.sh`
+(metodo vaultpls/LFM3-1.7B-Looped).
+
 ### 13. Commit
 
 ```bash
