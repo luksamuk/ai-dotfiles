@@ -1,0 +1,81 @@
+# -----------------------------------------------------------
+# LFM3 1.7B Looped - llama.cpp upstream (lfm3 arch; same binary serves the Heretic sibling)
+# Training-free depth-loop surgery on the OFFICIAL tuned Q8_0: layers 8-11 executed
+# twice, each pass at half residual step (post_attention_norm/post_ffw_norm x0.5 on
+# originals AND copies). 24 -> 28 layers, 1.97B params, 1.84 -> 2.10 GB Q8_0.
+# Method: vaultpls/LFM3-1.7B-Looped (scripts vendored in scripts/, surgery recipe in
+# scripts/lfm3_loop_surgery.sh). DAMPING EXACT verified: residual 0.00e+00 on all 16
+# window norms; base sha256 8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6
+# byte-exact vs HF LFS; looped sha256 a3d8c1e08c1ca8afcb54198d405579ea703eb629f872421d98d89954419d6f2b.
+# Weights are NOT a hub download: download-models.sh entry lfm3-1.7b-loop fetches the
+# official SOURCE Q8_0; scripts/lfm3_loop_surgery.sh builds + verifies the looped GGUF.
+# Deploy shape = sibling lane lfm3-1.7b for A/B parity: 262144 ctx, KV q4_0/q4_0,
+# -ngl 99, vendor samplers temp 0.1 / top_k 50 / repeat 1.1. Sibling Q8_0 measured
+# 4.14 GB peak @262K; this adds ~0.26 GB duplicate weights. Method author measured
+# decode ~11% slower, file ~14% larger, on an RTX 4070.
+# swap smoke: pt-BR fatorial OK (finish=length no cap 220; reasoning coerente, 62.6 t/s).
+# Tool probe PASSED through the swap route: get_weather -> finish_reason=tool_calls, args
+# city=Paris (JSON valido), 180 predicted tokens com thinking incluido. VRAM residida 4.2 GB
+# @262144 (5.17 GB total na 3050 com desktop).
+# Candidate lane: verdict = PPL/ARC A/B + code smoke vs sibling.
+# Decree 15/nov: no enable_thinking pin on new fragments - plain takes the template
+# default (LFM3 default(true), thinks); harness toggles per request via kwargs.
+# -----------------------------------------------------------
+lfm3-loop-1.7b:
+  name: "LFM3 1.7B Looped"
+  description: "LFM3 1.7B tuned with layers 8-11 executed twice at half residual step; training-free depth-loop candidate"
+  cmd: '${llama_server} --port ${PORT}
+    --model ${models_dir}/lfm3-1.7b/LFM3-1.7B-loop-8-11-Q8_0.gguf
+    --ctx-size 262144
+    --jinja
+    --parallel 1
+    --cache-type-k q4_0
+    --cache-type-v q4_0
+    --flash-attn on
+    -ngl 99
+    -b 2048
+    -ub 1024
+    --temp 0.1
+    --top-k 50
+    --repeat-penalty 1.1
+    --metrics
+  '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 0.1
+        top_k: 50
+  ttl: 900
+  health_check_timeout: 900
+  capabilities:
+    in:
+      - text
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 262144
+  metadata:
+    architecture: lfm3
+    parameters: 1972198656
+    embedding_length: 2048
+    context_length: 262144
+    quantization: Q8_0
+    size: ~2.10 GB
+    context: 262144
+    vram_usage: "~4.2 GB VRAM @262144"
+    kv_cache: q4_0/q4_0
+    source: "Cirurgia local training-free sobre LiquidAI/LFM3-1.7B-GGUF Q8_0 (sha byte-exato vs HF); metodo vaultpls/LFM3-1.7B-Looped, janela 8-11 repetida 2x com alpha 0.5; damping exato verificado"
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+  tags:
+    - think
+    - tools

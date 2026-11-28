@@ -128,6 +128,7 @@ ORIGINAL_ORDER = [
     "minicpm-ocr-1.0",          # ✅ Doc parse OCR (arch qwen35, mmproj 4x downsampler + DSpark draft acoplado) 28/out
     "minicpm-ocr-jev",          # ✅ OCR Jev scorer (decision CPU-only, arch qwen35 + pooling 3) 28/out
     "parakeet-tdt-0.6b-v3",     # ✅ ASR CPU-only (NVIDIA Parakeet TDT 0.6B v3) p/ o dicta do Kilo Code
+    "lfm3-loop-1.7b",           # ✅ 28/nov/2026 — candidato depth-loop: tuned oficial + janela 8-11 x2 alpha 0.5 (training-free, metodo vaultpls); A/B vs lfm3-1.7b pendente
     # "bonsai-27b",            # [APOSENTADO 12/nov/2026] — _disabled/ + epitaph (Bonsai-2 TPE ressuscitado como bonsai2-27b)
     # "saluki-27b",              # ✅ REATIVADO 12/nov — Underdog Saluki IQ2-mix, cafe, always-thinking; substitui o slot do Bonsai-2 TPE (re-aposentado: degenera com system >=4k, git history 5389e86)
                                # → REMOVIDO 12/nov/2026 PÓS-REATIVAÇÃO (dono, orçamento de disco p/ H3-Image oficial); recovery: hf download ConwayResearch/Underdog-Saluki-27B-1.0 (IQ2-mix + mmproj Q8_0), fragment em _disabled/

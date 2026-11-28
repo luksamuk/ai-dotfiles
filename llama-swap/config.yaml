@@ -864,6 +864,72 @@ models:
         - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
         - Não é TTS e não serve /v1/audio/speech
         - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
+# -----------------------------------------------------------
+# LFM3 1.7B Looped - llama.cpp upstream (lfm3 arch; same binary serves the Heretic sibling)
+# Training-free depth-loop surgery on the OFFICIAL tuned Q8_0: layers 8-11 executed
+# twice, each pass at half residual step (post_attention_norm/post_ffw_norm x0.5 on
+# originals AND copies). 24 -> 28 layers, 1.97B params, 1.84 -> 2.10 GB Q8_0.
+# Method: vaultpls/LFM3-1.7B-Looped (scripts vendored in scripts/, surgery recipe in
+# scripts/lfm3_loop_surgery.sh). DAMPING EXACT verified: residual 0.00e+00 on all 16
+# window norms; base sha256 8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6
+# byte-exact vs HF LFS; looped sha256 a3d8c1e08c1ca8afcb54198d405579ea703eb629f872421d98d89954419d6f2b.
+# Weights are NOT a hub download: download-models.sh entry lfm3-1.7b-loop fetches the
+# official SOURCE Q8_0; scripts/lfm3_loop_surgery.sh builds + verifies the looped GGUF.
+# Deploy shape = sibling lane lfm3-1.7b for A/B parity: 262144 ctx, KV q4_0/q4_0,
+# -ngl 99, vendor samplers temp 0.1 / top_k 50 / repeat 1.1. Sibling Q8_0 measured
+# 4.14 GB peak @262K; this adds ~0.26 GB duplicate weights. Method author measured
+# decode ~11% slower, file ~14% larger, on an RTX 4070.
+# swap smoke: pt-BR fatorial OK (finish=length no cap 220; reasoning coerente, 62.6 t/s).
+# Tool probe PASSED through the swap route: get_weather -> finish_reason=tool_calls, args
+# city=Paris (JSON valido), 180 predicted tokens com thinking incluido. VRAM residida 4.2 GB
+# @262144 (5.17 GB total na 3050 com desktop).
+# Candidate lane: verdict = PPL/ARC A/B + code smoke vs sibling.
+# Decree 15/nov: no enable_thinking pin on new fragments - plain takes the template
+# default (LFM3 default(true), thinks); harness toggles per request via kwargs.
+# -----------------------------------------------------------
+  lfm3-loop-1.7b:
+    name: "LFM3 1.7B Looped"
+    description: "LFM3 1.7B tuned with layers 8-11 executed twice at half residual step; training-free depth-loop candidate"
+    cmd: '${llama_server} --port ${PORT} --model ${models_dir}/lfm3-1.7b/LFM3-1.7B-loop-8-11-Q8_0.gguf --ctx-size 262144 --jinja --parallel 1 --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on -ngl 99 -b 2048 -ub 1024 --temp 0.1 --top-k 50 --repeat-penalty 1.1 --metrics '
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          temperature: 0.1
+          top_k: 50
+    ttl: 900
+    health_check_timeout: 900
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 262144
+    metadata:
+      architecture: lfm3
+      parameters: 1972198656
+      embedding_length: 2048
+      context_length: 262144
+      quantization: Q8_0
+      size: ~2.10 GB
+      context: 262144
+      vram_usage: "~4.2 GB VRAM @262144"
+      kv_cache: q4_0/q4_0
+      source: "Cirurgia local training-free sobre LiquidAI/LFM3-1.7B-GGUF Q8_0 (sha byte-exato vs HF); metodo vaultpls/LFM3-1.7B-Looped, janela 8-11 repetida 2x com alpha 0.5; damping exato verificado"
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+    tags:
+      - think
+      - tools
   d1-2b:
     name: Liquid d1-2B
     description: "System One decision model da LiquidAI (2B, familia lfm3, com encoder de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse) e candidato a juiz do laya-snake. CPU-only."
@@ -2032,6 +2098,7 @@ matrix:
     # tq3d: qwen3.5-4b-3d-coder  # APOSENTADO 12/nov/2026 (dono) — probe 2048 reprovado 2/7 + fidelidade multimodal nula; fragment _disabled/ + epitaph; restore no epitaph
     # nbe4: nemotron-bolt-e4b  # APOSENTADO 31/10/2026 (dono) — GGUFs (UD-Q4_K_XL 5.1G + dflash draft) deletados, fragment _disabled/; restore: re-download unsloth (GATED)
     lfm317: lfm3-1.7b  # ATIVO 27/out: LFM3 1.7B dual-mode (plain + [handle-think-EXTINTO 12/nov/2026]), slots 5x64K ~4.4GB na 3050. 30/out: entrou SEM var — solver tratava como exclusivo e cada FIM do pollard o despeja (ping-pong cravado no journal 30/out 14:53)
+    lfm3lp: lfm3-loop-1.7b  # 28/nov: candidato depth-loop (tuned oficial + janela 8-11 x2 alpha 0.5, training-free); eval A/B vs lfm317 pendente; var OBRIGATORIA (licao 30/out: sem var = exclusivo no solver = ping-pong)
     # sn9: sensenova-loop-9b  # RETIRADO de novo 17/nov ~23:20 (prefill O(n^2) em CPU mata agente; epitaph em _disabled/) 
     # sn9v: sensenova-loop-9b-vision  # RETIRADO junto # fragment em _disabled/
 
@@ -2042,10 +2109,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "(sp26 | lfm317) & (lfmcol | eg2) & qpfim & pkstt"  # 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "(sp26 | lfm317 | lfm3lp) & (lfmcol | eg2) & qpfim & pkstt"  # 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "(sp26 | lfm317) & pkstt"  # 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "(sp26 | lfm317 | lfm3lp) & pkstt"  # 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -2144,6 +2211,7 @@ matrix:
     # eq4: 3  # REMOVED Sep 10 2026
     qpfim: 1
     lfm317: 2  # 1.7B Q8 ~2GB GPU
+    lfm3lp: 2  # 1.7B looped Q8 ~2.1GB GPU
     # spc: 1   # APOSENTADO 25/nov/2026 (dono)
     # fct: 2   # APOSENTADO 25/nov/2026 (dono)
     # sn9: 2  # retirado junto 17/nov

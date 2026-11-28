@@ -73,6 +73,7 @@
 #   nanbeige4.2-3b        - Nanbeige 4.2 3B Q4_K_M (~2.4 GB) - Looped Transformer, thinking + XML tools
 #   ornstein-36-35b       - Ornstein 3.6 35B SABER Q4_K_M (~21.7 GB) - Qwen3.6 MoE NSC-ACE-SABER fine-tune, test only
 #   locate-anything       - LocateAnything-3B Q8_0 (~6.3 GB) - NVIDIA visual grounding, NOT llama-server (subprocess CLI)
+#   lfm3-1.7b-loop        - LFM3 1.7B Looped Q8_0 (~2.1 GB) - depth-loop surgery on tuned LFM3 (training-free, layers 8-11 x2 at 0.5); NOT a hub file: downloads official SOURCE Q8_0 + local surgery via scripts/lfm3_loop_surgery.sh
 #   all                  - Download all models
 #
 # If no argument, downloads qwen3.5-4b (fits entirely in 6GB VRAM)
@@ -114,6 +115,10 @@ declare -A MODELS=(
   # LFM2.5-2.6B - Liquid AI on-device agentic model, dense hybrid, 128K context
   # Q6_K = 2.22 GB, reasoning model, trained with agentic RL inside Hermes Agent
   ["lfm2.5-2.6b"]="LiquidAI/LFM2.5-2.6B-GGUF LFM2.5-2.6B-Q6_K.gguf"
+  # lfm3 family: weights in lfm3-1.7b/ subdir; Heretic Q6_K_S + VL + Audio/Omni installed manually (27-30/oct 2026)
+  # lfm3-1.7b-loop is NOT a hub file: downloads the official SOURCE Q8_0 (sha256 8f6b2418...af20b6),
+  # then produces the looped GGUF via local surgery. Recovery path: ./download-models.sh lfm3-1.7b-loop
+  ["lfm3-1.7b-loop"]="LiquidAI/LFM3-1.7B-GGUF LFM3-1.7B-Q8_0.gguf lfm3-1.7b/LFM3-1.7B-Q8_0.gguf"
   # Pollard Coder IQ4_XS with imatrix (FIM, CPU-only, coexists with GPU MoE)
   ["qwen2.5-coder-1.5b-pollard"]="PollardWeights/Qwen2.5-Coder-1.5B-Instruct-Pollard Qwen2.5-Coder-1.5B-Instruct-Pollard-IQ4_XS.gguf"
   # Pollard Qwen3.8-27B IQ3_S — dense VLM DeltaNet, exact imatrix, from Q8_0 source (~12 GB)
@@ -381,7 +386,7 @@ download_model() {
   
   if [[ -z "$repo_file" ]]; then
     echo "Error: Unknown model '$key'"
-    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, all"
+    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, lfm3-1.7b-loop, all"
     return 1
   fi
   
@@ -498,6 +503,7 @@ show_sizes() {
   echo "  agentworld-35b      ~16.50 GB  (APEX I-Compact) - Qwen native language world model, 7 agent environments"
   echo "  laguna-xs-2.1       ~16.10 GB  (Q3_K_M) - Poolside 33B/3B MoE agentic coding, ik_llama only"
   echo "  nemotron-omni-30b    ~22.30 GB (UD-Q4_K_XL) + 1.5 GB mmproj - NVIDIA omnimodal MoE (text+image+audio), upstream only"
+  echo "  lfm3-1.7b-loop      ~2.10 GB (Q8_0) - LFM3 1.7B depth-loop surgery output on tuned LFM3; auto-downloads source Q8_0 ~1.84 GB + runs scripts/lfm3_loop_surgery.sh"
   echo ""
   echo "vLLM-only models (safetensors, auto-downloaded on first serve):"
   echo "  [REMOVED] granite-4.0-h-1b-vllm — removed from fleet May 2026"
@@ -515,6 +521,11 @@ show_sizes() {
 
 # Main
 case "${1:-qwen3.5-4b}" in
+  "lfm3-1.7b-loop")
+    # Surgery-produced GGUF: official SOURCE download + local loop build + exactness verify
+    download_model "lfm3-1.7b-loop"
+    bash "$(dirname "$0")/scripts/lfm3_loop_surgery.sh"
+    ;;
   *)
     download_model "$1"
     ;;
