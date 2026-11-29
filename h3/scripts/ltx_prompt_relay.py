@@ -36,7 +36,7 @@ def resolve_think_variant(model: str) -> str:
 
 
 def check_vision(model: str) -> tuple[bool, str]:
-    """True se o modelo aceita image input. Testa features.vision e input_modalities."""
+    """True se o modelo aceita image input. /v1/models + config do llama-swap (unlisted) + heurística de nome."""
     base_model = model.split(":")[0]
     try:
         with urllib.request.urlopen(f"{LLAMA_SWAP_URL}/v1/models", timeout=5) as resp:
@@ -49,13 +49,25 @@ def check_vision(model: str) -> tuple[bool, str]:
                 arch = m.get("architecture") or {}
                 if "image" in (arch.get("input_modalities") or []):
                     return True, "input_modalities"
-        # modelo não listado no llama-swap (ex.: ollama:) → heurística de nome
-        name = base_model.lower()
-        return any(t in name for t in ("vl", "vision", "llava", "gemma4", "minicpm-v", "ornith")), "name-heuristic"
     except Exception as e:
         print(f"[WARN] capability check falhou: {e}", file=sys.stderr)
-        # conservador: assume sem vision, cai no fallback VLM
-        return False, "check-failed"
+    # unlisted: /v1/models omite esses ids — o config do llama-swap é a fonte
+    try:
+        import yaml
+        with open(os.path.expanduser("~/.config/llama-swap/config.yaml")) as f:
+            cfg = yaml.safe_load(f) or {}
+        m = (cfg.get("models") or {}).get(base_model)
+        if isinstance(m, dict):
+            feat = (m.get("metadata") or {}).get("features") or {}
+            if feat.get("vision") or feat.get("image"):
+                return True, "config:features.vision"
+            if "image" in (((m.get("capabilities") or {}).get("in")) or []):
+                return True, "config:capabilities.in"
+            return False, "config:no-vision"
+    except Exception:
+        pass
+    name = base_model.lower().replace("-", "").replace("_", "")
+    return any(t in name for t in ("vl", "vision", "llava", "gemma4", "minicpmv", "ornith")), "name-heuristic"
 
 
 def image_to_data_uri(path: str) -> str:

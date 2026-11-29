@@ -653,13 +653,24 @@ def _check_model_vision(model: str) -> bool:
                     features = m.get("meta", {}).get("llamaswap", {}).get("features", {})
                     return features.get("image", False) or features.get("vision", False)
     except Exception as e:
-        log.warning("Could not check model vision capability: %s", e)
-        return False  # check failed: conservador, como o relay h3/ltx
-    # Fleet miss (id não listado no /v1/models) — heurística de nome como fallback,
-    # mesma lista do relay_vision_common h3/ltx. Ornith: a família sempre nasce com
-    # mmproj no fleet; um id truncado não deve perder visão silenciosamente.
-    name = base_model.lower()
-    return any(t in name for t in ("vl", "vision", "llava", "gemma4", "minicpm-v", "qwen3-vl", "qwen3.6", "ornith"))
+        log.warning("Could not check model vision capability via /v1/models: %s", e)
+    # /v1/models omite lanes `unlisted` — o config do llama-swap é a fonte pra elas
+    try:
+        import yaml as _yaml
+        with open(os.path.expanduser("~/.config/llama-swap/config.yaml")) as _f:
+            _cfg = _yaml.safe_load(_f) or {}
+        _m = (_cfg.get("models") or {}).get(base_model)
+        if isinstance(_m, dict):
+            _feat = (_m.get("metadata") or {}).get("features") or {}
+            if _feat.get("vision") or _feat.get("image"):
+                return True
+            return False
+    except Exception:
+        pass
+    # Fleet miss (id fora do config também) — heurística de nome como fallback,
+    # mesma lista do relay_vision_common h3/ltx. Nome normalizado (sem hífen/underscore).
+    name = base_model.lower().replace("-", "").replace("_", "")
+    return any(t in name for t in ("vl", "vision", "llava", "gemma4", "minicpmv", "qwen3vl", "ornith"))
 
 
 # ── Image analysis ─────────────────────────────────────────────────────────

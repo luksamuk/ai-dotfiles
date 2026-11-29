@@ -497,6 +497,14 @@ def _load_enhance_config(model_info: dict | None = None) -> str:
             live = {m["id"] for m in json.load(r).get("data", [])}
     except Exception:
         live = set()
+    # /v1/models omite modelos `unlisted` do llama-swap — a lane existe e
+    # carrega sob demanda, então o config local também conta como "viva".
+    try:
+        import yaml as _yaml
+        with open(os.path.expanduser("~/.config/llama-swap/config.yaml")) as _f:
+            live |= set(((_yaml.safe_load(_f) or {}).get("models") or {}).keys())
+    except Exception:
+        pass
 
     for cand in candidates:
         if cand and (not live or cand in live or (cand + "[handle-think-EXTINTO 12/nov/2026]") in live):
