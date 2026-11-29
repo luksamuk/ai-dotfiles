@@ -98,6 +98,8 @@ for m in data.get("data", []):
     mid, name = m.get("id") or "", m.get("name") or ""
     if not mid or mid in seen or name in seen:
         continue
+    if mid.startswith("claude-"):  # aliases 3P p/ Claude Desktop; esconder do picker
+        continue
     f = ((m.get("meta") or {}).get("llamaswap") or {}).get("features") or {}
     c = m.get("capabilities") or {}
     out = (m.get("architecture") or {}).get("output_modalities") or []
