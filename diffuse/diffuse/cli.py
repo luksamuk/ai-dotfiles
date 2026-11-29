@@ -395,6 +395,12 @@ def parse_args() -> argparse.Namespace:
         help="Reference image for editing (qwen-image-2.1 / flux-3). Pass an image path to use instruction-based editing.",
     )
     p.add_argument(
+        "--ref", metavar="IMAGE", type=Path, default=None, nargs="+",
+        help="Reference-guided generation (WanGP family): the image(s) guide identity/composition, "
+             "but the output keeps the requested --size (model default) instead of the image size "
+             "(inheriting the image size is --edit's behavior).",
+    )
+    p.add_argument(
         "--input-image", metavar="IMAGE", type=Path, default=None,
         help="Input image for I2V (image-to-video), used by framepack-i2v.",
     )
@@ -608,6 +614,34 @@ def main() -> None:
         ref_image_paths = [str(x.resolve()) for x in args.edit]
         print(f"  🖼️  Edit mode: {len(ref_image_paths)} ref image(s) → prompt as instruction")
 
+    # ── Validate --ref (referência no tamanho do modelo — WanGP ref_mode "I") ──
+    ref_mode = None
+    if args.ref:
+        if args.edit:
+            print("  ✗ --ref and --edit are mutually exclusive — use one of the two")
+            sys.exit(1)
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "ph3_wan2gp", "h3img_wan2gp"):
+            print(f"  ⚠️  --ref is only supported with the WanGP image models "
+                  f"(qwen-image-2.1[-turbo], flux-3, p-h3-image, h3-image; got {backend_type})")
+            sys.exit(1)
+        missing = [x for x in args.ref if not x.exists()]
+        if missing:
+            orig_cwd = os.environ.get("DIFFUSE_ORIG_CWD", "")
+            if orig_cwd:
+                resolved = [Path(orig_cwd) / x for x in args.ref]
+                if all(x.exists() for x in resolved):
+                    args.ref = resolved
+                else:
+                    print(f"  ✗ Ref image not found: {args.ref} (also tried {resolved})")
+                    sys.exit(1)
+            else:
+                print(f"  ✗ Ref image not found: {args.ref}")
+                sys.exit(1)
+        ref_image_paths = [str(x.resolve()) for x in args.ref]
+        ref_mode = "I"
+        print(f"  🖼️  Ref mode: {len(ref_image_paths)} ref image(s) → output stays at {width}x{height} "
+              f"(refs guide identity/composition)")
+
     # ── FramePack I2V early path ──────────────────────────────────────────────
     if backend_type == "framepack":
         _run_framepack(args, model_name, model_info, prompt, original_prompt, seed, width, height)
@@ -620,16 +654,16 @@ def main() -> None:
 
     # ── FLUX 3 Klein early path (T2I + editing via WanGP) ──
     if backend_type == "flux3_wan2gp":
-        _run_flux3_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        _run_flux3_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
 
     # ── Qwen-Image 2.1 UC early path (base uncensored via WanGP + flag --turbo) ──
     if backend_type == "qwen21_wan2gp":
-        _run_qwen21_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        _run_qwen21_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
     # ── Qwen-Image 2.1 Turbo early path (T2I + editing via WanGP; Sakura TE) ──
     if backend_type == "qwen21_turbo_wan2gp":
-        _run_qwen21_turbo_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        _run_qwen21_turbo_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
 
     # ── MOSS-Image early path (T2I via WanGP; layout-JSON nativo) ──
@@ -639,9 +673,9 @@ def main() -> None:
 
     # ── P-H3-Image early path (T2I + editing de até 8 refs por WanGP; o próprio H3) ──
     if backend_type == "ph3_wan2gp":
-        _run_ph3_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        _run_ph3_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
     elif backend_type == "h3img_wan2gp":
-        _run_h3img_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        _run_h3img_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
 
     # ── Fibo 2.0 via sd.cpp (T2I + edição por referência) ──
@@ -1230,6 +1264,7 @@ def _run_flux3_wan2gp_image(
     width: int,
     height: int,
     ref_image_paths: list[str] | None,
+    ref_mode: str | None = None,
 ) -> None:
     """Handle FLUX 3 Klein generation/editing via WanGP.
 
@@ -1244,11 +1279,12 @@ def _run_flux3_wan2gp_image(
     )
 
     is_edit = bool(ref_image_paths)
+    mode_label = "Editing" if is_edit and ref_mode != "I" else ("Ref-guided" if is_edit else "Generating")
     steps = args.steps if args.steps is not None else 16
     guidance = args.cfg if args.cfg is not None else 1.0
 
     if is_edit:
-        print(f"  \U0001f3a8 FLUX 3 Klein editing: {Path(ref_image_paths[0]).name}")
+        print(f"  \U0001f3a8 FLUX 3 Klein {mode_label.lower()}: {Path(ref_image_paths[0]).name}")
         print(f"     Instruction: {prompt[:80] if len(prompt) > 80 else '...' if not prompt else prompt[:80]}")
     else:
         print(f"  \U0001f3a8 FLUX 3 Klein T2I")
@@ -1294,11 +1330,12 @@ def _run_flux3_wan2gp_image(
     orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
     output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
 
-    print(f"  [2/3] {'Editing' if is_edit else 'Generating'} (WanGP profile 5, GPU offload)...")
+    print(f"  [2/3] {mode_label} (WanGP profile 5, GPU offload)...")
     wall_t0 = time.perf_counter()
     output_path, diffusion_time, peak_hbm = generate_image_flux3_wan2gp(
         config, prompt, seed, width, height, output_path,
         ref_images=ref_image_paths, steps=steps, cfg_scale=guidance,
+        ref_mode=ref_mode,
     )
     wall_time = time.perf_counter() - wall_t0
 
@@ -1328,6 +1365,7 @@ def _run_ph3_wan2gp_image(
     width: int,
     height: int,
     ref_image_paths: list[str] | None,
+    ref_mode: str | None = None,
 ) -> None:
     """Handle P-H3-Image generation/editing via WanGP (T2I + edit, até 8 refs).
 
@@ -1476,6 +1514,7 @@ def _run_ph3_wan2gp_image(
         model_type=model_type, negative_prompt="",
         unit_name="diffuse-p-h3", lora_root_name="minimax_h3",
         flow_shift=None,
+        ref_mode=ref_mode,
         activated_loras=(loras_sel + loras_extra) or None, loras_multipliers=(mults_sel + mults_extra) or None,
     )
     wall_time = time.perf_counter() - wall_t0
@@ -1871,6 +1910,7 @@ def _run_qwen21_turbo_wan2gp_image(
     width: int,
     height: int,
     ref_image_paths: list[str] | None,
+    ref_mode: str | None = None,
 ) -> None:
     """Qwen-Image 2.1 Turbo via WanGP (official Alibaba distill).
 
@@ -1885,11 +1925,12 @@ def _run_qwen21_turbo_wan2gp_image(
     )
 
     is_edit = bool(ref_image_paths)
+    mode_label = "Editing" if is_edit and ref_mode != "I" else ("Ref-guided" if is_edit else "Generating")
     steps = args.steps if args.steps is not None else 8
     guidance = args.cfg if args.cfg is not None else 1.0
 
     if is_edit:
-        print(f"  \U0001f3a8 Qwen-Image 2.1 Turbo editing: {Path(ref_image_paths[0]).name}")
+        print(f"  \U0001f3a8 Qwen-Image 2.1 Turbo {mode_label.lower()}: {Path(ref_image_paths[0]).name}")
     else:
         print(f"  \U0001f3a8 Qwen-Image 2.1 Turbo T2I (official distill)")
     print(f"     {width}x{height}, {steps} steps, cfg={guidance}, seed={seed}")
@@ -2005,12 +2046,13 @@ def _run_qwen21_turbo_wan2gp_image(
     orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
     output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
 
-    print(f"  [2/3] {'Editing' if is_edit else 'Generating'} (WanGP profile 5, GPU offload)...")
+    print(f"  [2/3] {mode_label} (WanGP profile 5, GPU offload)...")
     wall_t0 = time.perf_counter()
     output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
         config, prompt, seed, width, height, output_path,
         ref_images=ref_image_paths, steps=steps, cfg_scale=guidance,
         model_type="qwen_image_21_turbo_7B",
+        ref_mode=ref_mode,
     )
     wall_time = time.perf_counter() - wall_t0
 
@@ -2040,6 +2082,7 @@ def _run_qwen21_wan2gp_image(
     width: int,
     height: int,
     ref_image_paths: list[str] | None,
+    ref_mode: str | None = None,
 ) -> None:
     """Qwen-Image 2.1 UNCENSORED (abenzerps UC) via WanGP — the base route.
 
@@ -2055,6 +2098,7 @@ def _run_qwen21_wan2gp_image(
     )
 
     is_edit = bool(ref_image_paths)
+    mode_label = "Editing" if is_edit and ref_mode != "I" else ("Ref-guided" if is_edit else "Generating")
     steps = args.steps if args.steps is not None else 40
     guidance = args.cfg if args.cfg is not None else 4.0
     # --turbo: LoRA de destilacao aplicado SOBRE o base uncensored (a 2a passada
@@ -2082,7 +2126,7 @@ def _run_qwen21_wan2gp_image(
         else:
             print("     TURBO: LoRA distill nao instalado ainda (passada 2) — rodando base cru")
     if is_edit:
-        print(f"  \U0001f3a8 Qwen-Image 2.1 Uncensored editing: {Path(ref_image_paths[0]).name}")
+        print(f"  \U0001f3a8 Qwen-Image 2.1 Uncensored {mode_label.lower()}: {Path(ref_image_paths[0]).name}")
     else:
         print(f"  \U0001f3a8 Qwen-Image 2.1 Uncensored T2I (base + TE abliterated)")
     print(f"     {width}x{height}, {steps} steps, cfg={guidance}, seed={seed}")
@@ -2203,12 +2247,13 @@ def _run_qwen21_wan2gp_image(
     orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
     output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
 
-    print(f"  [2/3] {'Editing' if is_edit else 'Generating'} (WanGP profile 5, GPU offload)...")
+    print(f"  [2/3] {mode_label} (WanGP profile 5, GPU offload)...")
     wall_t0 = time.perf_counter()
     output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
         config, prompt, seed, width, height, output_path,
         ref_images=ref_image_paths, steps=steps, cfg_scale=guidance,
         model_type="qwen_image_21_7B",
+        ref_mode=ref_mode,
         activated_loras=loras_extra, loras_multipliers=mults_extra,
     )
     wall_time = time.perf_counter() - wall_t0
