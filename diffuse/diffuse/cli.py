@@ -1389,6 +1389,8 @@ def _run_ph3_wan2gp_image(
         print(f"     ⚠️  system do P-H3 não extraído ({e}) — fallback: system default", file=sys.stderr)
 
     # ── enhance (--enhance/--enhance-with): system nativo + LLM do fleet/ollama ──
+    # Print do prompt enhanced: mesmo contrato de _show_enhanced_if_requested
+    # (default sempre-on desde 09/10) — antes o ph3 fazia enhance silencioso.
     enhanced = None
     if getattr(args, "enhance", False) or getattr(args, "enhance_with", None):
         from diffuse.enhance import enhance_qwen21_prompt
@@ -1398,6 +1400,8 @@ def _run_ph3_wan2gp_image(
             prompt, enhance_model, nsfw=bool(args.nsfw), extra_system=(ph3_sys or ""))
         if enhanced and enhanced != prompt:
             prompt = enhanced
+            print(f"     Expanded to ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
         else:
             print("     ⚠️  Enhancement falhou — prompt cru (fail-open)")
 
@@ -1608,6 +1612,9 @@ def _run_h3img_wan2gp_image(
     except Exception as e:
         print(f"     ⚠️  system do H3-Image não extraído ({e}) — fallback: system default", file=sys.stderr)
 
+    # ── enhance (--enhance/--enhance-with): system nativo + LLM do fleet/ollama ──
+    # Print do prompt enhanced: mesmo contrato de _show_enhanced_if_requested
+    # (default sempre-on desde 09/10) — antes o h3img fazia enhance silencioso.
     enhanced = None
     if getattr(args, "enhance", False) or getattr(args, "enhance_with", None):
         from diffuse.enhance import enhance_qwen21_prompt
@@ -1617,6 +1624,8 @@ def _run_h3img_wan2gp_image(
             prompt, enhance_model, nsfw=bool(args.nsfw), extra_system=(h3_sys or ""))
         if enhanced and enhanced != prompt:
             prompt = enhanced
+            print(f"     Expanded to ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
         else:
             print("     ⚠️  Enhancement falhou — prompt cru (fail-open)")
 
