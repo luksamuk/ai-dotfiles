@@ -100,9 +100,10 @@ def build_parser() -> argparse.ArgumentParser:
     inp = p.add_argument_group("character input")
     inp.add_argument("--desc", metavar="TEXT",
                      help="short character description (T2I from scratch). Required without --ref.")
-    inp.add_argument("--ref", metavar="FILE", nargs="+", default=[],
+    inp.add_argument("--ref", metavar="FILE", nargs="+", action="append", default=[],
                      help="references: the first is the character base (Picture 1); "
-                          "the rest become general supplements of the same character")
+                          "the rest become general supplements of the same character. "
+                          "Repeatable; each use may carry several files")
     inp.add_argument("--part", metavar="ROLE[,ROLE]:FILE", action="append", default=[],
                      help="supplementary reference with an explicit role; repeatable; "
                           "one file can carry multiple roles (dedup by path, max 3 files)")
@@ -197,7 +198,7 @@ def _parse_parts(specs: list[str]) -> tuple[dict[str, list[str]], list[str]]:
                              f"(valid: {', '.join(PART_ROLE_CHOICES)})")
         if "same_character" in roles and len(roles) > 1:
             raise SystemExit(f"  ✗ same_character cannot be combined with part roles ({spec!r})")
-        path = str(Path(file_txt).expanduser().resolve())
+        path = _resolve_input(file_txt)
         if not Path(path).is_file():
             raise SystemExit(f"  ✗ --part file not found: {file_txt}")
         for r in roles:
@@ -278,7 +279,8 @@ def run_sheet(argv: list[str]) -> None:
     from diffuse.paths import setup_environment
     setup_environment()
 
-    ref_paths = [_resolve_input(r) for r in (args.ref or [])]
+    ref_args = [f for group in (args.ref or []) for f in group]
+    ref_paths = [_resolve_input(r) for r in ref_args]
     for r in ref_paths:
         if not Path(r).is_file():
             raise SystemExit(f"  ✗ reference not found: {r}")
