@@ -5,7 +5,7 @@
 #   1. O modelo de enhance é checado em /v1/models (features.vision ou arch input_modalities)
 #   2. SE tem vision → imagens (--image-start / --image-end / --ref-img) vão INLINE
 #      (content multimodal, base64 data-uri) no MESMO pedido do enhance — one-shot
-#   3. SE NÃO tem vision → LFM2.5-VL descreve cada imagem (vision describe), e a
+#   3. SE NÃO tem vision → LFM3-VL descreve cada imagem (vision describe), e a
 #      descrição entra como media context no pedido (o enhance lê como notas internas)
 # Nunca passa cegamente: se o modelo não suporta, o fallback é AUTOMÁTICO.
 import json
@@ -17,7 +17,7 @@ import urllib.request
 import urllib.error
 
 LLAMA_SWAP_URL = os.environ.get("LLAMA_SWAP_URL", "http://localhost:12434")
-VLM_FALLBACK = os.environ.get("LTX_VLM_FALLBACK", "lfm2.5-vl-3b")
+VLM_FALLBACK = os.environ.get("LTX_VLM_FALLBACK", "lfm3-vl-2b")
 
 
 def resolve_think_variant(model: str) -> str:

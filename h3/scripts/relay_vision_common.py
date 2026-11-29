@@ -5,7 +5,7 @@ Funções extraídas/inspiradas no ltx_prompt_relay.py (motor LTX) para uso gera
   - resolve_think_variant(model): preferir [handle-think-EXTINTO 12/nov/2026] c/ validação no fleet
   - check_vision(model): features.vision / input_modalities / heurística de nome
   - image_to_data_uri(path)
-  - describe_image_vlm(path, model, nsfw): fallback lfm2.5-vl-3b descreve
+  - describe_image_vlm(path, model, nsfw): fallback lfm3-vl-2b descreve
   - enhance_call(model, system, prompt, images=None, nsfw=False, temperature=0.7, max_tokens=2048, timeout=300):
       chamada one-shot: imagens inline se o modelo VÊ; senão VLM descreve e injeta como media context
       retorna (texto, via) onde via ∈ {'inline-vision','vlm-describing','text-only','passthrough-error'}
@@ -21,7 +21,7 @@ import sys
 import urllib.request
 
 LLAMA_SWAP_URL = os.environ.get("LLAMA_SWAP_URL", "http://localhost:12434")
-VLM_FALLBACK = os.environ.get("RELAY_VLM_FALLBACK", "lfm2.5-vl-3b")
+VLM_FALLBACK = os.environ.get("RELAY_VLM_FALLBACK", "lfm3-vl-2b")
 
 
 def resolve_think_variant(model: str) -> str:
