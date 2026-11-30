@@ -100,6 +100,7 @@ ORIGINAL_ORDER = [
     "bonsai-27b-1bit",        # ✅ 27B 1-bit (Q1_0) — upstream llama.cpp, ngram-mod spec decode (reactivated Jul 2026)
     "bonsai2-27b-heretic",    # ATIVO Oct 10 2026 — troca definitiva: original PTQ1_0 deletado; Heretic v2 (OS-Software) mesmo formato/kernels, uncensored
     "neohorse-1-4b",          # ✅ NeoHorse-1 4B (TokenRhythm RSI gen-1) — Q4_K_M, ik, agentic FT de Qwen3.5-4B
+    "s5-nano-heretic",        # 30/nov: Maritaca S5-nano + ablação heretic (rodrigomt/mradermacher) — ik canônico 08/nov, IQ4_XS + mmproj-F16
     # "qwen3.8-27b-gsq",        # REMOVED Sep 20 2026 — 3.6 t/s, denso 27B não vence o PCIe; GGUF deleted; fragment em _disabled/
     "qwopus-coder-9b",       # ✅
     # "littlelamb-0.3b-tc",   # REMOVED Jun 2026 — tool-calling broken, too small

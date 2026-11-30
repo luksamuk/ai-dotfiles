@@ -38,6 +38,7 @@ matrix:
     # lfm8: lfm2.5-8b-a1b  # REMOVED Sep 10 2026 — GGUF deleted (bench 16/105, user confia no 2.6b); fragment em _removed/
     # lfm26: lfm2.5-2.6b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/
     nb42: nanbeige4.2-3b  # ATIVO RE 30/nov — forjado do zero pelo dono (looped 3B, ik KV-lógico @131K); card: LCB-v6 72.5
+    s5h: s5-nano-heretic  # ATIVO 30/nov — S5-nano (maritaca, PT-BR) + ablação heretic v1.2.0 (KL 0.0408, visão/MTP intatos); ik canônico A/B 08/nov
     # Especialista logica formal (webAI, base Granite 4.2-3B da IBM) — lane nova, nao substitui
     # twp: twil-lm3-pro  # APOSENTADO 31/10/2026 (dono) — GGUF deletado, fragment _disabled/ + HELPER; restore: re-download webAI Q6_K + mv fragment
     # Portal 2 personality cores (degenerate, Q8_0, LFM2.5) — publicados no HF 10/nov
@@ -164,10 +165,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "(sp26 | lfm317 | lfm3lp | neo4 | nb42) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +neo4 +nb42 (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "(sp26 | lfm317 | lfm3lp | neo4 | nb42 | s5h) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "(sp26 | lfm317 | lfm3lp | neo4 | nb42) & pkstt"  # 30/nov: +neo4 +nb42 | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "(sp26 | lfm317 | lfm3lp | neo4 | nb42 | s5h) & pkstt"  # 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -289,6 +290,7 @@ matrix:
     sp26: 2  # 3,54 GB denso — reload barato
     neo4: 2  # 2,52 GB denso — reload barato, classe do sp26
     nb42: 2  # 2,4 GB looped — reload barato, classe do sp26
+    s5h: 2  # 3,1 GB c/ mmproj na RAM — reload barato, classe do sp26
     # raon: 2  # APOSENTADO 25/nov/2026 (dono)
     # raonmini: 6  # APOSENTADO 15/nov
     # groot: 9  # APOSENTADO 24/nov/2026 (dono, "pode ser que volte") — GGUFs deletados; ver groot-19b.yaml em _disabled/

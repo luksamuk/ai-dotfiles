@@ -1,19 +1,17 @@
-# -------------------------------------------
+# -------------------------------------------------
 # NANBEIGE4.2-3B — ik_llama.cpp (KV por camada lógica do loop 22x2=44 efetivas)
 # Nanbeige 4.2-3B: looped transformer 3B (262K nativo), Apache-2.0, vendor card:
-# LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT 82.8 (TUDO thinking-mode,
-# preserve_thinking=true). Fragment forjado DO ZERO 30/nov (o antigo morreu no
-# smoke pendente; o degrau que faltava = needle @131K, agora incluso).
-# Motor: ik (#2590, KV por camada LOGICA; upstream também tem a arch desde 27/jul).
-# KV q4_0 @131K ~6.6GB vai p/ RAM via -nkvo; modelo 2.4GB fica inteiro na GPU.
-# Template 7961B: SEM kwarg reasoning_effort (decreto: sem reasoningEfforts/sem
-# budget dial) + enable_thinking -> pin TRUE no unico handle (bench do card é
-# thinking-mode). Tools: card recomenda tool_call_format="xml" (kwarg pinado).
-# Samplers = quickstart do card (0.6/0.95/0.20; cenário agentic do card = 1.0,
-# trocar o pin se der produção agêntica pesada). YaRN >262K: org diz nao avaliado.
-# Fase 2 experimental (nao wireado): DSpark drafter do vendor (1.58GB safetensors,
-# precisa conversor) + shared-KV 2dsd da comunidade (16/nov).
-# -------------------------------------------
+# LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT 82.8 (TUDO thinking-mode).
+# Fragment forjado do zero 30/nov (o antigo morreu no smoke pendente).
+# Motor: ik (#2590, KV por camada LÓGICA). KV q4_0 @131K ~6.6GB na RAM via -nkvo;
+# modelo 2.4GB inteiro na GPU. Template 7961B: SEM kwarg reasoning_effort
+# (decreto: sem reasoningEfforts/sem budget dial) + enable_thinking pin TRUE.
+# Tools: card recomenda tool_call_format xml (kwarg pinado) + O FLAG
+# --parallel-tool-calls no cmd conserta o vazamento de multi-chamadas (30/nov).
+# Samplers = quickstart do card (0.6/0.95/0.20; cenário agentic do card = 1.0).
+# YaRN >262K: org diz nao avaliado. Fase 2 experimental: DSpark drafter do
+# vendor (safetensors, precisa conversor) + shared-KV 2dsd da comunidade (16/nov).
+# -------------------------------------------------
 nanbeige4.2-3b:
   name: Nanbeige 4.2 3B
   description: Nanbeige's 3B generalist chat model with a recursive Looped Transformer (22 layers run twice for 44 effective), 256K native context and strong reasoning, coding and alignment benchmarks.
@@ -81,7 +79,7 @@ nanbeige4.2-3b:
     context: 131072
     vram_usage: '~2.4 GB VRAM + ~6.6 GB RAM (KV q4_0 @131K via -nkvo)'
     source: owao/Nanbeige4.2-3B-GGUF (Q4_K_M; ladder IQ4_XS 2.24 / IQ4_NL 2.34 na fonte p/ A/B)
-    kv_cache: q4_0/q4_0 (RAM via -nkvo, KV por camada logica no ik)
+    kv_cache: 'q4_0/q4_0 (RAM via -nkvo, KV por camada logica no ik)'
     features:
       completion: true
       tools: true
@@ -96,6 +94,4 @@ nanbeige4.2-3b:
     context_length: 262144
     embedding_length: 3072
     quantization: Q4_K_M
-    note: 'FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K (delegação 289d362fb): 65K-era cap era VRAM; o cap @131K = KV-RAM; pendendo desde entao: smoke duplo + needle @131K (hoje concluido no boot). Card do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode; comparadores: 65.6/55.8/72.0/55.3 (2º colocado = 65.6). NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla); upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso, vendor). vram_usage a medir.
-    NOTE-TOOLS 30/nov (prova no streaming): chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: '--parallel-tool-calls' no cmd (flag exclusiva do ik, mesma rota da lane cyber) = a streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda: preamble 69ch + 60 deltas tool_calls, 3 chamadas paralelas, N=1 — validar no testchat do dono). A recomendacao xml do card vale pra stack deles (vLLM c/ tool parser proprio), nao pro nosso motor.
-'
+    note: "FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor."

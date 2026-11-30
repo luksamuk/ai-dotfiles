@@ -1,0 +1,88 @@
+# -------------------------------------------------
+# S5-NANO-HERETIC — vanilla llama.cpp
+# O GGUF heretic novo (converter com pares mesclados) SO carrega no vanilla:
+# commit upstream 3ba1ce0e2 (12/nov, "qwen3.5: merge tensors on convert also").
+# O ik rejeita (loader sem o mapa de pares mesclados; so o rebase do fork resolve).
+# O A/B ik-vs-vanilla do 08/nov (+80% decode) vale pro GGUF antigo-layout.
+# Maritaca S5-nano: dense 4.2B, arch qwen35 (GDN), PT-BR nativo, Apache-2.0.
+# Heretic v1.2.0 p-e-w via rodrigomt (patch pros arcos hibridos): KL 0.0408.
+# ATENCAO: block_count do GGUF = 33 POR CAUSA DO MTP (nextn preservado, 4
+# tensores, nextn_predict_layers=1) — NAO re-rodar fix_gguf_blockcount (o
+# patch p/ 32 quebra o array recurrent_layers em 33 vs 32).
+# -------------------------------------------------
+s5-nano-heretic:
+  name: S5-nano Heretic
+  description: "Maritaca AI's S5-nano is a dense 4.2B Portuguese-first multimodal model on the Qwen3.5 hybrid backbone. The rodrigomt heretic ablation removes refusal behavior with ultra-low drift while keeping vision and tool support intact."
+  tags:
+  - think
+  cmd: '${llama_server} --port ${PORT}
+
+    --model ${models_dir}/s5-nano-heretic/S5-nano-heretic.IQ4_XS.gguf
+
+    --mmproj ${models_dir}/s5-nano-heretic/S5-nano-heretic.mmproj-f16.gguf
+
+    --no-mmproj-offload
+
+    -ngl 99
+
+    --no-kv-offload
+
+    --parallel 1
+
+    --ctx-size ${small_model_max_ctx}
+
+    --jinja
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
+
+    --flash-attn auto
+
+    -b 512
+
+    -ub 128
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        chat_template_kwargs:
+          enable_thinking: true
+  ttl: 900
+  health_check_timeout: 300
+  capabilities:
+    in:
+    - text
+    - image
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 131072
+  metadata:
+    size: '~3.1 GB (IQ4_XS 2.45 + mmproj 0.63 na RAM)'
+    context: 131072
+    backend: 'vanilla llama.cpp (ik aguarda rebase: loader de pares mesclados [32102, 12/nov] nao saiu no fork; ik rejeita o GGUF novo-convercao. O A/B ik-canonical do 08/nov aplicou-se ao GGUF antigo-layout)'
+    kv_cache: 'q4_0/q4_0 (RAM via --no-kv-offload; hadamard e ik-only)'
+    vram_usage: '~3.2 GB VRAM + ~9 GB RAM (KV q4_0 @131K host + mmproj)'
+    source: 'mradermacher/S5-nano-heretic-GGUF (IQ4_XS + mmproj-f16 do proprio heretic; base rodrigomt/S5-nano-heretic de maritaca-ai/S5-nano, Apache-2.0)'
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: qwen35
+    parameters: 4200000000
+    embedding_length: 2560
+    context_length: 262144
+    quantization: IQ4_XS
+    license: apache-2.0
+    note: 'RESTAURAÇÃO 30/nov (dono) — o pack heretic saiu ontem (rodrigomt 21/nov + mradermacher 29/nov: ladder estática com mmproj próprio; a ladder i1 ainda não pousou). Ablação: recusa 99/100 -> 0/100, visão/MTP/linear-attention byte-idênticos (705/738 tensores). História: lane oficial aposentada 11/nov com honras; os A/B ik-vs-vanilla de 08/nov (+80% decode) aplicam-se ao GGUF de layout antigo — para o GGUF heretic-novo o motor servível HOJE é o vanilla (prova de carga direta: modelo + mmproj up em segundos). Backend ik volta ao A/B quando o fork absorver o loader de pares mesclados. ATENCAO dupla: (1) block_count do GGUF = 33 POR CAUSA DO MTP (nextn preservado, 4 tensores, nextn_predict_layers=1) — NAO re-rodar fix_gguf_blockcount (o patch p/ 32 quebra o array recurrent_layers); (2) ik rejeita o novo layout: check_tensor_dims attn_qkv.weight not found ate o fork rebasar. vram_usage a medir no boot.'
