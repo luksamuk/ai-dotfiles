@@ -687,6 +687,103 @@ models:
       embedding_length: 2560
       quantization: Q4_K_M
       note: 'RESSURREIÇÃO 30/nov/2026 (pedido do dono). Histórico: deploy set/19 — régua disk dsh N=5 12/out fechou 137.8 (trono 4B; a1 124.4); aposentado 21/out por desuso (voltou 1x em 12/out e não pegou). MUDANÇAS vs fragmento antigo (Sep/era-ik): (1) motor = vanilla pelo decreto 05/nov (dense nunca ik/cafe); (2) hadamard caído (ik-only); (3) pin enable_thinking: true (decreto 15/nov — antes era pin false); (4) template SEM reasoning_effort = sem escada/sem budget dial. Card TokenRhythm: HumanEval 96.95, LiveCodeBench v6 59.43, tabela própria c/ Spark-X2.5 92.07/54.86 e Agents-A1-4B 92.68/56.57 (Nanbeige-4.2-3B 98.78/72.50* = citação do blog DELE, fora do harness do card). O Spark-X2.6 que a casa roda NÃO publica bench de código (card 15.8KB, zero LCB/SWE/Terminal — claim agêntico é prosa). Samplers: card define DUO protocolo (think 1.0/0.95; instruct 0.7/0.8) — lane fixou o THINK; instruct = mudar pin se precisar. MTP: repack stripou o nextn (GGUF sem draft; base Tém, experimento MTP à parte era do fragmento antigo). vram_usage a medir no boot.'
+# -------------------------------------------
+# NANBEIGE4.2-3B — ik_llama.cpp (KV por camada lógica do loop 22x2=44 efetivas)
+# Nanbeige 4.2-3B: looped transformer 3B (262K nativo), Apache-2.0, vendor card:
+# LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT 82.8 (TUDO thinking-mode,
+# preserve_thinking=true). Fragment forjado DO ZERO 30/nov (o antigo morreu no
+# smoke pendente; o degrau que faltava = needle @131K, agora incluso).
+# Motor: ik (#2590, KV por camada LOGICA; upstream também tem a arch desde 27/jul).
+# KV q4_0 @131K ~6.6GB vai p/ RAM via -nkvo; modelo 2.4GB fica inteiro na GPU.
+# Template 7961B: SEM kwarg reasoning_effort (decreto: sem reasoningEfforts/sem
+# budget dial) + enable_thinking -> pin TRUE no unico handle (bench do card é
+# thinking-mode). Tools: card recomenda tool_call_format="xml" (kwarg pinado).
+# Samplers = quickstart do card (0.6/0.95/0.20; cenário agentic do card = 1.0,
+# trocar o pin se der produção agêntica pesada). YaRN >262K: org diz nao avaliado.
+# Fase 2 experimental (nao wireado): DSpark drafter do vendor (1.58GB safetensors,
+# precisa conversor) + shared-KV 2dsd da comunidade (16/nov).
+# -------------------------------------------
+  nanbeige4.2-3b:
+    name: Nanbeige 4.2 3B
+    description: Nanbeige's 3B generalist chat model with a recursive Looped Transformer (22 layers run twice for 44 effective), 256K native context and strong reasoning, coding and alignment benchmarks.
+    cmd: '${ik_llama_server} --port ${PORT}
+
+      --model ${models_dir}/nanbeige4.2-3b/Nanbeige4.2-3B-Q4_K_M.gguf
+
+      --jinja
+
+      --fit
+
+      --parallel 1
+
+      --ctx-size 131072
+
+      -nkvo
+
+      --temp 0.6
+
+      --top-p 0.95
+
+      --top-k 20
+
+      --min-p 0.0
+
+      --repeat-penalty 1.05
+
+      --cache-type-k q4_0
+
+      --cache-type-v q4_0
+
+      --flash-attn auto
+
+      -b 512
+
+      -ub 128
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p, top_k
+      setParamsByID:
+        ${MODEL_ID}:
+          chat_template_kwargs:
+            enable_thinking: true
+            tool_call_format: xml
+          temperature: 0.6
+          top_p: 0.95
+          top_k: 20
+    ttl: 0
+    health_check_timeout: 300
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: '~2.4 GB (Q4_K_M)'
+      context: 131072
+      vram_usage: a medir no boot
+      source: owao/Nanbeige4.2-3B-GGUF (Q4_K_M; ladder IQ4_XS 2.24 / IQ4_NL 2.34 na fonte p/ A/B)
+      kv_cache: q4_0/q4_0 (RAM via -nkvo, KV por camada logica no ik)
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: nanbeige
+      parameters: 4000000000
+      context_length: 262144
+      embedding_length: 3072
+      quantization: Q4_K_M
+      note: 'FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K (delegação 289d362fb): 65K-era cap era VRAM; o cap @131K = KV-RAM; pendendo desde entao: smoke duplo + needle @131K (hoje concluido no boot). Card do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode; comparadores: 65.6/55.8/72.0/55.3 (2º colocado = 65.6). NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla); upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso, vendor). vram_usage a medir.'
   lfm2.5-colbert-350m:
     name: LFM2.5 ColBERT 350M
     description: Liquid AI ColBERT reranker for RAG retrieval pipelines. CPU-only serving.
@@ -2089,7 +2186,7 @@ matrix:
     # m5a: minicpm5-1b-agentic  # disabled
     # lfm8: lfm2.5-8b-a1b  # REMOVED Sep 10 2026 — GGUF deleted (bench 16/105, user confia no 2.6b); fragment em _removed/
     # lfm26: lfm2.5-2.6b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/
-    # nb42: nanbeige4.2-3b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/
+    nb42: nanbeige4.2-3b  # ATIVO RE 30/nov — forjado do zero pelo dono (looped 3B, ik KV-lógico @131K); card: LCB-v6 72.5
     # Especialista logica formal (webAI, base Granite 4.2-3B da IBM) — lane nova, nao substitui
     # twp: twil-lm3-pro  # APOSENTADO 31/10/2026 (dono) — GGUF deletado, fragment _disabled/ + HELPER; restore: re-download webAI Q6_K + mv fragment
     # Portal 2 personality cores (degenerate, Q8_0, LFM2.5) — publicados no HF 10/nov
@@ -2216,10 +2313,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "(sp26 | lfm317 | lfm3lp | neo4) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +neo4 (ressurreição do NeoHorse) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "(sp26 | lfm317 | lfm3lp | neo4 | nb42) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +neo4 +nb42 (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "(sp26 | lfm317 | lfm3lp | neo4) & pkstt"  # 30/nov: +neo4 | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "(sp26 | lfm317 | lfm3lp | neo4 | nb42) & pkstt"  # 30/nov: +neo4 +nb42 | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -2340,6 +2437,7 @@ matrix:
     # julia: 1  # APOSENTADO 11/nov/2026 (dono: snake em refactor)
     sp26: 2  # 3,54 GB denso — reload barato
     neo4: 2  # 2,52 GB denso — reload barato, classe do sp26
+    nb42: 2  # 2,4 GB looped — reload barato, classe do sp26
     # raon: 2  # APOSENTADO 25/nov/2026 (dono)
     # raonmini: 6  # APOSENTADO 15/nov
     # groot: 9  # APOSENTADO 24/nov/2026 (dono, "pode ser que volte") — GGUFs deletados; ver groot-19b.yaml em _disabled/
