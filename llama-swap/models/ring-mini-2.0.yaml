@@ -1,0 +1,81 @@
+# -------------------------------------------
+# RING-MINI-2.0 — cafe-llama.cpp (-cmoe, 131K yarn)
+# inclusionAI Ring-mini-2.0: BailingMoE2 (16.8B total / 1.4B ativos), MIT,
+# pretrain Ling-mini-base-2.0-20T. Quant IQ4_XS imatrix (mradermacher i1).
+# 131072 = fabrica nativa 32768 + YaRN scale 4 (--yarn-orig-ctx 32768), card
+# declara 128K processado via YaRN - teto max da escada da casa (decreto round 5).
+# Think: template vendor 301B SEM kwarg de effort (decreto: sem reasoningEfforts,
+# sem budget dial) -> thinking sempre ligado, think fecha sozinho (~150-180 tok).
+# O engine nao tem parser da familia bailingmoe2 (autoparser), entao think +
+# </think> caem no content (threads HF abertos: GGUF #2, base #9).
+# KV q4_0/q4_0 via macro large_cache - 131K em q8_0 ~3GB fica na linha na 6GB card.
+# Hadamard (provado na familia qwen35moe) fica de A/B p/ depois - uma variavel por vez.
+# -------------------------------------------
+ring-mini-2.0:
+  name: Ring-mini-2.0
+  description: "InclusionAI's Ring-mini-2.0 is a reasoning-optimized MoE with 16.8B total and 1.4B active parameters and a 128K context window. Built for inference efficiency, it excels at logical reasoning, code generation and mathematics."
+  cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
+
+    --model ${models_dir}/ring-mini-2.0/Ring-mini-2.0.i1-IQ4_XS.gguf
+
+    --jinja
+
+    --no-webui
+
+    --parallel 1
+
+    --ctx-size 131072
+
+    --rope-scaling yarn
+
+    --rope-scale 4
+
+    --yarn-orig-ctx 32768
+
+    --cache-type-k ${large_cache_k}
+
+    --cache-type-v ${large_cache_v}
+
+    --flash-attn auto
+
+    -ngl 99
+
+    -cmoe
+
+    -b 512
+
+    -ub 128
+
+    '
+  ttl: 0
+  health_check_timeout: 600
+  capabilities:
+    in:
+    - text
+    out:
+    - text
+    tools: false
+    reranker: false
+    context: 131072
+  metadata:
+    size: '~8.2 GB (IQ4_XS)'
+    context: 131072
+    vram_usage: '~3.8 GB VRAM + ~8.7 GB RAM'
+    source: mradermacher/Ring-mini-2.0-i1-GGUF (imatrix) de inclusionAI/Ring-mini-2.0 (MIT)
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: false
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: bailingmoe2
+    parameters: 16800000000
+    active: 1400000000
+    context_length: 131072
+    embedding_length: 2048
+    quantization: IQ4_XS
+    note: 'DEPLOY 30/nov/2026. Speed @32K ctx q8_0 KV (probes greedy): cafe -cmoe 97-99 t/s > ik -cmoe 88-91 > upstream -ot 72-73 — cafe venceu o lane. 131K yarn carrega e gera (prefill 2.2k suave, decode ~95 t/s líquido). Think SEMPRE ABERTO pelo template (301B byte-idêntico ao tokenizer_config da HF); fecha sozinho (probes 268-334 tok, finish=stop); probes com cap 400 podem cortar em think longo 1x em tarefas triviais (bash one-liner). REASONING SPLIT INEXISTENTE para a família no motor: autoparser upstream não tem parser bailingmoe2 e --reasoning-format (none/auto/deepseek/deepseek-legacy) é inerte nos 3 forks — think + </think> chegam no content; threads abertos: inclusionAI/Ring-mini-2.0-GGUF disc #2 e inclusionAI/Ring-mini-2.0 disc #9 (mar/2026, sem resposta). TOOLS=false: template sem macro de tools, probe devolve narração sem tool_calls. Quant: mradermacher i1 imatrix dedicada; linha APEX não existe pro Ring (nada no mudler/IsValorum, catálogos completo 30/nov). Sibling Huihui-Ring-mini-2.0-abliterated IQ4_XS (8.17GB) estacionada em ~/.llama-models/ring-mini-2.0/ — apagar só com pedido do dono. Plano A/B pendente: KV hadamard nesta família; q8_0 vs q4_0 em ctx menor; draft MTP quando sair quant do nextn.'
