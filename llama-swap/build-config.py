@@ -87,7 +87,6 @@ ORIGINAL_ORDER = [
     "cyber-tiel-coder-fast", # lane fast ik proposital (--fit, MTP draft externo, hadamard; 131K; fora dos sets)
     # "inkling-2-mini",        # DESATIVADA 27/nov (dono — lenta pro uso diario, GGUF fora do disco; reativa = remover comentário + re-download do modelo)
     "inkling-2-mini-strata",  # 27/nov: Strata headless (serve.server do control, engine 0.1.70, GSQ-RCO IQ3_S) — 128K, visao, tools; rota validada ao vivo
-    "ring-mini-2.0",         # 30/nov: Ring-mini-2.0 16.8B/1.4B MoE (inclusionAI, bailingmoe2), IQ4_XS mradermacher i1 — cafe -cmoe 131K yarn
     # "qwen3.8-flash-coder",        # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop, R73k; think-on code vazio); fragment _disabled/ + epitaph; GGUF deletado
     # "qwen3.8-flash-coder-fast",   # aposentado junto
     # "bonsai-27b",            # REMOVED Sep 20 2026 — GGUF deleted; user nunca usa; fragment em _disabled/

@@ -504,87 +504,6 @@ models:
         medium: medium
         xhigh: xhigh
       note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
-# -------------------------------------------
-# RING-MINI-2.0 — cafe-llama.cpp (-cmoe, 131K yarn)
-# inclusionAI Ring-mini-2.0: BailingMoE2 (16.8B total / 1.4B ativos), MIT,
-# pretrain Ling-mini-base-2.0-20T. Quant IQ4_XS imatrix (mradermacher i1).
-# 131072 = fabrica nativa 32768 + YaRN scale 4 (--yarn-orig-ctx 32768), card
-# declara 128K processado via YaRN - teto max da escada da casa (decreto round 5).
-# Think: template vendor 301B SEM kwarg de effort (decreto: sem reasoningEfforts,
-# sem budget dial) -> thinking sempre ligado, think fecha sozinho (~150-180 tok).
-# O engine nao tem parser da familia bailingmoe2 (autoparser), entao think +
-# </think> caem no content (threads HF abertos: GGUF #2, base #9).
-# KV q4_0/q4_0 via macro large_cache - 131K em q8_0 ~3GB fica na linha na 6GB card.
-# Hadamard (provado na familia qwen35moe) fica de A/B p/ depois - uma variavel por vez.
-# -------------------------------------------
-  ring-mini-2.0:
-    name: Ring-mini-2.0
-    description: "InclusionAI's Ring-mini-2.0 is a reasoning-optimized MoE with 16.8B total and 1.4B active parameters and a 128K context window. Built for inference efficiency, it excels at logical reasoning, code generation and mathematics."
-    cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
-
-      --model ${models_dir}/ring-mini-2.0/Ring-mini-2.0.i1-IQ4_XS.gguf
-
-      --jinja
-
-      --no-webui
-
-      --parallel 1
-
-      --ctx-size 131072
-
-      --rope-scaling yarn
-
-      --rope-scale 4
-
-      --yarn-orig-ctx 32768
-
-      --cache-type-k ${large_cache_k}
-
-      --cache-type-v ${large_cache_v}
-
-      --flash-attn auto
-
-      -ngl 99
-
-      -cmoe
-
-      -b 512
-
-      -ub 128
-
-      '
-    ttl: 0
-    health_check_timeout: 600
-    capabilities:
-      in:
-        - text
-      out:
-        - text
-      tools: false
-      reranker: false
-      context: 131072
-    metadata:
-      size: '~8.2 GB (IQ4_XS)'
-      context: 131072
-      vram_usage: '~3.8 GB VRAM + ~8.7 GB RAM'
-      source: mradermacher/Ring-mini-2.0-i1-GGUF (imatrix) de inclusionAI/Ring-mini-2.0 (MIT)
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: false
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: bailingmoe2
-      parameters: 16800000000
-      active: 1400000000
-      context_length: 131072
-      embedding_length: 2048
-      quantization: IQ4_XS
-      note: 'DEPLOY 30/nov/2026. Speed @32K ctx q8_0 KV (probes greedy): cafe -cmoe 97-99 t/s > ik -cmoe 88-91 > upstream -ot 72-73 — cafe venceu o lane. 131K yarn carrega e gera (prefill 2.2k suave, decode ~95 t/s líquido). Think SEMPRE ABERTO pelo template (301B byte-idêntico ao tokenizer_config da HF); fecha sozinho (probes 268-334 tok, finish=stop); probes com cap 400 podem cortar em think longo 1x em tarefas triviais (bash one-liner). REASONING SPLIT INEXISTENTE para a família no motor: autoparser upstream não tem parser bailingmoe2 e --reasoning-format (none/auto/deepseek/deepseek-legacy) é inerte nos 3 forks — think + </think> chegam no content; threads abertos: inclusionAI/Ring-mini-2.0-GGUF disc #2 e inclusionAI/Ring-mini-2.0 disc #9 (mar/2026, sem resposta). TOOLS=false: template sem macro de tools, probe devolve narração sem tool_calls. Quant: mradermacher i1 imatrix dedicada; linha APEX não existe pro Ring (nada no mudler/IsValorum, catálogos completo 30/nov). Sibling Huihui-Ring-mini-2.0-abliterated IQ4_XS (8.17GB) estacionada em ~/.llama-models/ring-mini-2.0/ — apagar só com pedido do dono. Plano A/B pendente: KV hadamard nesta família; q8_0 vs q4_0 em ctx menor; draft MTP quando sair quant do nextn.'
   laguna-xs-2.1:
     name: Laguna XS 2.1
     description: "APOSENTADO COM HONRAS 04/nov/2026 (pesos deletados por decreto do dono para abrir espaço pro Groot-65B; lane fica unlisted, fragment + receita intactos). Poolside 33B-A3B MoE coding model, atencao hibrida SWA(512)+global, 131K de contexto, -cmoe (experts em page-cache evictavel), spec ngram-mod. Quant: APEX I-Compact (mudler, 14.69 GiB) reavaliada 01/11/2026 apos a reforma do backend cafe. Reasoning ALWAYS-ON no handle unico (padrao 2b-ter; samplers frios para reduzir o fechamento precoce do think); handle [handle-think-EXTINTO 12/nov/2026] aposentado 01/11/2026."
@@ -2116,7 +2035,7 @@ matrix:
     # orn35f: idem (lane fast ik da mesma aposentadoria)
     ctiel: cyber-tiel-coder  # ATIVO 15/nov — Cyber-Tiel-Coder 35B (peculiar-ragdoll, finetune cybersec da ornith-1.5 abliterated) + MiniPlus IsValorum; MTP draft externo
     ink: inkling-2-mini  # ATIVO 28/nov — Strata headless; entra no heavy para preservar processo+prompt cache durante serviços CPU-only
-    ring: ring-mini-2.0  # ATIVO 30/nov — Ring-mini-2.0 16.8B/1.4B MoE (inclusionAI, arch bailingmoe2), IQ4_XS mradermacher i1; heavy via -cmoe + 131K yarn
+    # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
     # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
     # grootf: (integrado no groot 17/nov — a -fast vira o id unico; ver epitaph no git)
     # qw38c: qwen3.8-flash-coder  # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop de path, R73k reasoning queimado; think-on code vazio) — fragment _disabled/ + epitaph; GGUF deletado
@@ -2228,7 +2147,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(ctiel | ink | ring) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +ring (Ring-mini-2.0 16.8B/1.4B, IQ4_XS cafe -cmoe 131K yarn) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
+    heavy: "(ctiel | ink) & (lfmcol | eg2) & qpfim & pkstt"  # 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -2294,7 +2213,6 @@ matrix:
     # qw38c: 9  # APOSENTADO 15/nov/2026 (dono)
     ctiel: 9  # 35B MoE (16.8GB c/ draft+mmproj) — reload caro, classe orn35
     ink: 9  # 26B MoE looped via Strata (11.4GB + KV host) — reload caro, mesma classe do ctiel
-    ring: 9  # 16.8B MoE IQ4_XS (8.2GB) + 131K yarn — mesma classe dos pesados
     # qw38cf: 9  # aposentado junto
     # flintf: 9  # APOSENTADO 27/out/2026
     # flint: 9  # APOSENTADO 27/out/2026
