@@ -504,6 +504,117 @@ models:
         medium: medium
         xhigh: xhigh
       note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
+# APOSENTADO COM HONRAS 25/nov/2026 (dono — doeu, mas foi). Pesos deletados; lane unlisted, fragment + receita intactos.
+# RESERVA COMO LANE PRINCIPAL 30/nov (dono): Strata aposentada (fragment _disabled/inkling-2-mini-strata.yaml; backend
+# preservado em components/), IK de volta no id inkling-2-mini. Quant GSQ IQ3_S (10.64 GB, a que venceu o placar vs Strata)
+# + -rtr (repack interleaved, kernels novos 30/nov): pp 103.0 / tg 13.82 N=5 vs Strata 73.5/12.6 no mesmo quant.
+# Pre-requisito de build: merge upstream Q3_K_R4/MXFP4_R8 exige `cmake -B build` re-configure (ref: skill llama-fork-sync).
+# QUANT SWAP 26/nov (dono): UD-IQ2_XXS -> GSQ-RCO Q2_K_XL (ISTA-DASLab, 9.12 GB) — mesmo t/s da UD (pp 101 vs 98,
+# tg 15.3 empate, N=5) e 98% de recovery em benchmarks reais vs ~90.6% top-1 da UD. Drafter dspark: NO GO no ik
+# (suporte inkling-dspark so existe no build mix do unsloth; ik tem o path so pra DSV4) — revisitar quando o ik
+# mergear o suporte; drafters Q8_0 (2 layouts) já em ~/.llama-models/inkling-2-mini-unsloth/ e modelo GSQ IQ3_S
+# também já baixado como alternativa de qualidade. Original:
+# prefill 98.1 t/s / decode 15.3 t/s (N=5, prompt 4.6k, CV<=2.6%) = 2.2x o vanilla 24/nov no prefill, decode empatando.
+# Override do tweet do analogalok: k=6 experts (trade +0.20 PPL alegado pelo autor, NAO re-medido na casa).
+# mmproj continua FORA: inkling2v nao carrega no ik (vision false). Restaurar visao = re-visitar apos ik/inkling2_clip mergear.
+# REATIVADA 22/nov 23:05 (dono): teste continuo headless com quant Unsloth UD-IQ1_S
+# (7.76G, Mainline_Support/ — layout mainline inkling2_loop; o root da unsloth so abre
+# no build MIX deles). Requer PR #32704 (scale-pass do loop) — mergeado no cafe.
+# APEX-NanoPlus/MiniPlus + mmproj Q8 permanecem em ~/.llama-models/inkling-2-mini/ (retidos).
+# Strata 0.2.20: funcionou a 3 t/s @93% VRAM (veredicto do dono: way above paygrade).
+# Nota: quant unsloth = BASE da TMLab (NAO abliterated; refusals ativos).
+# -------------------------------------------
+# INKLING-2-MINI - backend ik_llama.cpp (inkling2_loop completo no main:
+# PR ik #2967 mergeado 22/nov + follow-ups #2971-#2984; upstream ggml-org tambem tem;
+# cafe ainda sem a arch em 24/nov).
+# Looped MoE TML: 24 blocos (os 12 centrais rodam 3x = 48 apps/token),
+# 128 experts / 8 ativos, ctx nativo 1,048,576. head_dim 96 (2304/24) NAO e
+# multiplo de 64 -> sem attn_rot -> KV q8_0/q8_0 (regra da casa, exige FA).
+# Quant APEX-I-NanoPlus (IsValorum) NAO tem mmproj nem MTP no GGUF: text-only.
+# Experts na host RAM via --n-cpu-moe 24; samplers do vendor TML (guia unsloth:
+# temp 1.0, top-p 1.0, top-k 0, min-p 0). Lane de teste do dono, fora dos sets
+# (exclusiva no solver, sem var/evict_cost - padrao de lane nova).
+# RESOLVIDO 21/nov (dossie: ~/relatorios-frota/inkling-loop-buffer/): buffer CUDA
+# de ~4.7GB no boot era op_offload default-true + sched_copy_experts copiando os
+# pesos de experts das 12 layers do core pro CUDA0 MESMO COM ngl 0 — o override
+# n-cpu-moe NAO impede a copia. Fix: --no-op-offload (o cafe herda o mesmo
+# mecanismo do upstream no merge 5eeeecb21 — validar a flag no binario novo).
+# Lane HIBRIDA 131K no IK (PR ik #2967 MERGEADO 22/11 - rebase local 009ff82c):
+# -ngl 99 + -cmoe (experts host, regime ik: o ik nao usa -nkvo nem op-offload)
+# + --defer-experts --prefetch-experts (expert streaming ik, receita cyber-tiel)
+# + --swa-compress (o KV do inkling e gigante - o ikawrakow mandou usar).
+# APEX Abliterated no ik: a carregar - o PR teve relatos de quants de terceiros
+# com layout divergente (714 vs 694 tensores) - se a APEX falhar no load,
+# testar quant nativo do ji-farthing. KV q4 host nao se aplica ao ik.
+# VERDICTO 22/nov noite (probe 6GB): ik com -ngl 99 -cmoe --swa-compress @131K
+# MORREU no KV cache: llama_kv_cache_init pede 4.34GB CUDA @131K (swa-compress
+# nao engajou no runtime inkling2 do ik - sem janela SWA no formato esperado).
+# Lane SEGUE cafe: ctx 64K (piso do dono), -b 2048 -ub 512 (buffers de prefill
+# de verdade; os de 512/128 eram o gargalo do prefill), KV q4/q4 direto na GPU
+# (sem -nkvo = sem transbordo PCIe por ubatch).
+# DELTA MEDIDO 22/nov noite (sonda 3460 tok): baseline 21.6 -> 24.6 t/s so com
+# buffers+sem -nkvo -> 45.7 t/s com -ngl 99 (trunk na GPU). O ganho grande foi
+# o ngl 99, nao os buffers. GPU util ~6% durante prefill permanece (experts
+# em host dominam as FLOPs; fisica da 6GB, nao config).
+# -------------------------------------------
+  inkling-2-mini:
+    name: Inkling-2-Mini
+    description: "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token."
+    cmd: |
+      ${ik_llama_server} --port ${PORT}
+      --model ${models_dir}/inkling-gsq-rco/Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf
+      --jinja
+      -ngl 99
+      -cmoe
+      --defer-experts --prefetch-experts
+      --override-kv inkling2_loop.expert_used_count=int:6
+      --ctx-size 49152
+      -b 512 -ub 128
+      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0
+      --repeat-penalty 1.0
+      --cache-type-k q4_0 --cache-type-v q4_0
+      --flash-attn auto
+      -rtr
+      --parallel 1 --parallel-tool-calls
+      --metrics
+    filters:
+      stripParams: temperature, top_p
+    ttl: 0
+    health_check_timeout: 900
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 49152
+    metadata:
+      size: "~10.64 GB"
+      context: 49152
+      source: "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF IQ3_S (base thinkingmachines/Inkling-2-Mini)"
+      kv_cache: q4_0/q4_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: inkling2_loop
+      parameters: 26200000000
+      context_length: 49152
+      embedding_length: 2304
+      quantization: GSQ-RCO IQ3_S
+      reasoningEfforts:
+        'off': 'none'
+        'low': 'low'
+        'medium': 'medium'
+        'high': 'high'
+        'xhigh': 'xhigh'
+      note: "Lane de teste do dono, 21/nov. Quant NanoPlus text-only do IsValorum: 0 tensors de visao e 0 nextn, portanto sem mmproj e sem draft. Arch inkling2_loop mergeada no vanilla pelo PR upstream 32694. Samplers do vendor TML. Gate real de frota segue ik/cafe, esta lane e vanilla e exclusiva no solver. Template tem reasoning_effort de none a max e float 0 a 0.99. Probe de tools PASSOU no fio da swap em 21/nov: finish_reason tool_calls com get_weather e argumentos validos — capabilities.tools true. Backend IK desde 22/11 (PR ik #2967 MERGEADO — 1993+ LOC de runtime inkling2_loop, merged pelo ikawrakow mesmo dia). O bug op_offload (sched_copy_experts copiava 4.7GB de experts p/ CUDA mesmo com ngl 0) e EXCLUSIVO do upstream/cafe — no ik, o mecanismo e outro (-cmoe + defer/prefetch-experts). KV host via -nkvo NAO se aplica ao ik (v vocabulario diferente); o KV usa --swa-compress no ik p/ o cache gigante do inkling. Visao ATIVA: mmproj-Inkling-2-Mini-Q8_0 (0.32 GiB) do proprio repo Abliterated (21/11); existe tambem NanoPlus-Abliterated 10.23 GiB com o mesmo mmproj, opcao de headroom se a VRAM apertar. 24/nov: ik main rebaseado com os 4 commits do dia (#2977/#2979/#2982/#2984, todos inkling2 perf); suporte inkling2 100% mergeado no upstream ik (nada pendente); binario rebuildado do merge main+house-patches."
   laguna-xs-2.1:
     name: Laguna XS 2.1
     description: "APOSENTADO COM HONRAS 04/nov/2026 (pesos deletados por decreto do dono para abrir espaço pro Groot-65B; lane fica unlisted, fragment + receita intactos). Poolside 33B-A3B MoE coding model, atencao hibrida SWA(512)+global, 131K de contexto, -cmoe (experts em page-cache evictavel), spec ngram-mod. Quant: APEX I-Compact (mudler, 14.69 GiB) reavaliada 01/11/2026 apos a reforma do backend cafe. Reasoning ALWAYS-ON no handle unico (padrao 2b-ter; samplers frios para reduzir o fechamento precoce do think); handle [handle-think-EXTINTO 12/nov/2026] aposentado 01/11/2026."
@@ -873,7 +984,7 @@ models:
       context_length: 262144
       embedding_length: 3072
       quantization: Q4_K_M
-      note: "FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor."
+      note: "FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor. DIAGNOSTICO DE IDENTIDADE 30/nov/noite (3 condicoes, medido): com SYSTEM PROMPT na frente o modelo obedece a persona e responde identidade em uma linha (Sou Nanbeige 4.2, assistente da frota — adotou a persona da casa); sem system, o think tende a girar no bloco de tools e comer o budget (content vazio, fin=length) — a casa da receita: testchat SEMPRE com system prompt da casa. BUG NOVO ENCONTRADO (ik): request em STREAMING com array de tools VAZIO segfaulta o ik llama-server (crash 02:55, dump httplib/pool no journal, upstream exited unexpectedly) — no testchat, mandar o campo tools SEMPRE populado ou omitir o campo inteiro."
   lfm2.5-colbert-350m:
     name: LFM2.5 ColBERT 350M
     description: Liquid AI ColBERT reranker for RAG retrieval pipelines. CPU-only serving.
@@ -1418,76 +1529,6 @@ models:
         image: false
       note: 'vram detalhe: ~2GB (model + mmproj + cache) | GLM OCR multimodal: model 0.95GB + mmproj 0.48GB + cache; Q8_0 Specialized OCR model — use prompts like ''OCR'', ''OCR markdown'', ''Table Recognition:''. NOT a general VLM. Complements LFM2.5-VL-450M (general vision) for document extraction.'
       context: 131072
-# STRATA HEADLESS 27/nov/2026 (dono aprovou o plano dos 5 passos; validado ao vivo):
-# a rota de outubro SOBREVIVEU ao rewrite 0.2.16+ — vive na arvore do CONTROL:
-#   ~/.local/share/strata/components/control/<rev>/serve/server.py
-#   invoca: python3.12 -m serve.server --engine strata --config <json> --port N
-#   o config JSON aponta pro binario do ENGINE (exe/args/cwd/tokenizer/model_name)
-#   e o server ABRE HTTP OpenAI+Anthropic (GET /health, /v1/models, tools OK,
-#   timings no formato llama.cpp, api_key default VAZIA = sem auth; --no-api-key explicito)
-# VALIDADO ao vivo 27/nov: chat coerente (finish stop), tools probe PASSOU
-# (finish_reason tool_calls, get_weather + args validos), usage/timings nativos.
-# ACoplamento de versao: o caminho do engine + control mudam A CADA update do Strata
-# (0.1.70 hoje) — o cron "inkling-upstream-watch" vigia releases; no update, regenerar
-# os paths do json strata-serve/inkling-2-mini.json + o control/<rev> no cmd.
-# Regime do motor GSQ-RCO IQ3_S na Navi (placar 27/nov): experts 9,5GB PINADOS em RAM,
-# trunk 1,26GB GPU, KV auto-offload host (flat prefill ~75-78 t/s ateh 27.8k),
-# decode ~16 t/s (empata com ik), prompt-cache instantaneo, 128K/200K bootaram
-# (RAM boot 200K = 86%; ceiling preenchido ~150-180K pela conta de 33KB/tok KV host).
-# RLIMIT_RTTIME: o systemd aqui (LimitRTTIME=infinity) cobre o SIGK do rtkit —
-# o llama-swap spawna fora do desktop, mas conferir se o limit herda do manager.
-# Visao: pack v2 deles, reader CPU (barato). DFlash2 drafter liga sozinho.
-# OBS: max-context 131072 = o degrau heroico (o dono provou 200K no app com RAM 86%);
-# se RAM apertar com desktop + lane, descer pra 65536 (KV host 2GB) e uma linha no json.
-# 28/nov: ink entra no heavy (ctiel|ink) para embedding/reranker/FIM/ASR CPU-only
-# nao evictarem a lane; effort_position=end preserva o prefix cache ao trocar effort.
-# Primeiro degrau de speed: STRATA_INK_TAIL_SKIP=turbo (~3% expert reads, KL~1e-3).
-# k8v4, pool_cores e corte de contexto ficam para A/Bs separados (nao empilhar).
-  inkling-2-mini:
-    name: Inkling-2-Mini
-    description: "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token."
-    cmd: |
-      sh -c "cd ${env.HOME}/.local/share/strata/components/control/0.1.70 && exec env LD_LIBRARY_PATH=/opt/cuda/lib64:/usr/lib ./python/bin/python3.12 -m serve.server --engine strata --config ${env.HOME}/git/ai-dotfiles/llama-swap/strata-serve/inkling-2-mini.json --port ${PORT} --offline --fit-max-tokens --no-api-key"
-    filters:
-      stripParams: temperature, top_p
-    ttl: 0
-    health_check_timeout: 900
-    capabilities:
-      in:
-        - text
-        - image
-      out:
-        - text
-      tools: true
-      reranker: false
-      context: 131072
-    metadata:
-      size: "~11.43 GB"
-      context: "128K"
-      context_length: 131072
-      kv_cache: "host-offload auto (InkHybrid)"
-      source: "strata engine 0.1.70 headless + ISTA-DASLab GSQ-RCO IQ3_S (base thinkingmachines/Inkling-2-Mini)"
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: true
-        audio: false
-        embedding: false
-        insert: false
-        image: false
-      architecture: inkling2_loop (strata engine)
-      parameters: 26200000000
-      quantization: "GSQ-RCO IQ3_S 3.5bpw"
-      reasoningEfforts:
-        'off': 'none'
-        'minimal': 'minimal'
-        'low': 'low'
-        'medium': 'medium'
-        'high': 'high'
-        'xhigh': 'xhigh'
-        'max': 'max'
-      note: "Primeiro lane Strata da frota (dono aprovou 27/nov). Motor headless via serve.server do control (sem app). Visao via pack v2 deles, reader CPU; NAO probeada com imagem ainda. Thinking default low (requeast pode setar reasoning_effort). DFlash2 drafter auto. Prefill flat ~75 t/s ateh 27.8k (curva deles), decode ~16, prompt-cache instantaneo, contexto real ate ~150-180K preenchido (KV host + 33KB/tok)."
   lfm3-1.7b:
     aliases:
       - claude-haiku-4-6

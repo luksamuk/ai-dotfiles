@@ -85,8 +85,8 @@ ORIGINAL_ORDER = [
     "ornith-1.5-35b",        # ✅ Self-improving RL MoE (task generation + scaffold + rollouts)
     "cyber-tiel-coder",      # 15/nov: qwen35moe finetune da linhagem ornith-1.5 (peculiar-ragdoll cybersec) + MiniPlus IsValorum; cafe -cmoe + MTP draft (-md) + fast ik
     "cyber-tiel-coder-fast", # lane fast ik proposital (--fit, MTP draft externo, hadamard; 131K; fora dos sets)
-    # "inkling-2-mini",        # DESATIVADA 27/nov (dono — lenta pro uso diario, GGUF fora do disco; reativa = remover comentário + re-download do modelo)
-    "inkling-2-mini-strata",  # 27/nov: Strata headless (serve.server do control, engine 0.1.70, GSQ-RCO IQ3_S) — 128K, visao, tools; rota validada ao vivo
+    "inkling-2-mini",         # 30/nov: ik de volta como lane principal (Strata aposentada p/ _disabled): GSQ IQ3_S + -rtr + k=6 = pp 103/tg 13.8 N=5 vs Strata 73.5/12.6
+    # "inkling-2-mini-strata",  # APOSENTADA 30/nov: Strata headless (serve.server do control, engine 0.1.71, GSQ IQ3_S) — 128K; backend salvo em components/, model deletado; fragment em _disabled/inkling-2-mini-strata.yaml
     # "qwen3.8-flash-coder",        # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop, R73k; think-on code vazio); fragment _disabled/ + epitaph; GGUF deletado
     # "qwen3.8-flash-coder-fast",   # aposentado junto
     # "bonsai-27b",            # REMOVED Sep 20 2026 — GGUF deleted; user nunca usa; fragment em _disabled/
