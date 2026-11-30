@@ -1,0 +1,93 @@
+# -------------------------------------------
+# NEOHORSE-1-4B — vanilla llama.cpp (dense 4B, decreto 05/nov: dense NUNCA ik/cafe)
+# TokenRhythm (RFI gen-1 de Qwen3.5-4B, Apache-2.0): agentic harness + tool use + coding.
+# Q4_K_M oficial 2.52 GiB; template 7756B: SEM kwarg reasoning_effort (escada
+# inexistente — decreto: NAO declarar reasoningEfforts, sem budget dial) e COM
+# enable_thinking -> pin TRUE no único handle (decreto 15/nov: lane thinky).
+# Motor: vanilla ${llama_server} (a era-ik do fragmento antigo morreu no
+# decreto 05/nov); hadamard saiu (ik-only). KV q4_0 @131K cabe em 6GB.
+# Samplers = protocolo THINK do card (temp 1.0 / top_p 0.95 / top_k 20 / presence 1.5).
+# Régua disk dsh N=5 (12/out): 137.8 (trono 4B da casa). Card: HumanEval 96.95,
+# LCB-v6 59.43 (vs Spark-X2.5 92.07/54.86 na mesma tabela; o X2.6 não publica code bench).
+# -------------------------------------------
+neohorse-1-4b:
+  name: NeoHorse-1-4B
+  description: TokenRhythm's NeoHorse-1-4B is a Qwen3.5-4B post-train built for text-based agent harnesses, tool use, coding and instruction following. Framed as a recursive self-improvement prototype, it targets reliable tool-calling and code work at a 4B scale.
+  cmd: '${llama_server} --port ${PORT}
+
+    --model ${models_dir}/neohorse-1-4b/NeoHorse-1-4B-Q4_K_M.gguf
+
+    --jinja
+
+    --no-webui
+
+    --parallel 1
+
+    --ctx-size ${small_model_max_ctx}
+
+    -ngl 99
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
+
+    --flash-attn auto
+
+    --temp 1.0
+
+    --top-p 0.95
+
+    --top-k 20
+
+    --presence-penalty 1.5
+
+    --repeat-penalty 1.0
+
+    -b 512
+
+    -ub 128
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p, top_k, presence_penalty
+    setParamsByID:
+      ${MODEL_ID}:
+        chat_template_kwargs:
+          enable_thinking: true
+        temperature: 1.0
+        top_p: 0.95
+        top_k: 20
+        presence_penalty: 1.5
+  ttl: 0
+  health_check_timeout: 180
+  capabilities:
+    in:
+    - text
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 131072
+  metadata:
+    size: '~2.52 GB (Q4_K_M)'
+    context: 131072
+    vram_usage: '~4.5 GB VRAM + ~1.5 GB RAM'
+    source: TokenRhythm/NeoHorse-1-4B-GGUF (Q4_K_M oficial, imatrix n/d, byte-exact no HEAD)
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: qwen35
+    parameters: 4210000000
+    context_length: 262144
+    embedding_length: 2560
+    quantization: Q4_K_M
+    note: 'RESSURREIÇÃO 30/nov/2026 (pedido do dono). Histórico: deploy set/19 — régua disk dsh N=5 12/out fechou 137.8 (trono 4B; a1 124.4); aposentado 21/out por desuso (voltou 1x em 12/out e não pegou). MUDANÇAS vs fragmento antigo (Sep/era-ik): (1) motor = vanilla pelo decreto 05/nov (dense nunca ik/cafe); (2) hadamard caído (ik-only); (3) pin enable_thinking: true (decreto 15/nov — antes era pin false); (4) template SEM reasoning_effort = sem escada/sem budget dial. Card TokenRhythm: HumanEval 96.95, LiveCodeBench v6 59.43, tabela própria c/ Spark-X2.5 92.07/54.86 e Agents-A1-4B 92.68/56.57 (Nanbeige-4.2-3B 98.78/72.50* = citação do blog DELE, fora do harness do card). O Spark-X2.6 que a casa roda NÃO publica bench de código (card 15.8KB, zero LCB/SWE/Terminal — claim agêntico é prosa). Samplers: card define DUO protocolo (think 1.0/0.95; instruct 0.7/0.8) — lane fixou o THINK; instruct = mudar pin se precisar. MTP: repack stripou o nextn (GGUF sem draft; base Tém, experimento MTP à parte era do fragmento antigo). vram_usage a medir no boot.'
