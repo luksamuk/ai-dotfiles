@@ -27,6 +27,8 @@ nanbeige4.2-3b:
 
     --parallel 1
 
+    --parallel-tool-calls
+
     --ctx-size 131072
 
     -nkvo
@@ -94,4 +96,6 @@ nanbeige4.2-3b:
     context_length: 262144
     embedding_length: 3072
     quantization: Q4_K_M
-    note: 'FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K (delegação 289d362fb): 65K-era cap era VRAM; o cap @131K = KV-RAM; pendendo desde entao: smoke duplo + needle @131K (hoje concluido no boot). Card do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode; comparadores: 65.6/55.8/72.0/55.3 (2º colocado = 65.6). NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla); upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso, vendor). vram_usage a medir.'
+    note: 'FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K (delegação 289d362fb): 65K-era cap era VRAM; o cap @131K = KV-RAM; pendendo desde entao: smoke duplo + needle @131K (hoje concluido no boot). Card do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode; comparadores: 65.6/55.8/72.0/55.3 (2º colocado = 65.6). NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla); upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso, vendor). vram_usage a medir.
+    NOTE-TOOLS 30/nov (prova no streaming): chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: '--parallel-tool-calls' no cmd (flag exclusiva do ik, mesma rota da lane cyber) = a streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda: preamble 69ch + 60 deltas tool_calls, 3 chamadas paralelas, N=1 — validar no testchat do dono). A recomendacao xml do card vale pra stack deles (vLLM c/ tool parser proprio), nao pro nosso motor.
+'
