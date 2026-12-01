@@ -1529,6 +1529,140 @@ models:
         image: false
       note: 'vram detalhe: ~2GB (model + mmproj + cache) | GLM OCR multimodal: model 0.95GB + mmproj 0.48GB + cache; Q8_0 Specialized OCR model — use prompts like ''OCR'', ''OCR markdown'', ''Table Recognition:''. NOT a general VLM. Complements LFM2.5-VL-450M (general vision) for document extraction.'
       context: 131072
+# -------------------------------------------------
+# JOSIE-3 4B OSS — upstream llama.cpp (GGUF caseiro, conversao propria 30/nov)
+# josie-labs/JOSIE-3-4B-OSS: merged-LoRA finetune (1 epoch, dados sinteticos) do
+# Qwen3.5-4B-gabliterated sobre checkpoint VL completo. 4.66B total (4.21B LM +
+# 334M visao), Apache-2.0, 262K nativo, arch qwen35 (GDN linear + full a cada 4).
+# Sem GGUF oficial/terceiro: library do Ollama 404; so upload community
+# goekdenizguelmez/JOSIE-3-OSS (NAO usado a pedido do dono). GGUF fabricado aqui:
+# master F16 8.67GB + quantize -> Q4_K_M 2.82GB / Q8_0 4.61GB + mmproj-F16 672MB
+# (projector qwen3vl_merger, image_size 768). Script: ~/.llama-models/josie-3-4b-oss/convert.sh
+# Licao da rodada 1: passada --mmproj com --outfile explicito NAO ganha prefixo
+# (base.py:3291 so aplica no nome default) e pisoteia o master — separar arquivos.
+# Template embutido do GGUF (JOSIE propria, SEM qwen-fixed-chat-template da casa):
+# injeta constituicao JOSIE ~1.2K tokens como system padrao e liga escada de depths
+# no dialecto reasoning_effort do qwen3.5 (low/medium/high/xhigh->ultra; none =
+# enable_thinking false por request; default medium). Decreto 15/nov: SEM pin de
+# enable_thinking; esforcos declarados em metadata.reasoningEfforts, operados
+# pelo HARNESS por request.
+# Samplers: card nao especifica; pinado = receita qwen3.5 thinking da casa
+# (1.0/0.95/20; anti-loop presence 1.5, repeat 1.0). Depth none pode pedir 0.7.
+# SMOKE 30/nov 21:07 (upstream, lane port 10007): 3/3 PASS — texto (content exato
+# 'JOSIE-GGUF-OK', reasoning separado, prefill 590 t/s, decode 23.5 t/s), tools
+# (finish=tool_calls, get_weather Curitiba, zero leak de content) e VISAO (mmproj
+# upstream qwen35 provado: 4 quadrantes nomeados 100% certos, prefill img 73.5 t/s).
+# Spawn 4s; lane ~4.9 GB VRAM (529 MiB livres, raso) e ZERO flare de GSP no spawn.
+# SIG pro bisect do wedge: nanbeige (ik + -nkvo KV-em-RAM @131K) travava a fabrica;
+# josie (upstream + KV na GPU + --fit) residente ate agora sem nada — suspect passa
+# a ser o combo ik/-nkvo/131K. A/B Q8_0 (4.61GB estoura no 6GB) e matrix/footer
+# (var alias + set + evict_cost + harnesses) pendentes.
+# AVISO DO CARD: a gabliteration NAO segurou (61-78% de recusa pelo judge no 0.8B;
+# base ficou em 84% pos-edit; recusa SOBE com reasoning ligado) — NAO usar como
+# lane uncensored. Codigo/mathe/tools do vendor: sem benchmark no 4B. Visao
+# intocada do base (torre bf16 -> mmproj F16).
+# -------------------------------------------------
+  josie-3-4b-oss:
+    name: JOSIE-3 4B OSS
+    description: 'J.O.S.I.E.-3 4B OSS (josie-labs) sobre Qwen3.5-4B-gabliterated: VLM completo, 262K nativo, escada de 5 reasoning depths em um checkpoint e tool calling nativo OpenAI-schema. GGUF caseiro (master F16 -> Q4_K_M). Nao uncensored (o proprio card confessa a gabliteration falhada); smoke 3/3 (texto/tools/visao) 30/nov.'
+    tags:
+      - vis
+      - think
+      - tools
+    cmd: '${llama_server} --port ${PORT}
+
+      --model ${models_dir}/josie-3-4b-oss/JOSIE-3-4B-OSS-Q4_K_M.gguf
+
+      --mmproj ${models_dir}/josie-3-4b-oss/mmproj-JOSIE-3-4B-OSS-F16.gguf
+
+      --ctx-size 131072
+
+      --jinja
+
+      --parallel 1
+
+      --fit on
+
+      --fit-target 512
+
+      --reasoning on
+
+      --cache-type-k q8_0
+
+      --cache-type-v q4_0
+
+      --flash-attn auto
+
+      --temp 1.0
+
+      --top-p 0.95
+
+      --top-k 20
+
+      --min-p 0.0
+
+      --repeat-penalty 1.0
+
+      --spec-type ngram-mod
+
+      --spec-ngram-mod-n-max 64
+
+      --spec-ngram-mod-n-min 48
+
+      --spec-ngram-mod-n-match 24
+
+      -b 512
+
+      -ub 128
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          temperature: 1.0
+          top_p: 0.95
+          top_k: 20
+          presence_penalty: 1.5
+    ttl: 900
+    health_check_timeout: 300
+    capabilities:
+      in:
+        - text
+        - image
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: '~2.82 GB (Q4_K_M) + 0.67 GB mmproj-F16'
+      context: 131072
+      vram_usage: 'SMOKE: ~4.9 GB VRAM lane (--fit shrinkou o ctx; pico 529 MiB livres); mmproj 0.67 GB residindo no device'
+      source: 'conversao caseira 30/nov de josie-labs/JOSIE-3-4B-OSS (safetensors bf16 9.32 GB): ~/git/llama.cpp convert_hf_to_gguf.py (arch qwen35, nextn MTP preservado, pre qwen35) + llama-quantize; master F16 8.67 GB em ~/.llama-models/josie-3-4b-oss/'
+      kv_cache: 'q8_0/q4_0'
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      reasoningEfforts:
+        low: low
+        medium: medium
+        high: high
+        xhigh: ultra
+      architecture: qwen35
+      parameters: 4210000000
+      context_length: 262144
+      embedding_length: 2560
+      quantization: Q4_K_M
+      note: 'GGUF 100% caseiro (nenhum quant publico existia — library Ollama 404 confirmada 30/nov). Rodada 1 da conversao pisoteou o master (mmproj com --outfile explicito nao ganha prefixo mmproj-); rodada 2 separou arquivos. Config YAML em models/ SEM build a pedido (dono testando nanbeige, frota nao pode cair) — build-config.py e footer ficam pendentes. Template embutida injeta constituicao JOSIE ~1.2K tok como system padrao (persona forte: briga com system da casa se ambos presentes). NAO uncensored: judge recusa 61-78% no 0.8B, recusa sobe com reasoning (card). mmproj qwen3vl_merger F16 672MB, image 768.'
   lfm3-1.7b:
     aliases:
       - claude-haiku-4-6
