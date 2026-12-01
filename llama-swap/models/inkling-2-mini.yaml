@@ -10,7 +10,7 @@
 # também já baixado como alternativa de qualidade. Original:
 # prefill 98.1 t/s / decode 15.3 t/s (N=5, prompt 4.6k, CV<=2.6%) = 2.2x o vanilla 24/nov no prefill, decode empatando.
 # Override do tweet do analogalok: k=6 experts (trade +0.20 PPL alegado pelo autor, NAO re-medido na casa).
-# mmproj continua FORA: inkling2v nao carrega no ik (vision false). Restaurar visao = re-visitar apos ik/inkling2_clip mergear.
+# VISAO: PR ik #3028 (mtmd inkling) mergeado 01/dez — mmproj BF16 na GPU @128K, imagens ~47ss ik/inkling2_clip mergear.
 # REATIVADA 22/nov 23:05 (dono): teste continuo headless com quant Unsloth UD-IQ1_S
 # (7.76G, Mainline_Support/ — layout mainline inkling2_loop; o root da unsloth so abre
 # no build MIX deles). Requer PR #32704 (scale-pass do loop) — mergeado no cafe.
@@ -57,12 +57,13 @@ inkling-2-mini:
   cmd: |
     ${ik_llama_server} --port ${PORT}
     --model ${models_dir}/inkling-2-mini-ora/Inkling-2-Mini-Ora-2.6bpw.gguf
+    --mmproj ${models_dir}/inkling-2-mini-ora/mmproj-Inkling-2-Mini-BF16.gguf
     --jinja
     -ngl 99
-    -ncmoe 22
+    -ncmoe 24
     --defer-experts --prefetch-experts
     --override-kv inkling2_loop.expert_used_count=int:6
-    --ctx-size 262144
+    --ctx-size 131072
     -b 512 -ub 256
     -t 10 -tb 16
     --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0
@@ -85,26 +86,26 @@ inkling-2-mini:
     - text
     tools: true
     reranker: false
-    context: 262144
+    context: 131072
   metadata:
-    size: "~10.64 GB"
-    context: 262144
-    source: "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF IQ3_S (base thinkingmachines/Inkling-2-Mini)"
+    size: "~8.45 GB"  # 7.87 lm + 0.60 mmproj BF16
+    context: 131072
+    source: "oracomputing/Inkling-2-Mini-Ora-GGUF 2.6bpw (base thinkingmachines/Inkling-2-Mini)"
     kv_cache: q4_0/q4_0
     features:
       completion: true
       tools: true
       thinking: true
-      vision: false
+      vision: true
       embedding: false
       insert: false
       audio: false
-      image: false
+      image: true
     architecture: inkling2_loop
     parameters: 26200000000
-    context_length: 262144
+    context_length: 131072
     embedding_length: 2304
-    quantization: GSQ-RCO IQ3_S
+    quantization: Ora-CPT 2.6bpw
     reasoningEfforts:
       'off': 'none'
       'low': 'low'
