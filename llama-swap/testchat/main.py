@@ -1249,7 +1249,8 @@ class StreamingChat:
             name_line = Text(f"{display_name}", style="bold cyan")
         # Badge do effort selecionado (fragment declara reasoningEfforts)
         if self.selected_effort:
-            name_line += Text(f" ⚙️ effort={self.selected_effort}", style="bold magenta")
+            _effort_badge = self.selected_effort_name if isinstance(self.selected_effort, dict) else self.selected_effort
+            name_line += Text(f" ⚙️ effort={_effort_badge}", style="bold magenta")
         # CLI prompt-mode badge (--raw / --no-system / --system)
         if CLI_RAW:
             name_line += Text("  [RAW — sem system, sem tools]", style="bold magenta")
@@ -1454,10 +1455,19 @@ class StreamingChat:
                 if self.selected_model.startswith("lfm2"):
                     payload["parallel_tool_calls"] = True
             # Effort selecionado no menu (metadata.reasoningEfforts do fragment):
-            # wire canônico top-level reasoning_effort = dial por request do upstream.
-            # 'off' (None) não manda nada — default-adaptive do template.
+            # string -> wire canônico top-level reasoning_effort (dial por request).
+            # dict -> dialecto alternativo via chat_template_kwargs (ex.: JOSIE
+            # 'off' = enable_thinking false; reasoning_effort 'none' é IGNORADO
+            # pelo llama.cpp (30/nov) e cairia no default medium). Map sem dial =
+            # None: nada no fio — default-adaptive do template.
             if self.selected_effort:
-                payload["reasoning_effort"] = self.selected_effort
+                if isinstance(self.selected_effort, dict):
+                    payload["chat_template_kwargs"] = {
+                        **(payload.get("chat_template_kwargs") or {}),
+                        **self.selected_effort,
+                    }
+                else:
+                    payload["reasoning_effort"] = self.selected_effort
             
             # Timeout dinâmico: usa health_check_timeout do modelo (cold start) + 30s buffer
             # Modelos como SGLang precisam de ~2-5 min pra carregar na primeira request
