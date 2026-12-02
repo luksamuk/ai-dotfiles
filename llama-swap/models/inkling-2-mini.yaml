@@ -3,7 +3,11 @@
 # preservado em components/), IK de volta no id inkling-2-mini. Quant GSQ IQ3_S (10.64 GB, a que venceu o placar vs Strata)
 # + -rtr (repack interleaved, kernels novos 30/nov): pp 103.0 / tg 13.82 N=5 vs Strata 73.5/12.6 no mesmo quant.
 # Pre-requisito de build: merge upstream Q3_K_R4/MXFP4_R8 exige `cmake -B build` re-configure (ref: skill llama-fork-sync).
-# QUANT SWAP 26/nov (dono): UD-IQ2_XXS -> GSQ-RCO Q2_K_XL (ISTA-DASLab, 9.12 GB) — mesmo t/s da UD (pp 101 vs 98,
+# DON-DON 02/dez (dono): troca pro Q2_K_XXS kaitchup (re-quant com escalas re-treinadas sobre UD): 
+# 256K + mmproj BF16 em RAM (--no-mmproj-offload): pp 180.6 / tg 24.81 N=3, VRAM 4.30GB=70% — decode +54% vs Ora
+# (tubo: experts de 5.5GB), PT-probe impecavel (d.get + utf-8 + explicacao fluente). EAR@10 89.6 (fidelidade; 
+# metodo diferente dos 97.9% do Ora). Ora/Ablit/GSF ficam na gaveta. Radar CLEAN.
+# HISTORICO: QUANT SWAP 26/nov (dono): UD-IQ2_XXS -> GSQ-RCO Q2_K_XL (ISTA-DASLab, 9.12 GB) — mesmo t/s da UD (pp 101 vs 98,
 # tg 15.3 empate, N=5) e 98% de recovery em benchmarks reais vs ~90.6% top-1 da UD. Drafter dspark: NO GO no ik
 # (suporte inkling-dspark so existe no build mix do unsloth; ik tem o path so pra DSV4) — revisitar quando o ik
 # mergear o suporte; drafters Q8_0 (2 layouts) já em ~/.llama-models/inkling-2-mini-unsloth/ e modelo GSQ IQ3_S
@@ -19,7 +23,7 @@
 # Strata 0.2.20: funcionou a 3 t/s @93% VRAM (veredicto do dono: way above paygrade).
 # Nota: quant unsloth = BASE da TMLab (NAO abliterated; refusals ativos).
 # -------------------------------------------
-# INKLING-2-MINI - backend ik_llama.cpp (inkling2_loop completo no main:
+# [LIVE 02/dez] INKLING-2-MINI - backend ik_llama.cpp (inkling2_loop completo no main:
 # PR ik #2967 mergeado 22/nov + follow-ups #2971-#2984; upstream ggml-org tambem tem;
 # cafe ainda sem a arch em 24/nov).
 # Looped MoE TML: 24 blocos (os 12 centrais rodam 3x = 48 apps/token),
@@ -57,7 +61,7 @@ inkling-2-mini:
   description: "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, with looped layers for more computation per token."
   cmd: |
     ${ik_llama_server} --port ${PORT}
-    --model ${models_dir}/inkling-2-mini-ora/Inkling-2-Mini-Ora-2.6bpw.gguf
+    --model ${models_dir}/inkling-2-mini-dondon/Inkling-2-Mini-dondon-Q2_K_XXS.gguf
     --mmproj ${models_dir}/inkling-2-mini-ora/mmproj-Inkling-2-Mini-BF16.gguf --no-mmproj-offload
     --jinja
     -ngl 99
@@ -89,9 +93,9 @@ inkling-2-mini:
     reranker: false
     context: 262144
   metadata:
-    size: "~8.45 GB"  # 7.87 lm + 0.60 mmproj BF16
+    size: "~6.5 GB"  # 6.48 dondon Q2_K_XXS + 0.60 mmproj BF16
     context: 262144
-    source: "oracomputing/Inkling-2-Mini-Ora-GGUF 2.6bpw (base thinkingmachines/Inkling-2-Mini)"
+    source: "kaitchup/Inkling-2-Mini-dondon-GGUF Q2_K_XXS EAR@10 89.6 (base thinkingmachines/Inkling-2-Mini)"
     kv_cache: q4_0/q4_0
     features:
       completion: true
@@ -106,7 +110,7 @@ inkling-2-mini:
     parameters: 26200000000
     context_length: 262144
     embedding_length: 2304
-    quantization: Ora-CPT 2.6bpw
+    quantization: dondon Q2_K_XXS
     reasoningEfforts:
       'off': 'none'
       'low': 'low'
