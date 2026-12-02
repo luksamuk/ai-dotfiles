@@ -210,6 +210,7 @@ o registro usa o pattern de FONTE (estreado 28/nov com lfm3-loop-1.7b):
    case, show_sizes), e os scripts operacionais vivem vendoreados em
    scripts/ com attribution no comentário do shell.
 Precedente completo: `lfm3-1.7b-loop` + `scripts/lfm3_loop_surgery.sh`
+[REMOVIDO 02/dez/2026 — a lane lfm3-loop foi extinguida pelo dono (fragment, scripts de surgery e GGUF fora); o precedente acima vale como registro histórico]
 (metodo vaultpls/LFM3-1.7B-Looped).
 
 ### 13. Commit
