@@ -67,7 +67,7 @@ ORIGINAL_ORDER = [
     "gemma4-e4b",       # ✅ upstream ik backend (Bee was slower at 36 vs 40 tok/s)
     "gemma4-e2b",            # ✅
     "lfm2.5-1.2b",           # ✅
-    "spark-x2.6-4b",        # ✅ upstream (arch spark2_5), 131K @88,7% — 24/out
+    "spark-x2.6-4b",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso fora (era ✅ upstream spark2_5, 131K @88,7% 24/out)
     "raon-1-nano",          # APOSENTADA 25/nov/2026 (dono) — unlisted, pesos fora; fragment intacto
     "groot-19b",   # 15/nov — qwen35moe 19B-A3B (GrootTeam), MiniPlus IsValorum; cafe -cmoe + MTP embed
     "groot-19b-fast", # fast ik do mesmo GGUF (-cmoe, MTP embed, hadamard; alvo 262K; fora dos sets)
@@ -85,6 +85,7 @@ ORIGINAL_ORDER = [
     "ornith-1.5-35b",        # ✅ Self-improving RL MoE (task generation + scaffold + rollouts)
     "cyber-tiel-coder",      # 15/nov: qwen35moe finetune da linhagem ornith-1.5 (peculiar-ragdoll cybersec) + MiniPlus IsValorum; cafe -cmoe + MTP draft (-md) + fast ik
     "cyber-tiel-coder-fast", # lane fast ik proposital (--fit, MTP draft externo, hadamard; 131K; fora dos sets)
+    "flint-v1.1-40b",        # 02/dez: Flint v1.1 APEX-I-MiniPlus-V2.1 (40B MoE), cafe -cmoe 131K; v1.0 APEX I-Compact aposentado 27/out
     "inkling-2-mini",         # 30/nov: ik de volta como lane principal (Strata aposentada p/ _disabled): GSQ IQ3_S + -rtr + k=6 = pp 103/tg 13.8 N=5 vs Strata 73.5/12.6
     # "inkling-2-mini-strata",  # APOSENTADA 30/nov: Strata headless (serve.server do control, engine 0.1.71, GSQ IQ3_S) — 128K; backend salvo em components/, model deletado; fragment em _disabled/inkling-2-mini-strata.yaml
     # "qwen3.8-flash-coder",        # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop, R73k; think-on code vazio); fragment _disabled/ + epitaph; GGUF deletado
@@ -100,7 +101,7 @@ ORIGINAL_ORDER = [
     "bonsai-27b-1bit",        # ✅ 27B 1-bit (Q1_0) — upstream llama.cpp, ngram-mod spec decode (reactivated Jul 2026)
     "bonsai2-27b-heretic",    # ATIVO Oct 10 2026 — troca definitiva: original PTQ1_0 deletado; Heretic v2 (OS-Software) mesmo formato/kernels, uncensored
     "neohorse-1-4b",          # ✅ NeoHorse-1 4B (TokenRhythm RSI gen-1) — Q4_K_M, ik, agentic FT de Qwen3.5-4B
-    "s5-nano-heretic",        # 30/nov: Maritaca S5-nano + ablação heretic (rodrigomt/mradermacher) — ik canônico 08/nov, IQ4_XS + mmproj-F16
+    "s5-nano-heretic",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, pesos fora (30/nov: Maritaca S5-nano + ablação heretic; ik canônico 08/nov, IQ4_XS + mmproj-F16)
     # "qwen3.8-27b-gsq",        # REMOVED Sep 20 2026 — 3.6 t/s, denso 27B não vence o PCIe; GGUF deleted; fragment em _disabled/
     "qwopus-coder-9b",       # ✅
     # "littlelamb-0.3b-tc",   # REMOVED Jun 2026 — tool-calling broken, too small
@@ -111,7 +112,7 @@ ORIGINAL_ORDER = [
     "smolvlm2-500m-video",  # ✅ ultra-light video VLM
     "lfm2.5-vl-1.6b",       # ✅ LFM flagship VLM with grounding
     "athenas-symbiote-9b",  # ✅ Qwen3.5-9B LoRA PT-BR legal (OAB/ENEM)
-    "nanbeige4.2-3b",        # ✅ Nanbeige 4.2 3B — Looped Transformer; ik @131K Oct 15 2026 (nativo 262K, KV q4_0 na RAM via -nkvo, PR ik #2590)
+    "nanbeige4.2-3b",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso fora (✅ Looped Transformer; ik @131K Oct 15 2026, KV q4_0 na RAM via -nkvo, PR ik #2590)
     "nemotron-bolt-74b",     # EXPERIMENTO Oct 15 2026 — Nemotron 3.5 Bolt 74B-A9B IQ2 QAT, vanilla server + -ncmoe 88 (tweet-referência 24 t/s em 3060 12GB); criterio <10 t/s ou OOM = delete
     # "twil-lm3-pro",      # APOSENTADO 31/10/2026 (dono) — _disabled/ + HELPER; re-download webAI Q6_K
     # "mellum2-12b-thinking",   # DISABLED: tool calling broken (no chat_template in GGUF, --tool-call-parser hermes is vLLM-only). Awaiting community GGUF.
@@ -129,7 +130,7 @@ ORIGINAL_ORDER = [
     "minicpm-ocr-1.0",          # ✅ Doc parse OCR (arch qwen35, mmproj 4x downsampler + DSpark draft acoplado) 28/out
     "minicpm-ocr-jev",          # ✅ OCR Jev scorer (decision CPU-only, arch qwen35 + pooling 3) 28/out
     "parakeet-tdt-0.6b-v3",     # ✅ ASR CPU-only (NVIDIA Parakeet TDT 0.6B v3) p/ o dicta do Kilo Code
-    "lfm3-loop-1.7b",           # ✅ 28/nov/2026 — candidato depth-loop: tuned oficial + janela 8-11 x2 alpha 0.5 (training-free, metodo vaultpls); A/B vs lfm3-1.7b pendente
+    # "lfm3-loop-1.7b",        # REMOVIDO 02/dez/2026 (dono) — extinção total: fragment git rm + surgery scripts fora + GGUF deletado; A/B vs lfm3-1.7b nunca fechou
     # "bonsai-27b",            # [APOSENTADO 12/nov/2026] — _disabled/ + epitaph (Bonsai-2 TPE ressuscitado como bonsai2-27b)
     # "saluki-27b",              # ✅ REATIVADO 12/nov — Underdog Saluki IQ2-mix, cafe, always-thinking; substitui o slot do Bonsai-2 TPE (re-aposentado: degenera com system >=4k, git history 5389e86)
                                # → REMOVIDO 12/nov/2026 PÓS-REATIVAÇÃO (dono, orçamento de disco p/ H3-Image oficial); recovery: hf download ConwayResearch/Underdog-Saluki-27B-1.0 (IQ2-mix + mmproj Q8_0), fragment em _disabled/

@@ -1,0 +1,89 @@
+# -----------------------------------------------------------
+# FLINT v1.1 — APEX-I-MiniPlus-V2.1 (IsValorum) — cafe llama.cpp
+# Fragment novo do zero 02/dez/2026 (dono): "saiu o Flint 1.1"; o suporte do
+# v1.0 (flint-40b-a2b, APEX I-Compact, aposentado 27/out) foi descartado.
+# Mesma arch `flint` (40B MoE, 49 blocos, 2 dense leading, 256 expertos top-6
+# + 2 shared, híbrido full+SWA; parser dedicado src/models/flint.cpp no fork
+# cafe, precedentes 5d261b305/1dd699d35/02dda80a9 + upstream #30928).
+# GGUF: Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf, 16504708896 bytes exatos;
+# base RecursiveSI/flint-v1.1; tensor map audited no repo (experts IQ3_XXS/
+# IQ3_S, attn Q4_K/Q6_K, shared Q5_K, sinks F32).
+# Template do GGUF (2328B): SEM kwarg enable_thinking e SEM kwarg de effort
+# (escada inexistente — NAO declarar reasoningEfforts); reasoning_content
+# nativo, thinking sempre ligado.
+# Ctx nativo 262144 (GGUF): deploy MAX-first pela escada; v1.0 rodou 131072
+# no Compact (pico 4.87 GB). Se o first-load estourar pp/KV na 3050, descer
+# pra 131072 e anotar o passo aqui.
+# Receita = v1.0 provado no cafe: -cmoe (experts RAM page-cache), KV q4_0/q4_0,
+# samplers embutidos no GGUF (temp 1.0 / top_k 20 / top_p 0.95).
+# Restore (se aposentar): hf download IsValorum/Flint-v1.1-APEX-I-MiniPlus-V2.1-GGUF
+# Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf --local-dir ~/.llama-models/flint-v1.1/
+# + remover unlisted + descomentar flint11 no footer.
+# -----------------------------------------------------------
+flint-v1.1-40b:
+  name: Flint v1.1 40B
+  description: "IsValorum's APEX quantization of RecursiveSI's Flint v1.1, a 40B-parameter MoE generalist strong at coding, reasoning and agentic chat, with a large native context. Deployed with 262K context. Handles: thinking on by default."
+  cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
+    --model ${models_dir}/flint-v1.1/Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf
+    --jinja
+    --parallel 1
+    --ctx-size 262144
+    --cache-type-k q4_0
+    --cache-type-v q4_0
+    --flash-attn on
+    -cmoe
+    -ngl 99
+    --temp 1.0
+    --top-k 20
+    --top-p 0.95
+    --metrics
+    '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 1.0
+        top_k: 20
+        top_p: 0.95
+  ttl: 0
+  health_check_timeout: 600
+  capabilities:
+    in:
+      - text
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 262144
+  metadata:
+    size: ~16.5 GB
+    context: 262144
+    vram_usage: 'a calibrar no primeiro load (ref v1.0 Compact: pico 4.87 GB @131K; MiniPlus ~2 GB mais leve, KV dobra na 262K)'
+    source: 'IsValorum/Flint-v1.1-APEX-I-MiniPlus-V2.1-GGUF (Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf, 16504708896 bytes exatos; base RecursiveSI/flint-v1.1; imatrix APEX-I V2.1)'
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: flint
+    parameters: 40000000000
+    embedding_length: 2048
+    context_length: 262144
+    quantization: APEX-I-MiniPlus-V2.1
+    note: >-
+      Fragment novo do zero 02/dez/2026 (dono) para o Flint 1.1 — v1.0 (fluente em parser
+      dedicado flint.cpp no fork cafe) aposentado 27/out e descartado. Arch igual ao v1.0:
+      40B MoE (256 expertos top-6 + 2 shared, 49 blocos, 2 dense leading, full+SWA; sinks F32
+      aparecem no tensor map do v1.1 — conferir no primeiro load). Native ctx 262144 pelo GGUF;
+      v1.0 usava 131072: deploy MAX-first, OOM no pp/KV da 3050 desce pra 131072 pela escada.
+      -cmoe = receita do v1.0 (experts RAM page-cache); --parallel-tool-calls NAO existe no
+      cafe (flag ik) — nunca adicionar. Template do GGUF sem toggle e sem effort kwarg:
+      reasoning sempre-on via reasoning_content, sem reasoningEfforts nos metadados (decreto).
+      Samplers vêm do GGUF (temp 1.0 / top_k 20 / top_p 0.95), pinados via setParamsByID.
+      SMOKE PENDENTE do dono (load + chat curto + probe de tools): primeira carga valida o
+      modelo no binario build 12981 (2fc45608d; flint.cpp presente no src do fork).
