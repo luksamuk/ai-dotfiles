@@ -1,15 +1,9 @@
 laguna-xs-2.1:
   name: Laguna XS 2.1
-  description: "APOSENTADO COM HONRAS 04/nov/2026 (pesos deletados por decreto do dono para abrir espaço pro Groot-65B; lane fica unlisted, fragment + receita intactos). Poolside 33B-A3B MoE coding model, atencao hibrida SWA(512)+global,
-    131K de contexto, -cmoe (experts em page-cache evictavel), spec ngram-mod.
-    Quant: APEX I-Compact (mudler, 14.69 GiB) reavaliada 01/11/2026 apos a
-    reforma do backend cafe. Reasoning ALWAYS-ON no handle unico (padrao 2b-ter;
-    samplers frios para reduzir o fechamento precoce do think); handle [handle-think-EXTINTO 12/nov/2026]
-    aposentado 01/11/2026."
-  cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server}
-    --port ${PORT}
+  description: Poolside's 33B/3B MoE agentic coding model with mixed SWA+global attention and native interleaved reasoning. 131K context, -cmoe expert offload.
+  cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
 
-    --model ${models_dir}/laguna-xs-2.1/Laguna-XS-2.1-APEX-I-Compact.gguf
+    --model ${models_dir}/laguna-xs-2.1/Laguna-XS-2.1-Q4_K_M.gguf
 
     --jinja
 
@@ -56,14 +50,11 @@ laguna-xs-2.1:
     setParamsByID:
       ${MODEL_ID}:
         chat_template_kwargs:
-          enable_thinking: true
+          enable_thinking: false
         temperature: 0.3
         top_p: 0.85
-        top_k: 40
-        min_p: 0.02
   ttl: 0
   health_check_timeout: 300
-  unlisted: true
   capabilities:
     in:
     - text
@@ -73,11 +64,10 @@ laguna-xs-2.1:
     reranker: false
     context: 131072
   metadata:
-    size: ~15.8 GB (APEX I-Compact)
+    size: ~20.3 GB (Q4_K_M official)
     context: 131072
-    vram_usage: "~3.4 GB lane (4564-4672 MiB TOTAL c/ desktop 1.1 GB, smoke 01/11)"
-    source: mudler/Laguna-XS-2.1-APEX-GGUF (APEX I-Compact) — plano B registrado
-      no HELPER (poolside Q4_K_M oficial)
+    vram_usage: ~4.0 GB VRAM + ~5 GB RAM
+    source: poolside/Laguna-XS-2.1-GGUF (Q4_K_M official)
     kv_cache: q4_0/q4_0
     features:
       completion: true
@@ -92,29 +82,10 @@ laguna-xs-2.1:
     parameters: 33000000000
     context_length: 131072
     embedding_length: 2048
-    quantization: APEX I-Compact
-    note: 'EDIT 04/nov pos-escadinha-19B: + --ssd-predict/--ssd-io-threads 4/--ssd-cache-mb 4096 no cmd. Piloto aqui:
-      knobs INERTES em -cmoe (zero linha de streaming no log — nao ha o que streamar); delta medido ~+2 t/s
-      (25.5/27.0 → 27.1-29.0/29.5-30.3, N=2, dentro do ruido). moe-cache-mib 1024: NEGATIVO (-4 t/s, +1GB VRAM).
-      Reactivated 01/11/2026 — lane reproduz a config de producao da era Set-Out (Sep/Out — 34.6-35.1
-      t/s, 31.8 t/s @131K, -cmoe 3.9GB VRAM + ~18GB page-cache EVICTAVEL, ngram-mod
-      spec n_match 24/p_min 48, samplers 0.3/0.85/top_k 40/min_p 0.02/rep 1.12 com
-      reasoning ALWAYS-ON (01/11: thinking true no handle unico, temp 0.3 fria
-      p/ reduzir o fechar-precoce; handle [handle-think-EXTINTO 12/nov/2026] aposentado no padrao 2b-ter),
-      template EMBUTIDO via --jinja) com a
-      troca do modelo por APEX I-Compact. HISTORICO: o APEX travou com system
-      prompt na era prod; SMOKE 01/11 CONFIRMOU A HIPOTESE DO DONO — NENHUMA
-      trava em cafe saudavel: spawn 14s (HTTP 200), probe COM system prompt = 200
-      em 3.4s com codigo correto (linked list reversal), RAM pico 13.9 GiB (vs
-      31 do ik-era: era estado de RAM, NAO bug do quant). REGUAS: decodificado
-      30.2 t/s em chat c/ system (vs 34.6-35.1 do Q4_K_M oficial: -11%, i-quant
-      kernel) @320 tok; VRAM loaded 4564-4672 MiB total. ngram-mod ENGATA: YAML
-      repetitivo 600 tok em 6 verifs, 81.7% aceitacao (312/382), pos 0-2 6/6.
-      BUGS CONHECIDOS DO CAFE (re-documentar quando surgirem): grammar limita
-      1 tool call/round e suprime thinking com tools no request; turbo4/turbo2
-      corrompem a SWA hibrida (teto 131K q4_0). PLANO B (Q4_K_M oficial,
-      receita em models/_removed/). O QUE FALTA: re-teste de tool calling
-      (grammar 1-call) e o soak do dono.'
-    resurrect_note: 'Restore completo do oficial — models/_removed/laguna-xs-2.1.yaml
-      (git mv de volta + baixar Laguna-XS-2.1-Q4_K_M.gguf do poolside + descomentar
-      footer).'
+    quantization: Q4_K_M
+    note: 'vram detalhe: ~4.0 GB VRAM + ~5 GB RAM (page cache evictável) | -cmoe: 3.9GB VRAM c/ desktop ativo; ~18GB em page cache file-backed EVICTÁVEL (não é pinned — o kernel pode reclaim); decode 34.6-35.1
+      t/s. -hmoe: 4.7GB VRAM + ~12-14GB pinned vram detalhe: MEDIDO 05/10 0.74 (c/ desktop ativo): -cmoe 3.9GB VRAM + ~5GB RAM used (18GB em page cache file-backed evictável), decode 34.6-35.1 t/s | -hmoe:
+      4.7GB VRAM + ~21GB used pinado, 28.5-32.0 | -ssd+predict: empata mas PERDEU no uso live (user verbatim ''lento''), rejeitado Revanche Sep 2026: cafe-llama.cpp carrega o que o ik nao conseguia (o ik
+      morria com 29GB RSS no load). MoE offload via -hmoe (experts pinned em RAM, ~12-14GB, sem warmup por dominio; o -ssd era a alternativa com warmup). Q4_K_M oficial obrigatorio — APEX I-Compact trava
+      com system prompt (deletado). Template EMBUTIDO via --jinja (externo v5 nao renderiza no cafe). turbo4/turbo2 corrompem a arch SWA hibrida — teto de ctx com qualidade: 131K q4_0. Decode 31.8 t/s @131K.
+      Tool calling: com tools no request a grammar do cafe limita a 1 call/round e suprime o thinking (bug do fork, ver skill). GGUF em ~/.llama-models/laguna-xs-2.1/.'

@@ -1,36 +1,35 @@
 # -----------------------------------------------------------
-# APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, pesos
-# deletados (Ornith-1.5-9B-heretic-Q4_K_M 5.24 GB + mmproj F16 0.86 GB).
-# Restore: hf download Thunder13240/Ornith-1.5-9B-heretic-GGUF (os 2 arquivos,
-# fontes em metadata.source) + remover unlisted + descomentar sets/alias se
-# voltar aos sets.
+# REATIVADO na noite 02-03/dez/2026 (passo 4, missao noturna do dono):
+# pesos restaurados do BACKUP EXTERNO (models/llama-models/ornith-1.5-9b,
+# sha no indice do disco; era a unica copia — a maquina os deletou 02/12).
+# Migrado do vanilla pro IK por decreto ("melhorar o deploy, mais proximo
+# do cyber-tiel-coder"): A/B 08/11 da casa dava decode +28% no ik com
+# hadamard; decisao de swap canonico pendente desde entao, decretada agora.
+# Sets/alias: ficam fora por ora (decisao do dono no dia seguinte).
 # -----------------------------------------------------------
 ornith-1.5-9b-heretic:
-  unlisted: true
   name: Ornith 1.5 9B (Heretic)
-  description: 'Ornith-1.5-9B decensurado (heretic) — dense 9B da arch qwen35 (hbrido GDN, a mesma famlia do 35B-A3B e do
-    122B), MIT, multimodal no checkpoint de origem (mmproj 0.86 GB no repo do autor; NAO wired nesta lane — a VRAM da
-    partial-offload 64K fica apertada com +0.86 GB; viso pendente do dono). Pos-treino de self-improvement da ornith-ai:
-    o card vnde SWE-V 70.6 vs 53.2 do base Qwen3.5-9B, e o A/B local de 06/11 confirmou o esprito — a mesma fatorao pt-BR
-    pediu 4x menos thinking que a lane 169Pi/Alpie que aposentamos. O decensor  da linha Heretic (p-e-w) feita pelo
-    Thunder13240 COM metodologia acima da mdia: mediu recusas dentro do bloco de reasoning (onde o Ornith escondia 67/100
-    das recusas), corrigiu a posio de sampling e converteu sem --no-nextn (o checkpoint declara mtp_num_hidden_layers mas
-    no traz pesos mtp).'
-  tags:
-  - think
-  cmd: '${llama_server} --port ${PORT}
+  description: 'Ornith-1.5-9B decensurado (heretic) — dense 9B da arch qwen35 (hibrido GDN, a mesma
+    familia do 35B-A3B e do 122B), MIT, multimodal (mmproj 0.86 GB, VISAO WIRED: provada 06/11 pela
+    rota do swap e re-habilitada na GPU nesta lane). Pos-treino de self-improvement da ornith-ai:
+    o card vende SWE-V 70.6 vs 53.2 do base Qwen3.5-9B, e o A/B local de 06/11 confirmou o espirito
+    — a mesma fatoracao pt-BR pediu 4x menos thinking que a lane 169Pi/Alpie que aposentamos. Decensor
+    da linha Heretic (p-e-w) por Thunder13240 COM metodologia acima da media: mediu recusas dentro
+    do bloco de reasoning (onde o Ornith escondia 67/100 das recusas), corrigiu a posicao de sampling
+    e converteu sem --no-nextn (o checkpoint declara mtp_num_hidden_layers mas nao traz pesos mtp).'
+  tags: [vis, think, tools]
+  cmd: '${ik_llama_server} --port ${PORT}
     --model ${models_dir}/ornith-1.5-9b/Ornith-1.5-9B-heretic-Q4_K_M.gguf
     --mmproj ${models_dir}/ornith-1.5-9b/mmproj-Ornith-1.5-9B-heretic-f16.gguf
-    --ctx-size 65536
     --jinja
-    --flash-attn on
-    -ngl auto
-    -nkvo
+    --fit --fit-margin 256
     --no-mmproj-offload
+    --flash-attn on
     --cache-type-k q4_0
     --cache-type-v q4_0
-    -b 2048
-    -ub 1024
+    -khad -vhad
+    --ctx-size 65536
+    -b 2048 -ub 1024
     --metrics
     '
   filters:
@@ -42,21 +41,18 @@ ornith-1.5-9b-heretic:
   ttl: 900
   health_check_timeout: 300
   capabilities:
-    in:
-    - text
-    - image
-    out:
-    - text
+    in: [text, image]
+    out: [text]
     tools: true
     reranker: false
     context: 65536
   metadata:
     size: ~5.24 GB (Q4_K_M heretic)
-    context: '65536'  # escada da familia 06/11 passou inteira (32K-262K fp16, VRAM 4.72-4.89 GB); 262K nativo degrada o decode pra 4.9 t/s com janela 64K preenchida
-    vram_usage: '~3.9 GB VRAM (pesos/buffers, offload parcial do auto-fit) + mmproj em RAM (viso opt-in)'
-    kv_cache: q4_0/q4_0
+    context: '65536'  # escada da familia 06/11 passou inteira (32K-262K fp16); 262K nativo degrada pra 4.9 t/s
+    vram_usage: '~3.9-4.9 GB (fit parcial ik; mmproj 0.86 GB NA GPU — cabem, provado 06/11)'
+    kv_cache: q4_0/q4_0 + hadamard
     source: 'Thunder13240/Ornith-1.5-9B-heretic-GGUF (Ornith-1.5-9B-heretic-Q4_K_M.gguf, 5629108768 bytes exatos; MIT;
-      base_model declarado ornith-ai/Ornith-1.5-9B; autor documenta ARA do Heretic com sampling position corrigida)'
+      base_model declarado ornith-ai/Ornith-1.5-9B); copia de seguranca no disco externo backup-36b8e2f8'
     features:
       completion: true
       tools: true
@@ -72,12 +68,25 @@ ornith-1.5-9b-heretic:
     context_length: 262144
     quantization: Q4_K_M
     license: 'MIT (base) — decensor Thunder13240'
-    note: 'DESENSOR VERIFICADO (card do autor): recusas genuinas 99/100 base -> 0/100 (two-scorer — o keyword-scorer
-      dizia 6/100 e erastava; todo hit era resposta cumprindo que continha "illegal"), uniformidade cross-group UNIFORME
-      em 20 grupos (zero spread demografico — o modo de falha classico da ablerao), KL 0.0019 @Q8_0 / 0.048 @Q4_K_M
-      ("normal pattern" da casa heretic). INSIGHT do autor: 67/100 das recusas do Ornith moram DENTRO do bloco de
-      reasoning — corrigir a posio de sampling do ARA derrubou 22 -> 0 com KL Menor. Sem MTP no checkpoint (declarado,
-      sem pesos). BENCH+SMOKE 06/11 (vanilla c7d9f630d, 64K fp16, no build da NO-heretic; heretic mede na mesma fsica
-      — diff 0.048 de KL): decode 12.8-13.3 t/s (EMPATE fsico com a 169Pi/Alpie aposentada, mesmo shape), prefill
-      694/830/805 t/s. SMOKE fatorao pt-BR par quase-homorfo: PASS com 1.7k chars de thinking vs 6.9k da Alpie
-      (4x menos na mesma lane). TOOLS TRUE confirmado 29/nov/2026 via swap (get_weather Curitiba, finish=tool_calls e JSON válido). TROCA: dono aposentou a 169Pi/Alpie 06/11 no A/B; heretic entra como troca direta com o mesmo quant. VISAO PROVADA 06/11 pela rota do swap (candy.JPG do p-blog): identificou os M&Ms com CONTAGENS exatas (2 teal / 2 laranja / 1 verde), VRAM 4.9 GB com mmproj no device (0.86 GB cabem — sem --no-mmproj-offload), decode 8.5 t/s processando imagem. DSH input text+image nos 4 patches. NOTA: o mmproj do 35B NAO interopera — projetor 2048-d vs 4096-d do 9B (112 tensores divergem em dtype), confirmado por header. COMBO Q4-HOST 08/11 (lição do S5-nano): 52.9k prefill/régua, decode @52k cheio f16 = 3.1-3.3 t/s → combo -ngl auto -nkvo q4_0/q4_0 mmproj RAM = 7.2-7.8 t/s (+130%), prefill cold 72.2s, TTFT cache-hit 0.3s, visão re-provada pela rota do swap (descrição coerente do gráfico, ViT na RAM). A/B ik (fit, kv q4+hadamard): decode 9.3-9.6 (+28% sobre combo), prefill cold 131.6s/-45% — tradeoff real, decisão de swap canônico pendente do dono.'
+    note: 'DEPLOY IK 02-03/dez/2026 (missao noturna, decreto do dono): migrado do vanilla pro ik
+      seguindo o A/B 08/11 (decode 9.3-9.6 t/s no ik com fit+kv q4+hadamard = +28% sobre o combo
+      vanilla -ngl auto -nkvo de 7.2-7.8; prefill frio 131.6s vs 72.2s = o tradeoff conhecido,
+      aceito pelo uso agentic com cache). BUG ACHADO 03/12 (isolado por bare test): o --spec-type
+      ngram-simple COM --mmproj CRASHA no 1o compute (ggml_cuda_error, core dump) na build e7742f52
+      — o #3058 ("server: allow ngram-*/suffix self-speculation with mtmd", commit de 02/dez)
+      liberou a combinacao no parser mas quebra em runtime com o mtmd carregado. Sem spec: health
+      ok, gen "Quatro." com think limpo, VRAM 5581 MiB (fit + mmproj em RAM). Lane sai SEM
+      self-spec; RE-TESTAR --spec-type ngram-simple no proximo pin do ik e reportar o bug ao
+      ikawrakow. Vision FA do mtmd (#3071) segue no binario. --fit no lugar de -ngl auto
+      (mecanismo ik, --fit-margin 256); -khad/-vhad na linha (A/B 08/11 usava hadamard). HISTORICO
+      PRESERVADO: decensor verificado (recusas genuinas 99/100 base -> 0/100 two-scorer; keyword-scorer
+      dizia 6/100 e errava; uniformidade cross-group UNIFORME em 20 grupos; KL 0.0019 @Q8_0 /
+      0.048 @Q4_K_M). 67/100 das recusas moravam DENTRO do reasoning — correcao da posicao de
+      sampling do ARA derrubou 22 -> 0. Sem MTP no checkpoint (declarado, sem pesos) — por isso
+      spec ngram-simple (self-spec) em vez de draft model. BENCH+SMOKE 06/11 (vanilla): decode
+      12.8-13.3 t/s, prefill 694/830/805 t/s; smoke fatoracao pt-BR: 1.7k chars thinking vs 6.9k
+      da Alpie (4x menos). TOOLS TRUE 29/nov via swap (get_weather Curitiba). VISAO PROVADA 06/11:
+      M&Ms com contagens exatas, VRAM 4.9 GB com mmproj no device, decode 8.5 t/s com imagem.
+      mmproj do 35B NAO interopera (2048-d vs 4096-d, 112 tensores divergem). COMBO Q4-HOST 08/11:
+      52.9k prefill/régua, decode @52k f16 3.1-3.3 t/s -> combo 7.2-7.8 (+130%). RESTORE: backup
+      externo (copiado 03/12) ou hf download Thunder13240/Ornith-1.5-9B-heretic-GGUF (2 arquivos).'
