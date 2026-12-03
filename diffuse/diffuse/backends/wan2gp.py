@@ -164,6 +164,24 @@ def load_pipeline_wan2gp(model_name: str, model_root: Path | None = None) -> tup
             "LoRA pDMD 2-step (acelerador oficial)":
                 wgp_dir / "loras" / "minimax_h3" / "minimax_h3_pdmd_2nfe_bf16.safetensors",
         }
+    elif model_name == "ming-image":
+        checks = {
+            "DiT int8_convrot": wgp_dir / "ckpts" / "Ming-Image-0.2-Design_int8_convrot.safetensors",
+            "TE/MLLM Core int8_convrot (streamado)":
+                wgp_dir / "ckpts" / "BailingMM2-Ming-Image" / "BailingMM2-Ming-Image-Core_int8_convrot.safetensors",
+            "conditioning_0_2 int8_convrot": wgp_dir / "ckpts" / "ming_image" / "conditioning_0_2_int8_convrot.safetensors",
+            "vision tower int8_convrot (edit)": wgp_dir / "ckpts" / "ming_image_shared" / "vision_encoder_int8_convrot.safetensors",
+            "VAE": wgp_dir / "ckpts" / "ming_image" / "vae.safetensors",
+        }
+        missing_processor = [
+            name for name in ("config.json", "tokenizer.json", "tokenizer_config.json",
+                              "preprocessor_config.json", "special_tokens_map.json")
+            if not (wgp_dir / "ckpts" / "BailingMM2-Ming-Image" / name).exists()
+        ]
+        if missing_processor:
+            raise FileNotFoundError(
+                f"WanGP ming processor files missing in ckpts/BailingMM2-Ming-Image/: {missing_processor}"
+            )
     else:
         raise ValueError(f"load_pipeline_wan2gp: unsupported model {model_name}")
 

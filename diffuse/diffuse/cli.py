@@ -129,6 +129,10 @@ def print_list() -> None:
             wgp = Path.home() / "git" / "Wan2GP"
             return (wgp / "ckpts" / "MiniMax-H3-Image-pruned_rank8_int8_convrot.safetensors").exists() \
                 and (wgp / "loras" / "minimax_h3" / "minimax_h3_pdmd_2nfe_bf16.safetensors").exists()
+        elif backend == "ming_wan2gp":
+            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+            return (wgp / "Ming-Image-0.2-Design_int8_convrot.safetensors").exists() \
+                and (wgp / "BailingMM2-Ming-Image" / "BailingMM2-Ming-Image-Core_int8_convrot.safetensors").exists()
         elif backend == "moss_wan2gp":
             wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
             if info.get("dir") == "moss-image-base":
@@ -539,6 +543,8 @@ def main() -> None:
             args.steps = 16          # BFL distilled recipe
         elif backend_type == "moss_wan2gp":
             args.steps = 50          # OpenMOSS release recipe (CFG 3, SLG 22; sem distill oficial no WanGP)
+        elif backend_type == "ming_wan2gp":
+            args.steps = 12          # Ming def: 12 steps, guidance 1.0 (recipe do def upstream)
         # h3img_wan2gp: default resolvido NO RUNNER (_run_h3img_wan2gp_image):
         # base cru @6 steps; --turbo remappa pra pDMD @2. Nada aqui pra
         # preservar a distinção explicit-vs-default do runner.
@@ -584,7 +590,7 @@ def main() -> None:
     original_prompt = prompt
 
     # Pre-flight
-    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "h3img_wan2gp"):
+    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "ming_wan2gp", "h3img_wan2gp"):
         # Weights live in the WanGP ckpts/ tree; backends/wan2gp verifies per-file
         pass
     else:
@@ -593,8 +599,8 @@ def main() -> None:
     # ── Validate --edit (qwen21, flux-3 e fibo suportam) ──
     ref_image_paths = None
     if args.edit:
-        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "h3img_wan2gp"):
-            print(f"  ⚠️  --edit is only supported with qwen-image-2.1, flux-3, fibo or h3-image (got {backend_type})")
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "ming_wan2gp", "h3img_wan2gp"):
+            print(f"  ⚠️  --edit is only supported with qwen-image-2.1, flux-3, fibo, h3-image or ming-image (got {backend_type})")
             print(f"     Use: diffuse -m qwen-image-2.1 --edit {args.edit} -p 'instruction'")
             sys.exit(1)
         missing = [x for x in args.edit if not x.exists()]
@@ -621,9 +627,9 @@ def main() -> None:
         if args.edit:
             print("  ✗ --ref and --edit are mutually exclusive — use one of the two")
             sys.exit(1)
-        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "h3img_wan2gp"):
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "ming_wan2gp", "h3img_wan2gp"):
             print(f"  ⚠️  --ref is only supported with the WanGP image models "
-                  f"(qwen-image-2.1[-turbo], flux-3, h3-image; got {backend_type})")
+                  f"(qwen-image-2.1[-turbo], flux-3, h3-image, ming-image; got {backend_type})")
             sys.exit(1)
         missing = [x for x in args.ref if not x.exists()]
         if missing:
@@ -675,6 +681,11 @@ def main() -> None:
     # ── H3-Image oficial (T2I + editing por WanGP) — receita: entry "h3-image" no models.py ──
     if backend_type == "h3img_wan2gp":
         _run_h3img_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
+        return
+
+    # ── Ming-Image 0.2 Design (T2I/6B + edit 1 ref via WanGP) ──
+    if backend_type == "ming_wan2gp":
+        _run_ming_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
 
     # ── Fibo 2.0 via sd.cpp (T2I + edição por referência) ──
@@ -1532,6 +1543,121 @@ def _run_h3img_wan2gp_image(
         original_prompt=original_prompt,
     )
 
+
+
+def _run_ming_wan2gp_image(
+    args,
+    model_name: str,
+    model_info: dict,
+    prompt: str,
+    original_prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    ref_image_paths: list[str],
+    ref_mode: str | None = None,
+) -> None:
+    """Ming-Image-0.2-Design 6B (inclusionAI, MIT) via WanGP def upstream.
+
+    Def upstream = defaults/ming_image_0_2_design.json (model_type
+    ming_image_0_2_design): 12 steps, guidance 1.0, text-render design-grade.
+    Edit com 1 referência (vision tower 0.82 GB carregue à parte); RGBA
+    opcional via custom_settings do def (não assumir alpha — teste upstream
+    viu 252-255). Core BailingMM2 17 GB em profile 5 (stream). --nsfw é
+    no-op (modelo de design, sem stack NSFW — decreto do dono 02/dez).
+    LoRA por tags <lora:...> resolvidas em loras/ming_image/ (fail-open,
+    sem catálogo hoje). Prompts JSON estruturados estilo Figma são o caminho
+    bom (Helper embutido no WanGP).
+    """
+    from diffuse.backends.wan2gp import (
+        load_pipeline_wan2gp,
+        generate_image_wan2gp,
+    )
+    model_type = "ming_image_0_2_design"
+    steps = args.steps if args.steps is not None else 12
+    guidance = args.cfg if args.cfg is not None else 1.0
+    refs = list(ref_image_paths or [])
+    if len(refs) > 1:
+        print(f"     Ming-Image edita com 1 referência — usando a primeira de {len(refs)}")
+        refs = refs[:1]
+
+    if args.nsfw:
+        print("     --nsfw: no-op para ming-image (modelo de design, sem stack NSFW)")
+
+    # ── system do enhance: constantes vendidas do wgp (prompt_enhancers.py, MIT
+    # upstream) — o caminho bom do Ming é o JSON Figma-style: JSON_TEXT em T2I,
+    # JSON_IMAGE com 1 ref. CLASSIC_TEXT/CLASSIC_IMAGE ficam para --enhance Classic
+    # futuro; extração por marcador = padrão do h3img. ──
+    ming_sys = None
+    try:
+        src_ming = (Path.home() / "git" / "Wan2GP" / "models" / "ming_image" /
+                    "prompt_enhancers.py").read_text()
+        const_name = ("JSON_IMAGE" if refs else "JSON_TEXT")
+        marker = const_name + ' = """'
+        i0 = src_ming.find(marker)
+        i1 = src_ming.find('"""', i0 + len(marker))
+        if i0 >= 0 and i1 > i0:
+            ming_sys = src_ming[i0 + len(marker):i1]
+    except Exception as e:
+        print(f"     ⚠️  system do Ming não extraído ({e}) — fallback: system default", file=sys.stderr)
+
+    enhanced = None
+    if getattr(args, "enhance", False) or getattr(args, "enhance_with", None):
+        from diffuse.enhance import enhance_qwen21_prompt
+        enhance_model = args.enhance_with or _load_enhance_config(model_info)
+        mode = "JSON Figma-style" + (" + ref" if refs else "")
+        print(f"  ✨ Enhancing via {enhance_model} ({mode}, system nativo do Ming)...")
+        enhanced, _raw = enhance_qwen21_prompt(
+            prompt, enhance_model, nsfw=bool(args.nsfw), extra_system=(ming_sys or ""))
+        if enhanced and enhanced != prompt:
+            prompt = enhanced
+            print(f"     Expanded to ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
+        else:
+            print("     ⚠️  Enhancement falhou — prompt cru (fail-open)")
+
+    print("  🖼️ Ming-Image 0.2 Design 6B (design / text-render)")
+    print(f"     {width}x{height}, {steps} steps, cfg={guidance}, seed={seed}")
+    if refs:
+        print(f"     Edit com 1 ref: {os.path.basename(refs[0])}")
+
+    running = llama_swap_running_models()
+    if running:
+        print(f"  🔄 Evicting LLM models: {', '.join(running)}")
+        evict_llm()
+        print("     VRAM freed")
+
+    print("  [1/3] Loading Ming pipeline (DiT 6.9G + Core BailingMM2 17G streamado, profile 5)...")
+    config, load_time = load_pipeline_wan2gp(model_name)
+    print("        WanGP config ready")
+
+    orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
+    output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
+
+    print("  [2/3] Generating (WanGP profile 5, GPU offload)...")
+    wall_t0 = time.perf_counter()
+    output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
+        config, prompt, seed, width, height, output_path,
+        ref_images=(refs or None), steps=steps, cfg_scale=guidance,
+        model_type=model_type, negative_prompt="",
+        unit_name="diffuse-ming", lora_root_name="ming_image",
+        flow_shift=None, ref_mode=ref_mode, config_id=None,
+        activated_loras=None, loras_multipliers=None,
+    )
+    wall_time = time.perf_counter() - wall_t0
+
+    print("  [3/3] Done - unloading...")
+
+    save_metadata(
+        model_name, prompt, seed, width, height, steps,
+        0.0, diffusion_time, wall_time, peak_hbm, output_path,
+    )
+    print_debrief(
+        model_name, model_info, prompt, seed,
+        width, height, steps, 0.0,
+        diffusion_time, wall_time, peak_hbm, output_path,
+        original_prompt=original_prompt,
+    )
 
 
 def _run_moss_wan2gp_image(
