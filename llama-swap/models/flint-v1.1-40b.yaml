@@ -72,6 +72,7 @@ flint-v1.1-40b:
       image: false
     architecture: flint
     parameters: 40000000000
+    active: 2500000000
     embedding_length: 2048
     context_length: 262144
     quantization: APEX-I-MiniPlus-V2.1
@@ -85,5 +86,10 @@ flint-v1.1-40b:
       cafe (flag ik) — nunca adicionar. Template do GGUF sem toggle e sem effort kwarg:
       reasoning sempre-on via reasoning_content, sem reasoningEfforts nos metadados (decreto).
       Samplers vêm do GGUF (temp 1.0 / top_k 20 / top_p 0.95), pinados via setParamsByID.
+      SEM escada de effort (auditado 02/dez no card vendor e no template GGUF): reasoning
+      sempre-on nativo, sem toggle e sem kwarg — o unico controle do vendor e o budget de
+      output (card recomenda >=32768 tokens "incluindo reasoning" pra problemas dificeis).
+      active ~2.5B (2.2B corpo + output head) confirmo no card; 35 camadas SWA-513 + 14
+      full-attention, sinks Aprendidos por cabeca + QK RMSNorm por cabeca.
       SMOKE PENDENTE do dono (load + chat curto + probe de tools): primeira carga valida o
       modelo no binario build 12981 (2fc45608d; flint.cpp presente no src do fork).
