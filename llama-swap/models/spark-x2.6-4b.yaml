@@ -1,4 +1,11 @@
 # -----------------------------------------------------------
+# DEVIANCIA DO VENDOR (03/dez, documentada): o sampling block oficial deles
+# (temp 1.0/top_p.95/top_k0/rep1.0, generation_config.json cru do transformers)
+# gera LOOP de degeneracao em tarefa de recall — caso real: "the ascetic" xN no
+# turno de Nietzsche do dsh via Kilo Code, T0.7 forcado pelo setParamsByID.
+# Fix na lane: --repeat-penalty 1.11 --repeat-last-n 320 + setParamsByID 0.9.
+# -----------------------------------------------------------
+# -----------------------------------------------------------
 # REATIVADO 03/dez (dono: o pessoal da XHToken quer bench) — STOCK oficial XHToken/Spark-X2.6-4B-GGUF *Q8_0* (4.07GB, doutrina Q8 p/ modelos pequenos) SUBSTITUIU o heretic-Q4_K_M 2.42GB (deletado, re-obs: daydreamwarrior/Spark-X2.6-4B-heretic era a fonte dele). RADAR CLEAN. Flags = as da era heretic (ctx 114K, FA, KV q4/q4); ladder de flags = pendente de pedido.
 # -----------------------------------------------------------
 spark-x2.6-4b:
@@ -10,7 +17,7 @@ spark-x2.6-4b:
     (none/low/high), 1M native context and strong agentic/tool-calling gains over X2.5.
   cmd: '${llama_server} --port ${PORT}
 
-    --model ${models_dir}/spark-x2.6-4b/Spark-X2.6-4B-Q8_0.gguf
+    --model ${models_dir}/spark-x2.6-4b/Spark-X2.6-4B-Q4_K_M.gguf
 
     --jinja
 
@@ -33,8 +40,7 @@ spark-x2.6-4b:
     --top-p 0.95
 
     --top-k 0
-
-    --repeat-penalty 1.0
+    --repeat-penalty 1.11 --repeat-last-n 320
 
     --metrics
 
@@ -45,7 +51,8 @@ spark-x2.6-4b:
       ${MODEL_ID}:
         chat_template_kwargs:
           enable_thinking: true
-        temperature: 0.7
+          reasoning_effort: low
+        temperature: 0.9
         top_p: 0.95
         top_k: 0
   ttl: 0
