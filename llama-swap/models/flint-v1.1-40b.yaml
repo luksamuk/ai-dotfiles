@@ -58,7 +58,7 @@ flint-v1.1-40b:
   metadata:
     size: ~16.5 GB
     context: 262144
-    vram_usage: 'a calibrar no primeiro load (ref v1.0 Compact: pico 4.87 GB @131K; MiniPlus ~2 GB mais leve, KV dobra na 262K)'
+    vram_usage: '~4.2 GB VRAM @262K'
     source: 'IsValorum/Flint-v1.1-APEX-I-MiniPlus-V2.1-GGUF (Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf, 16504708896 bytes exatos; base RecursiveSI/flint-v1.1; imatrix APEX-I V2.1)'
     kv_cache: q4_0/q4_0
     features:
@@ -91,5 +91,9 @@ flint-v1.1-40b:
       output (card recomenda >=32768 tokens "incluindo reasoning" pra problemas dificeis).
       active ~2.5B (2.2B corpo + output head) confirmo no card; 35 camadas SWA-513 + 14
       full-attention, sinks Aprendidos por cabeca + QK RMSNorm por cabeca.
-      SMOKE PENDENTE do dono (load + chat curto + probe de tools): primeira carga valida o
-      modelo no binario build 12981 (2fc45608d; flint.cpp presente no src do fork).
+      SMOKE 02/dez PASS (via swap, binario build 12981; lane carregada antes pelo teste do
+      dono — primeiro load @262144 SEM OOM, MAX-first sobreviveu): chat probe fatorial PT-BR
+      238 tok, reasoning 923 chars, content JSON limpo, finish=stop, decode 25,2 t/s; tool
+      probe get_weather finish=tool_calls + args JSON validos (flint.cpp parseou), 22,6 t/s.
+      Amostras curtas (n=2) — numero de regua fica com o dono. v1.0 Compact media 36,3 t/s
+      @112K; MiniPlus em 22,6-25,2 t/s nas amostras (experts IQ3 na RAM, page-cache frio).
