@@ -511,91 +511,6 @@ models:
         medium: medium
         xhigh: xhigh
       note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
-# -----------------------------------------------------------
-# FLINT v1.1 — APEX-I-MiniPlus-V2.1 (IsValorum) — cafe llama.cpp
-# Fragment novo do zero 02/dez/2026 (dono): "saiu o Flint 1.1"; o suporte do
-# v1.0 (flint-40b-a2b, APEX I-Compact, aposentado 27/out) foi descartado.
-# Mesma arch `flint` (40B MoE, 49 blocos, 2 dense leading, 256 expertos top-6
-# + 2 shared, híbrido full+SWA; parser dedicado src/models/flint.cpp no fork
-# cafe, precedentes 5d261b305/1dd699d35/02dda80a9 + upstream #30928).
-# GGUF: Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf, 16504708896 bytes exatos;
-# base RecursiveSI/flint-v1.1; tensor map audited no repo (experts IQ3_XXS/
-# IQ3_S, attn Q4_K/Q6_K, shared Q5_K, sinks F32).
-# Template do GGUF (2328B): SEM kwarg enable_thinking e SEM kwarg de effort
-# (escada inexistente — NAO declarar reasoningEfforts); reasoning_content
-# nativo, thinking sempre ligado.
-# Ctx nativo 262144 (GGUF): deploy MAX-first pela escada; v1.0 rodou 131072
-# no Compact (pico 4.87 GB). Se o first-load estourar pp/KV na 3050, descer
-# pra 131072 e anotar o passo aqui.
-# Receita = v1.0 provado no cafe: -cmoe (experts RAM page-cache), KV q4_0/q4_0,
-# samplers embutidos no GGUF (temp 1.0 / top_k 20 / top_p 0.95).
-# Restore (se aposentar): hf download IsValorum/Flint-v1.1-APEX-I-MiniPlus-V2.1-GGUF
-# Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf --local-dir ~/.llama-models/flint-v1.1/
-# + remover unlisted + descomentar flint11 no footer.
-# -----------------------------------------------------------
-  flint-v1.1-40b:
-    name: Flint v1.1 40B
-    description: "IsValorum's APEX quantization of RecursiveSI's Flint v1.1, a 40B-parameter MoE generalist strong at coding, reasoning and agentic chat, with a large native context. Deployed with 262K context. Handles: thinking on by default."
-    cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT} --model ${models_dir}/flint-v1.1/Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf --jinja --parallel 1 --ctx-size 262144 --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on -cmoe -ngl 99 --temp 1.0 --top-k 20 --top-p 0.95 --metrics '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          temperature: 1.0
-          top_k: 20
-          top_p: 0.95
-    ttl: 0
-    health_check_timeout: 600
-    capabilities:
-      in:
-        - text
-      out:
-        - text
-      tools: true
-      reranker: false
-      context: 262144
-    metadata:
-      size: ~16.5 GB
-      context: 262144
-      vram_usage: '~4.2 GB VRAM @262K'
-      source: 'IsValorum/Flint-v1.1-APEX-I-MiniPlus-V2.1-GGUF (Flint-v1.1-APEX-I-MiniPlus-V2.1.gguf, 16504708896 bytes exatos; base RecursiveSI/flint-v1.1; imatrix APEX-I V2.1)'
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: flint
-      parameters: 40000000000
-      active: 2500000000
-      embedding_length: 2048
-      context_length: 262144
-      quantization: APEX-I-MiniPlus-V2.1
-      note: >-
-        Fragment novo do zero 02/dez/2026 (dono) para o Flint 1.1 — v1.0 (fluente em parser
-        dedicado flint.cpp no fork cafe) aposentado 27/out e descartado. Arch igual ao v1.0:
-        40B MoE (256 expertos top-6 + 2 shared, 49 blocos, 2 dense leading, full+SWA; sinks F32
-        aparecem no tensor map do v1.1 — conferir no primeiro load). Native ctx 262144 pelo GGUF;
-        v1.0 usava 131072: deploy MAX-first, OOM no pp/KV da 3050 desce pra 131072 pela escada.
-        -cmoe = receita do v1.0 (experts RAM page-cache); --parallel-tool-calls NAO existe no
-        cafe (flag ik) — nunca adicionar. Template do GGUF sem toggle e sem effort kwarg:
-        reasoning sempre-on via reasoning_content, sem reasoningEfforts nos metadados (decreto).
-        Samplers vêm do GGUF (temp 1.0 / top_k 20 / top_p 0.95), pinados via setParamsByID.
-        SEM escada de effort (auditado 02/dez no card vendor e no template GGUF): reasoning
-        sempre-on nativo, sem toggle e sem kwarg — o unico controle do vendor e o budget de
-        output (card recomenda >=32768 tokens "incluindo reasoning" pra problemas dificeis).
-        active ~2.5B (2.2B corpo + output head) confirmo no card; 35 camadas SWA-513 + 14
-        full-attention, sinks Aprendidos por cabeca + QK RMSNorm por cabeca.
-        SMOKE 02/dez PASS (via swap, binario build 12981; lane carregada antes pelo teste do
-        dono — primeiro load @262144 SEM OOM, MAX-first sobreviveu): chat probe fatorial PT-BR
-        238 tok, reasoning 923 chars, content JSON limpo, finish=stop, decode 25,2 t/s; tool
-        probe get_weather finish=tool_calls + args JSON validos (flint.cpp parseou), 22,6 t/s.
-        Amostras curtas (n=2) — numero de regua fica com o dono. v1.0 Compact media 36,3 t/s
-        @112K; MiniPlus em 22,6-25,2 t/s nas amostras (experts IQ3 na RAM, page-cache frio).
 # APOSENTADO COM HONRAS 25/nov/2026 (dono — doeu, mas foi). Pesos deletados; lane unlisted, fragment + receita intactos.
 # RESERVA COMO LANE PRINCIPAL 30/nov (dono): Strata aposentada (fragment _disabled/inkling-2-mini-strata.yaml; backend
 # preservado em components/), IK de volta no id inkling-2-mini. Quant GSQ IQ3_S (10.64 GB, a que venceu o placar vs Strata)
@@ -2613,7 +2528,7 @@ matrix:
     # orn35: APOSENTADA 16/11/2026 (dono) — ornith-1.5-35b-heretic em _disabled/, GGUFs deletados; papel code do sprach sem dono por enquanto
     # orn35f: idem (lane fast ik da mesma aposentadoria)
     ctiel: cyber-tiel-coder  # ATIVO 15/nov — Cyber-Tiel-Coder 35B (peculiar-ragdoll, finetune cybersec da ornith-1.5 abliterated) + MiniPlus IsValorum; MTP draft externo
-    flint11: flint-v1.1-40b  # ATIVO 02/dez — Flint v1.1 APEX-I-MiniPlus-V2.1 (40B MoE, cafe -cmoe, 262K MAX-first); v1.0 APEX I-Compact aposentado 27/out
+    flint11: flint-v1.1-40b  # APOSENTADO 03/dez (dono: nao vai acostumar) — Flint v1.1 APEX-I-MiniPlus-V2.1 40B MoE cafe -cmoe 262K MAX-first; backup provado no HD (rsync + sha d2ea16ae, indice duplo); fragment em _disabled com epitaph; pertencia ao pesados-session
     mc5: minicpm5-15b-a25b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
     ink: inkling-2-mini  # ATIVO 28/nov — Strata headless; entra no heavy para preservar processo+prompt cache durante serviços CPU-only
     # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
@@ -2728,7 +2643,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(ctiel | ink | flint11 | mc5) & (lfmcol | eg2) & qpfim & pkstt"  # 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
+    heavy: "(ctiel | ink | mc5) & (lfmcol | eg2) & qpfim & pkstt"  # 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -2794,7 +2709,7 @@ matrix:
     # qw38c: 9  # APOSENTADO 15/nov/2026 (dono)
     ctiel: 9  # 35B MoE (16.8GB c/ draft+mmproj) — reload caro, classe orn35
     ink: 9  # 26B MoE looped via Strata (11.4GB + KV host) — reload caro, mesma classe do ctiel
-    flint11: 9  # 40B MoE 16.5G + experts RAM page-cache — classe ctiel/ink
+    # flint11: 9  # APOSENTADO 03/dez (backup no HD externo provado)  # 40B MoE 16.5G + experts RAM page-cache — classe ctiel/ink
     mc5: 9  # 15B MoE 9.1G + experts RAM + KV RAM — classe ctiel/ink/flint11
     # qw38cf: 9  # aposentado junto
     # flintf: 9  # APOSENTADO 27/out/2026
