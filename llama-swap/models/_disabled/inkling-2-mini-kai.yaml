@@ -1,0 +1,18 @@
+# PARKED 03/dez/2026 — dono: "grandes dúvidas se vale a pena" (menos contexto).
+# RESTAURAÇÃO: (1) kaiLLM instalado: git clone --branch main https://github.com/the-kaitchup/kaiLLM.git + bash install.sh
+#   (deps do boot: gcc14+gcc14-libs 14.3.1 do archive.archlinux.org/packages/g/gcc14{,-libs}/ [pacman -U];
+#    NVCC_CCBIN=/usr/bin/g++-14 CC=/usr/bin/gcc-14 CXX=/usr/bin/g++-14 CUDAHOSTCXX=/usr/bin/g++-14;
+#    o venv da casa roda: paths em ~/.hermes/installs/*/environments/*/venv/bin/hf sao instaveis - glob!).
+# (2) pesos: kaitchup/Inkling-2-Mini-chimachima-kaiPTQ Q2_K_XXS 6.05GB + Q1_0_XS 4.66GB em ~/.llama-models/inkling-2-mini-kai/ (RADAR CLEAN 0.1.8).
+# (3) trigger de re-teste: parser de reasoning no kaillm (think vaza no content hoje), kernels sm_86 decode
+#   (13.4 t/s vs ik 18.05), file 5GB, ou flag --trust-me-bro estavel. BEN: "could be faster, working on it".
+# PLACAR 03/dez (corpus 3.7k): prefill ~231 t/s (+30% vs ik), decode ~13.4 (256 gen em 19.2s), ctx 48K BF16 exata (@57K = 2.22GiB KV nao cabe), VRAM 85% (vs ik 68%), vLLM chunked 1024, experts looped-first (1 full-VRAM/1 parcial/22 host), embed host zero-copy, flashinfer JIT.
+# ENVS DO BOOT PROVADO: KAILLM_HOST_EMBEDDING=1 NVCC_APPEND_FLAGS=-allow-unsupported-compiler CCCL_SKIP_COMPILER_CHECKS=1 (+ os CC/CXX acima); servico = systemd-run -p MemoryMax=20G (OOM do cgroup 4GB mata - caso real).
+# ---
+inkling-2-mini-kai:
+  name: Inkling-2-Mini Chima
+  description: "kaiPTQ chimachima Q2_K_XXS served by kaiLLM (vLLM+ggml, BF16 KV) - Ben Marie's fidelity route"
+  cmd: |
+    env KAILLM_HOST_EMBEDDING=1 kaillm serve ${models_dir}/inkling-2-mini-kai/Inkling-2-Mini-chimachima-kaiPTQ-Q2_K_XXS.gguf --port ${PORT} --max-model-len 49152 --max-num-batched-tokens 1024 --served-model-name inkling-2-mini
+  ttl: 0
+  health_check_timeout: 900
