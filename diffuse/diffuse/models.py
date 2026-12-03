@@ -205,23 +205,6 @@ MODELS: dict[str, dict] = {
             {"name": "minimax_h3_image_vae_fp16.safetensors (VAE image)", "path": "Wan2GP/ckpts/minimax_h3_image/minimax_h3_image_vae_fp16.safetensors", "size_gb": 1.2},
         ],
     },
-    "ming-image": {
-        "backend_id": "ming-image-wan2gp",
-        "lora_root": "ming_image",
-        "dir": "ming-image",
-        "backend_type": "ming_wan2gp",
-        "category": "image",
-        "bits": "INT8 ConvRot (DeepBeepMeep/MingImage)",
-        "description": "Ming-Image-0.2-Design 6B (RecursiveSI/inclusionAI, MIT) — text-render elite (#1 AA-Image-T2I open-weights 25/nov), design/UI/e-commerce, edit 1 ref, RGBA opcional, via Wan2GP (Core BailingMM2 17 GB streamado, profile 5). --nsfw é no-op (modelo de design, sem stack NSFW)",
-        "default_size": (2048, 2048),
-        "components": [
-            {"name": "Ming-Image-0.2-Design_int8_convrot.safetensors (DiT 6B)", "path": "Wan2GP/ckpts/Ming-Image-0.2-Design_int8_convrot.safetensors", "size_gb": 6.9},
-            {"name": "BailingMM2-Ming-Image-Core_int8_convrot.safetensors (TE/MLLM, streamado)", "path": "Wan2GP/ckpts/BailingMM2-Ming-Image/BailingMM2-Ming-Image-Core_int8_convrot.safetensors", "size_gb": 17.0},
-            {"name": "ming_image/conditioning_0_2_int8_convrot.safetensors (cond/mlp)", "path": "Wan2GP/ckpts/ming_image/conditioning_0_2_int8_convrot.safetensors", "size_gb": 1.3},
-            {"name": "ming_image_shared/vision_encoder_int8_convrot.safetensors (edit)", "path": "Wan2GP/ckpts/ming_image_shared/vision_encoder_int8_convrot.safetensors", "size_gb": 0.8},
-            {"name": "ming_image/vae.safetensors (VAE)", "path": "Wan2GP/ckpts/ming_image/vae.safetensors", "size_gb": 0.3},
-        ],
-    },
     "moss-image": {
         "backend_id": "moss-image-wan2gp",
         "lora_root": "moss_image",
