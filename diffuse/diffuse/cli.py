@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import secrets
 import sys
@@ -1583,6 +1584,22 @@ def _run_ming_wan2gp_image(
 
     if args.nsfw:
         print("     --nsfw: no-op para ming-image (modelo de design, sem stack NSFW)")
+
+    # ── Bucket guard (03/dez): a pipeline do ming (ming_pipeline.py:306-308)
+    # escolhe bucket 1024 quando round(sqrt(w*h)) <= 1536 — tie PRO-1024.
+    # Pedidos com sqrt em (1024, 1536] — ex. 1920x1080 (sqrt=1440) e
+    # 2048x1152 (sqrt=1536.0 EXATO) — geram em ~1 MP e voltam UPSCALED para
+    # o tamanho pedido (A/B seed 51: landing-face upscaled vs native2048,
+    # microdetalhe e strings visivelmente melhores no nativo). Guard: sobe a
+    # geracao pela propria razao ate sqrt > 1536 (bucket 2048 nativo) e wgp
+    # re-escala pro pedido no final (supersample em pedidos pequenos —
+    # qualidade > velocidade, doutrina da casa). Pedidos ja acima da amarra
+    # passam intocados. ──
+    _sqrt_area = math.sqrt(width * height)
+    if round(_sqrt_area) <= 1536:
+        _s = 1540.0 / _sqrt_area
+        width, height = max(1, round(width * _s)), max(1, round(height * _s))
+        print(f"     Bucket guard: sqrt(area) {round(_sqrt_area)} <= 1536 (tie pro-1024) — gerando {width}x{height} (bucket 2048 nativo, re-escala no fim)")
 
     # ── system do enhance: constantes vendidas do wgp (prompt_enhancers.py, MIT
     # upstream) — o caminho bom do Ming é o JSON Figma-style: JSON_TEXT em T2I,
