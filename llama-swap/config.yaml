@@ -1975,6 +1975,116 @@ models:
       license: Apache-2.0 (openbmb)
       note: 'CAPITULO 2 FECHADO (manha 03/dez/2026, passo 4): a primeira era a quant IsValorum APEX-I-NanoPlus (aposentada 21/nov: always-think, enable_thinking NAO desligava). O GGUF OFICIAL thinking/ resolve o think (trace ON, kwarg desliga de verdade). TRILHA DA MANHA (bare tests): (1) o ik carrega o LM (qwen35moe ok) mas o mtmd dele NAO conhece o projector minicpmv4_7 ("unknown projector type") — visao impossivel no ik ate o ikawrakow add upstream; (2) o -cmoe do ik PINNA os experts (18.43G pinned: aloca minutos e estoura RAM com desktop aberto; GGML_CUDA_NO_PINNED=1 existe mas o vanilla e melhor aqui); (3) no vanilla, o --fit ABORTA com -ot setado ("tensor_buft_overrides already set by user") — fit e -ot sao excludentes; (4) o draft dspark precisa ~2G VRAM e o fit nao mede o extra — por ora SEM DRAFT (o dspark-Q4_K_M esta no disco, pendente: calibrar -ngl manual com espaco pro draft, ou esperar o upstream dar fit+ot). DEPLOY VALIDADO (bare 03/12): health ok, gen 1s (page cache quente), VRAM 3764 MiB, resposta no reasoning (thinking/ com cap baixo de tokens: usar max_tokens generoso), experts em page cache evictavel (free -g: 22G buff/cache, zero pinned). O aviso do vanilla "--load-mode none para melhor performance" E IGNORADO deliberadamente: com 18G de experts, mmap page-cache evictavel vale mais que anon rapido. Samplers da era NanoPlus (0.7/0.9/1.05, min_p da casa). mmproj-4x (0.91 GB) no disco como opcao de detalhe fino (downsample 4x; default 16x). RESTORE: hf download openbmb/MiniCPM-V-4.7-35B-A3B-gguf "thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf" "mmproj-model-f16.gguf" "mmproj-model-f16-4x.gguf" --local-dir ~/.llama-models/minicpm-v-4.7/ + hf download openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf dspark-MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf --local-dir ~/.llama-models/minicpm-v-4.7/dspark/'
 # -----------------------------------------------------------
+# MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
+# Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
+# total / 2.5B ativos (28 blocos, 160 experts top-16 + 1 shared, 1 bloco
+# denso líder, GQA 32Q/2KV, rope 5M, ctx nativo 524.288, vocab 130.560,
+# SEM tensors MTP). Exige llama.cpp b12847+: merge #32644 (e18d1b215) +
+# parser minicpm5 de tool calls (#24889) no build fleet-liquid 03/dez
+# (strings: 40x minicpm5_moe na libllama 1.1.0).
+# GGUF oficial openbmb/MiniCPM5-15B-A2.5B-GGUF (Q4_K_M 9.115.883.936 bytes
+# verificados exatos contra a tree; samplers do vendor EMBUTIDOS no GGUF:
+# temp 1.0 / top_p 0.95). Template GGUF 9060B: kwarg enable_thinking
+# (false injeta bloco think vazio; true abre think) e SEM reasoning_effort
+# — sem escada, declarar nada em reasoningEfforts. Thinking ON por DEFAULT
+# medido (reasoning_content nao-vazio sem pin de kwarg — NAO pinar).
+# Shape 262K na 3050: -ngl 99 + --n-cpu-moe 28 (experts na RAM) + -nkvo
+# (KV q4_0/q4_0 na RAM, ~3.75 GB de RAM @262K) — ~1.2 GB VRAM idle e
+# ~2.4 GB com draft. Load @262144 de primeira, sem escalada de degraus.
+# DSpark draft (openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF 0.42B/862.4 MB BF16,
+# arch dflash, block_size 7, tokenizer identico): CARREGA no upstream
+# b12951 (adding speculative implementation draft-dspark, n_max=7,
+# sample_from_anchor=true, target_features via device buffer) MAS o A/B
+# medido no regime chat (n=1 por lado, mesmos prompts/flags, contadores):
+# plain 24.8 tok/s vs draft 22.0 tok/s (-11%); aceitacao 29.6%, 2.07
+# tok/verif; P1 longa 20.5 vs 24.4, P2 media 26.5 vs 25.6 — NEUTRO p/
+# negativo, draft ESTACIONADO no disco. Re-arm (3 linhas no cmd):
+#   --model-draft ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-DSpark.gguf
+#   --spec-type draft-dspark
+#   --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99
+# Alavancas no re-arm: aceitacao cai com target quantizado (card vendor
+# recomenda baixar --spec-draft-n-max p/ 2); draft Q8_0 via llama-quantize
+# --pure se os pp buffers estourarem (precedente minicpm-ocr-1.0: draft
+# BF16 862 MB aqui ainda cabeu; o de 1.2 GB da Spark-X2.6 OOMou na casa).
+# Segurança: gguf-radar indisponivel (symlink órfão de env antigo) —
+# compensado com header probe da casa: arch/template/tensors auditados e
+# sizes verificados byte-exato contra a tree HF nos 2 GGUFs.
+# Smoke 03/dez/2026 (build fleet-liquid b12950+): load 262K OK, chat PT-BR
+# fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
+# tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
+# -----------------------------------------------------------
+  minicpm5-15b-a25b:
+    name: MiniCPM5 15B A2.5B
+    description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
+    cmd: |
+      ${llama_server} --port ${PORT}
+      --model ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-Q4_K_M.gguf
+      --jinja
+      --no-webui
+      --parallel 1
+      --ctx-size 262144
+      -ngl 99
+      --n-cpu-moe 28
+      -nkvo
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn on
+      -b 512
+      -ub 128
+      --min-p 0
+      --metrics
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          temperature: 1.0
+          top_p: 0.95
+    ttl: 0
+    health_check_timeout: 600
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 262144
+    metadata:
+      size: ~9.12 GB
+      context: 262144
+      vram_usage: '~1.2 GB VRAM @262K, KV na RAM'
+      source: 'openbmb/MiniCPM5-15B-A2.5B-GGUF (MiniCPM5-15B-A2.5B-Q4_K_M.gguf, 9115883936 bytes verificados; DSpark draft estacionado em disco: MiniCPM5-15B-A2.5B-DSpark.gguf, 862445472 bytes)'
+      kv_cache: q4_0/q4_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: minicpm5_moe
+      parameters: 15000000000
+      active: 2500000000
+      embedding_length: 2048
+      context_length: 524288
+      quantization: Q4_K_M
+      note: >-
+        Fragment novo 03/dez/2026 (dono) — arch minicpm5_moe entrou via merge
+        upstream #32644 no fleet-liquid (rebuild do upstream 03/dez, cafe e ik
+        ainda SEM a arch). MoE 15B/2.5B: experts em RAM via --n-cpu-moe 28, KV q4 na
+        RAM via -nkvo; load de primeira @262144. Samplers do vendor na linha think
+        (temp 1.0, top_p 0.95, min_p 0) pinados via setParamsByID; sem repeat-penalty
+        no default do vendor. Thinking ON medido por default (3.8k chars de
+        reasoning sem pin); template com toggle enable_thinking mas sem escada de
+        effort — nada declarado em reasoningEfforts. Tools ON: probe com 2 chamadas
+        paralelas get_weather validas, finish=tool_calls (parser minicpm5 #24889).
+        A/B do draft DSpark estacionado: plain 24.8 vs draft 22.0 tok/s combinados
+        (-11%, n=1 por lado); aceitacao 29.6%, 2.07 tok/verif — passava no
+        break-even aritmetico da classe (~1.3) mas nao pagou na parede; re-arm com
+        3 linhas no header. Velocidades: P1 longa 24.4 tok/s, P2 media 25.6 (plain).
+# -----------------------------------------------------------
 # REATIVADO na noite 02-03/dez/2026 (passo 4, missao noturna do dono):
 # pesos restaurados do BACKUP EXTERNO (models/llama-models/ornith-1.5-9b,
 # sha no indice do disco; era a unica copia — a maquina os deletou 02/12).
@@ -2499,6 +2609,7 @@ matrix:
     # orn35f: idem (lane fast ik da mesma aposentadoria)
     ctiel: cyber-tiel-coder  # ATIVO 15/nov — Cyber-Tiel-Coder 35B (peculiar-ragdoll, finetune cybersec da ornith-1.5 abliterated) + MiniPlus IsValorum; MTP draft externo
     flint11: flint-v1.1-40b  # ATIVO 02/dez — Flint v1.1 APEX-I-MiniPlus-V2.1 (40B MoE, cafe -cmoe, 262K MAX-first); v1.0 APEX I-Compact aposentado 27/out
+    mc5: minicpm5-15b-a25b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
     ink: inkling-2-mini  # ATIVO 28/nov — Strata headless; entra no heavy para preservar processo+prompt cache durante serviços CPU-only
     # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
     # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
@@ -2612,7 +2723,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(ctiel | ink | flint11) & (lfmcol | eg2) & qpfim & pkstt"  # 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
+    heavy: "(ctiel | ink | flint11 | mc5) & (lfmcol | eg2) & qpfim & pkstt"  # 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -2679,6 +2790,7 @@ matrix:
     ctiel: 9  # 35B MoE (16.8GB c/ draft+mmproj) — reload caro, classe orn35
     ink: 9  # 26B MoE looped via Strata (11.4GB + KV host) — reload caro, mesma classe do ctiel
     flint11: 9  # 40B MoE 16.5G + experts RAM page-cache — classe ctiel/ink
+    mc5: 9  # 15B MoE 9.1G + experts RAM + KV RAM — classe ctiel/ink/flint11
     # qw38cf: 9  # aposentado junto
     # flintf: 9  # APOSENTADO 27/out/2026
     # flint: 9  # APOSENTADO 27/out/2026

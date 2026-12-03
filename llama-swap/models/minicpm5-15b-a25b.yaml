@@ -1,0 +1,110 @@
+# -----------------------------------------------------------
+# MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
+# Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
+# total / 2.5B ativos (28 blocos, 160 experts top-16 + 1 shared, 1 bloco
+# denso líder, GQA 32Q/2KV, rope 5M, ctx nativo 524.288, vocab 130.560,
+# SEM tensors MTP). Exige llama.cpp b12847+: merge #32644 (e18d1b215) +
+# parser minicpm5 de tool calls (#24889) no build fleet-liquid 03/dez
+# (strings: 40x minicpm5_moe na libllama 1.1.0).
+# GGUF oficial openbmb/MiniCPM5-15B-A2.5B-GGUF (Q4_K_M 9.115.883.936 bytes
+# verificados exatos contra a tree; samplers do vendor EMBUTIDOS no GGUF:
+# temp 1.0 / top_p 0.95). Template GGUF 9060B: kwarg enable_thinking
+# (false injeta bloco think vazio; true abre think) e SEM reasoning_effort
+# — sem escada, declarar nada em reasoningEfforts. Thinking ON por DEFAULT
+# medido (reasoning_content nao-vazio sem pin de kwarg — NAO pinar).
+# Shape 262K na 3050: -ngl 99 + --n-cpu-moe 28 (experts na RAM) + -nkvo
+# (KV q4_0/q4_0 na RAM, ~3.75 GB de RAM @262K) — ~1.2 GB VRAM idle e
+# ~2.4 GB com draft. Load @262144 de primeira, sem escalada de degraus.
+# DSpark draft (openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF 0.42B/862.4 MB BF16,
+# arch dflash, block_size 7, tokenizer identico): CARREGA no upstream
+# b12951 (adding speculative implementation draft-dspark, n_max=7,
+# sample_from_anchor=true, target_features via device buffer) MAS o A/B
+# medido no regime chat (n=1 por lado, mesmos prompts/flags, contadores):
+# plain 24.8 tok/s vs draft 22.0 tok/s (-11%); aceitacao 29.6%, 2.07
+# tok/verif; P1 longa 20.5 vs 24.4, P2 media 26.5 vs 25.6 — NEUTRO p/
+# negativo, draft ESTACIONADO no disco. Re-arm (3 linhas no cmd):
+#   --model-draft ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-DSpark.gguf
+#   --spec-type draft-dspark
+#   --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99
+# Alavancas no re-arm: aceitacao cai com target quantizado (card vendor
+# recomenda baixar --spec-draft-n-max p/ 2); draft Q8_0 via llama-quantize
+# --pure se os pp buffers estourarem (precedente minicpm-ocr-1.0: draft
+# BF16 862 MB aqui ainda cabeu; o de 1.2 GB da Spark-X2.6 OOMou na casa).
+# Segurança: gguf-radar indisponivel (symlink órfão de env antigo) —
+# compensado com header probe da casa: arch/template/tensors auditados e
+# sizes verificados byte-exato contra a tree HF nos 2 GGUFs.
+# Smoke 03/dez/2026 (build fleet-liquid b12950+): load 262K OK, chat PT-BR
+# fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
+# tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
+# -----------------------------------------------------------
+minicpm5-15b-a25b:
+  name: MiniCPM5 15B A2.5B
+  description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
+  cmd: |
+    ${llama_server} --port ${PORT}
+    --model ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-Q4_K_M.gguf
+    --jinja
+    --no-webui
+    --parallel 1
+    --ctx-size 262144
+    -ngl 99
+    --n-cpu-moe 28
+    -nkvo
+    --cache-type-k q4_0
+    --cache-type-v q4_0
+    --flash-attn on
+    -b 512
+    -ub 128
+    --min-p 0
+    --metrics
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 1.0
+        top_p: 0.95
+  ttl: 0
+  health_check_timeout: 600
+  capabilities:
+    in:
+      - text
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 262144
+  metadata:
+    size: ~9.12 GB
+    context: 262144
+    vram_usage: '~1.2 GB VRAM @262K, KV na RAM'
+    source: 'openbmb/MiniCPM5-15B-A2.5B-GGUF (MiniCPM5-15B-A2.5B-Q4_K_M.gguf, 9115883936 bytes verificados; DSpark draft estacionado em disco: MiniCPM5-15B-A2.5B-DSpark.gguf, 862445472 bytes)'
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: minicpm5_moe
+    parameters: 15000000000
+    active: 2500000000
+    embedding_length: 2048
+    context_length: 524288
+    quantization: Q4_K_M
+    note: >-
+      Fragment novo 03/dez/2026 (dono) — arch minicpm5_moe entrou via merge
+      upstream #32644 no fleet-liquid (rebuild do upstream 03/dez, cafe e ik
+      ainda SEM a arch). MoE 15B/2.5B: experts em RAM via --n-cpu-moe 28, KV q4 na
+      RAM via -nkvo; load de primeira @262144. Samplers do vendor na linha think
+      (temp 1.0, top_p 0.95, min_p 0) pinados via setParamsByID; sem repeat-penalty
+      no default do vendor. Thinking ON medido por default (3.8k chars de
+      reasoning sem pin); template com toggle enable_thinking mas sem escada de
+      effort — nada declarado em reasoningEfforts. Tools ON: probe com 2 chamadas
+      paralelas get_weather validas, finish=tool_calls (parser minicpm5 #24889).
+      A/B do draft DSpark estacionado: plain 24.8 vs draft 22.0 tok/s combinados
+      (-11%, n=1 por lado); aceitacao 29.6%, 2.07 tok/verif — passava no
+      break-even aritmetico da classe (~1.3) mas nao pagou na parede; re-arm com
+      3 linhas no header. Velocidades: P1 longa 24.4 tok/s, P2 media 25.6 (plain).
