@@ -134,6 +134,7 @@ ORIGINAL_ORDER = [
     # "bonsai-27b",            # [APOSENTADO 12/nov/2026] — _disabled/ + epitaph (Bonsai-2 TPE ressuscitado como bonsai2-27b)
     # "saluki-27b",              # ✅ REATIVADO 12/nov — Underdog Saluki IQ2-mix, cafe, always-thinking; substitui o slot do Bonsai-2 TPE (re-aposentado: degenera com system >=4k, git history 5389e86)
                                # → REMOVIDO 12/nov/2026 PÓS-REATIVAÇÃO (dono, orçamento de disco p/ H3-Image oficial); recovery: hf download ConwayResearch/Underdog-Saluki-27B-1.0 (IQ2-mix + mmproj Q8_0), fragment em _disabled/
+    "qwen4-35b-a3b",           # 03/dez 2026: Qwen4 flagship 35B-A3B (arch qwen4exp, engram+MTP+PLE, visão, 1M nativo) — vanilla -cmoe UD-IQ2_M (day-zero, pedido do dono)
     # "qwen3.5-4b-3d-coder",  # [APOSENTADO 12/nov/2026] — _disabled/ + epitaph
 ]
 

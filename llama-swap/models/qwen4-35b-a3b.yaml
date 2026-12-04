@@ -1,0 +1,114 @@
+# ----------------------------------------------------------
+# Qwen4-35B-A3B - VANILLA llama.cpp (build 4333 = merge com #33626 "model: qwen4")
+#
+# Day-zero install 03/dez/2026, pedido do dono. Por que vanilla e nao ik/cafe:
+# o A3B precisa do commit do dia (#33626: models/templates/Qwen4-35B-A3B.jinja +
+# converter + ajustes no src/models/qwen4exp.cpp). O ik (build 5365/e7742f52) tem
+# LLM_ARCH_QWEN4EXP da era Qwen3.8-Flash-Next (build_qwen4exp.cpp dedicado), mas
+# estava 6 commits atras do upstream de 03/dez sem porte do A3B; o sync do cafe
+# mantenedor parou em 24/nov. Dono: "acho que so o vanilla deve rodar".
+#
+# Arch (probe local do GGUF, gguf_header_probe.py): general.architecture = qwen4exp,
+# block_count 41 (40 + nextn/MTP embutido, nextn_predict_layers 1), ctx nativo
+# 1048576, embedding 2048, experts 256 usados 8 + shared 512, PLE ngram_size 3
+# (engram 10M vocab em 16 heads, ~11.5 GB @Q4_NL), hyper-connections 4x256,
+# GDN ssm 128, full_attention_interval 4, indexer top_k 2048.
+# O modelo base declara model_type qwen4_moe no HF: o converter unifica na arch
+# GGUF qwen4exp (mesma linhagem do Flash-Next - probe no header, nao e chute).
+#
+# Quant: Unsloth UD-IQ2_M 26.61 GB (2 shards) - score 0.868 vs UD-Q8_K_XL
+# (CI -3.0..+2.5, dentro do ruido da tabela da unsloth), visao testada de
+# UD-IQ2_M pra cima. Runtime ~15 GB (core+MTP) porque o engram fica
+# file-backed com -ot (modo engram-on-SSD da unsloth); page cache entrega
+# o resto. Alternativas: IQ2_XS 24.5 GB (score +0.5 mas visao nao testada),
+# Q4_K_M 35.2 GB (nao cabe em 31 GB de RAM com frota co-residente).
+#
+# Regime experts-host na 6GB (escada 03/dez, receita da lane irma minicpm-v-4.7-35b):
+# -ngl 999 + -ot "ffn_(gate|up|down)_exps=CPU" (experts por NOME, nao -cmoe) +
+# -ot "per_layer_token_embd=CPU" (engram 11.5 GB fora da VRAM, file-backed) +
+# -b 2048 -ub 256. Escada: ub 512 = pp buffer 1.6 GB OOM de reservas; ub 512+
+# sem reconfigure morreu no pool VMM do cublas (ggml_cuda_pool_vmm alloc durante
+# o mul_mat do prefill) — ub 256 = verde. --no-op-offload RETIRADO (a irma roda
+# sem; o regime do loop tinha, este nao). KV q4_0/q4_0 @262144 = 1.3 GB VRAM.
+# mmproj em RAM (--no-mmproj-offload, decreto do dono — em VRAM OOMa: main 4.4
+# GB de 6, sobrava 980 MiB e o mmproj pede 857 — cudaMalloc OOM + GGML_ASSERT
+# no mtmd load). Pesos MTP (blk.40 nextn) sao IGNORED sem spec flags: custam 0.
+#
+# Security scan: gguf-radar indisponivel na maquina (symlink orfao, see FROTA).
+# Substituto declarado: head probe (arch/KVs/template markers) + byte-exact
+# size check contra a HF tree API (shard1 15092736096, shard2 11520258240,
+# mmproj 899283200 - MATCH exato 03/dez/2026). Template markers: tool_calls,
+# <tool_call>, enable_thinking, reasoning_effort, reasoning_content.
+#
+# Sampler vendor (model card, thinking mode): temp 1.0 / top_p 0.95 / top_k 20 /
+# min_p 0.0 / rep 1.0. Non-thinking: 0.7/0.80/20 + presence 1.5 (harness por
+# request). Efforts: reasoning_effort xhigh/high/low/off (default high) +
+# preserve_thinking default True, via chat_template_kwargs a pedido - sem pin
+# de handle no fragment (decreto 15/nov). Output budget vendor: reasoning 262144
+# / final 131072 - max_tokens da harness deve respeitar (see note).
+#
+# MTP spec decode: FORA do cmd v1 (doutrina da casa: negativo em MoE IO-bound;
+# exige A/B isolado em janela fechada e gate de prefill longo). O main GGUF ja
+# carrega os pesos MTP (nextn embutido); se um dia a lane ik existir, o ik era
+# kernel-bound e pagaria - a lane ik do A3B e um experimento separado.
+#
+# Restore: ./download-models.sh qwen4-35b-a3b (+ shard2) (+ mmproj via MMPROJ).
+# ----------------------------------------------------------
+qwen4-35b-a3b:
+  name: Qwen4 35B-A3B
+  description: Qwen's open flagship MoE from the Qwen4 series — image-text input, hybrid linear and sparse attention, long-horizon agentic with concise thinking and strong tool calling
+  tags:
+    - think
+    - tools
+  cmd: |
+    ${llama_server} --port ${PORT}
+    --model ${models_dir}/Qwen4-35B-A3B/UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf
+    --mmproj ${models_dir}/Qwen4-35B-A3B/mmproj-F16.gguf
+    --no-mmproj-offload
+    --jinja
+    -ngl 999
+    -ot "ffn_(gate|up|down)_exps=CPU"
+    -ot "per_layer_token_embd=CPU"
+    --ctx-size 262144
+    -b 2048 -ub 256
+    -t 10 -tb 16
+    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --flash-attn on
+    --parallel 1
+    --metrics
+  filters:
+    stripParams: temperature, top_p
+  ttl: 0
+  health_check_timeout: 900
+  capabilities:
+    in:
+      - text
+      - image
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 262144
+  metadata:
+    architecture: qwen4exp
+    parameters: 35000000000
+    context_length: 1048576
+    embedding_length: 2048
+    quantization: UD-IQ2_M
+    size: "~27.5 GB"
+    context: 262144
+    vram_usage: "~4.4 GB VRAM + mmproj/experts em RAM"
+    source: "unsloth/Qwen4-35B-A3B-GGUF (UD-IQ2_M split 2 + mmproj-F16)"
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    note: "Instalado 03/dez/2026 day zero. Probe direto 03/dez: prefill 2136 tok / 10.8 s = ~198 t/s com -ub 256 (vs 10-15 t/s do painel com -ub 128 frio); VRAM durante servico 4652 MiB. Gate de promocao batido: prefill 49.184 tok / ~312 t/s num shot, sem OOM ou abort. Decode medido em 5-9 t/s CONTAMINADO pelo build -j12 do ik co-residente — re-medir limpo. Cold lane: 1o request paga pedagio de page cache frio dos experts (~26.6 GB mapeados lazy). thinking default queima cap curto em reasoning_content — cap/streaming generosos (vendor: reasoning 262144, final 131072). Efforts engage: reasoning_effort low -> think 41 chars + resposta direta. Tuning futuro nao-v1: -ub maior p/ prefill; --moe-cache-mib com os ~1.7 GB VRAM livres p/ decode. Efforts xhigh/high/low/off via chat_template_kwargs reasoning_effort a pedido do harness. tools/vision PROVADOS ao vivo via swap 03/dez: tool_calls nativos 3.6 s em pt-BR; visão e2e conta 5 candies corretos em 183 s (mmproj em RAM — custo só quando imagem chega). MTP spec decode ficara para A/B separado em janela fechada. capabilities.context e INT sem aspas."
