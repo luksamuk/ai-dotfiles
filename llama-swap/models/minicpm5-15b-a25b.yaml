@@ -36,6 +36,10 @@
 # Smoke 03/dez/2026 (build fleet-liquid b12950+): load 262K OK, chat PT-BR
 # fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
 # tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
+# LADDER 03/dez tarde (HERMES, testado c/ autorizacao do dono, unit-spawn sem tocar a lane deles):
+#   R1 (-nkvo off, 262K): BOOTOU 88.5% VRAM — decode 29.56 (+19%) MAS browser = zona de morte.
+#   R1c (ADOTADO): --ctx 196608 + -nkvo off + -ub 512: pp 539.4 (3.2x!) / tg 29.33 N=3, VRAM 4.04GB=82%.
+#   O -nkvo era o gargalo do decode (os KV reads de host por token) e o -ub 128 o do prefill.
 # -----------------------------------------------------------
 minicpm5-15b-a25b:
   name: MiniCPM5 15B A2.5B
@@ -46,15 +50,14 @@ minicpm5-15b-a25b:
     --jinja
     --no-webui
     --parallel 1
-    --ctx-size 262144
+    --ctx-size 196608
     -ngl 99
     --n-cpu-moe 28
-    -nkvo
     --cache-type-k q4_0
     --cache-type-v q4_0
     --flash-attn on
     -b 512
-    -ub 128
+    -ub 512
     --min-p 0
     --metrics
   filters:
@@ -72,10 +75,10 @@ minicpm5-15b-a25b:
       - text
     tools: true
     reranker: false
-    context: 262144
+    context: 196608
   metadata:
     size: ~9.12 GB
-    context: 262144
+    context: 196608
     vram_usage: '~1.2 GB VRAM @262K, KV na RAM'
     source: 'openbmb/MiniCPM5-15B-A2.5B-GGUF (MiniCPM5-15B-A2.5B-Q4_K_M.gguf, 9115883936 bytes verificados; DSpark draft estacionado em disco: MiniCPM5-15B-A2.5B-DSpark.gguf, 862445472 bytes)'
     kv_cache: q4_0/q4_0
