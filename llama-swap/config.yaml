@@ -1886,10 +1886,11 @@ models:
         insert: false
         audio: false
         image: false
-      architecture: qwen35moe (LM, confirmado no GGUF) / projector minicpmv4_7 (vision)
+      architecture: qwen35moe
       parameters: 35000000000
+      embedding_length: 2048
       context_length: 131072
-      quantization: Q4_K_M (official)
+      quantization: Q4_K_M
       license: Apache-2.0 (openbmb)
       note: 'CAPITULO 2 FECHADO (manha 03/dez/2026, passo 4): a primeira era a quant IsValorum APEX-I-NanoPlus (aposentada 21/nov: always-think, enable_thinking NAO desligava). O GGUF OFICIAL thinking/ resolve o think (trace ON, kwarg desliga de verdade). TRILHA DA MANHA (bare tests): (1) o ik carrega o LM (qwen35moe ok) mas o mtmd dele NAO conhece o projector minicpmv4_7 ("unknown projector type") — visao impossivel no ik ate o ikawrakow add upstream; (2) o -cmoe do ik PINNA os experts (18.43G pinned: aloca minutos e estoura RAM com desktop aberto; GGML_CUDA_NO_PINNED=1 existe mas o vanilla e melhor aqui); (3) no vanilla, o --fit ABORTA com -ot setado ("tensor_buft_overrides already set by user") — fit e -ot sao excludentes; (4) o draft dspark precisa ~2G VRAM e o fit nao mede o extra — por ora SEM DRAFT (o dspark-Q4_K_M esta no disco, pendente: calibrar -ngl manual com espaco pro draft, ou esperar o upstream dar fit+ot). DEPLOY VALIDADO (bare 03/12): health ok, gen 1s (page cache quente), VRAM 3764 MiB, resposta no reasoning (thinking/ com cap baixo de tokens: usar max_tokens generoso), experts em page cache evictavel (free -g: 22G buff/cache, zero pinned). O aviso do vanilla "--load-mode none para melhor performance" E IGNORADO deliberadamente: com 18G de experts, mmap page-cache evictavel vale mais que anon rapido. Samplers da era NanoPlus (0.7/0.9/1.05, min_p da casa). mmproj-4x (0.91 GB) no disco como opcao de detalhe fino (downsample 4x; default 16x). RESTORE: hf download openbmb/MiniCPM-V-4.7-35B-A3B-gguf "thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf" "mmproj-model-f16.gguf" "mmproj-model-f16-4x.gguf" --local-dir ~/.llama-models/minicpm-v-4.7/ + hf download openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf dspark-MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf --local-dir ~/.llama-models/minicpm-v-4.7/dspark/'
 # -----------------------------------------------------------
