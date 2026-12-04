@@ -36,6 +36,10 @@
 # Smoke 03/dez/2026 (build fleet-liquid b12950+): load 262K OK, chat PT-BR
 # fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
 # tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
+# STAGED 03/dez noite (dono: "baixe, mexa no fragment, NAO builde - eu cutuco amanha"):
+#   pesos APEX-I-Compact mudler 6.87GB (-25% vs Q4_K_M 9.12) RADAR CLEAN baixados em
+#   ~/.llama-models/minicpm5-15b-a25b-apex/. Lane SEGUE Q4_K_M @192K+KV-GPU+ub512 (539/29.33).
+#   MANHA: build + smoke + regua A/B (Q4_K_M vs APEX-I-Compact) no sinal do dono.
 # LADDER 03/dez tarde (HERMES, testado c/ autorizacao do dono, unit-spawn sem tocar a lane deles):
 #   R1 (-nkvo off, 262K): BOOTOU 88.5% VRAM — decode 29.56 (+19%) MAS browser = zona de morte.
 #   R1c (ADOTADO): --ctx 196608 + -nkvo off + -ub 512: pp 539.4 (3.2x!) / tg 29.33 N=3, VRAM 4.04GB=82%.
@@ -46,7 +50,7 @@ minicpm5-15b-a25b:
   description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
   cmd: |
     ${llama_server} --port ${PORT}
-    --model ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-Q4_K_M.gguf
+    --model ${models_dir}/minicpm5-15b-a25b/../minicpm5-15b-a25b-apex/MiniCPM5-15B-A2.5B-APEX-I-Compact.gguf
     --jinja
     --no-webui
     --parallel 1
@@ -96,7 +100,7 @@ minicpm5-15b-a25b:
     active: 2500000000
     embedding_length: 2048
     context_length: 524288
-    quantization: Q4_K_M
+    quantization: APEX-I-Compact-mudler (STAGED, nao-build)
     note: >-
       Fragment novo 03/dez/2026 (dono) — arch minicpm5_moe entrou via merge
       upstream #32644 no fleet-liquid (rebuild do upstream 03/dez, cafe e ik
