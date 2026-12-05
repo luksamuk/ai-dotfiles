@@ -109,7 +109,6 @@ qwen4-35b-a3b:
   capabilities:
     in:
       - text
-      - image
     out:
       - text
     tools: true
@@ -136,7 +135,7 @@ qwen4-35b-a3b:
       completion: true
       tools: true
       thinking: true
-      vision: true
+      vision: false
       embedding: false
       insert: false
       audio: false
@@ -165,3 +164,4 @@ qwen4-35b-a3b:
       disco 04/dez - restore via ./download-models.sh qwen4-35b-a3b [+shard2+mmproj]). SMOKE 04/dez (ik v5386, I-Compact @262k): chat pt-BR PASS (finish stop, thinking separado); tools PASS (tool_calls, args corretos); visao PASS 4/4 cores e2e (mmproj F16 mudler, 11.6s); 30k prefill sem MTP PASS (slot sobrevive, warm 276-289 t/s, frio primeiro request paga pedagio de page cache ~60 t/s); decode N=3 = 29.2/10.4/27.0 t/s (piso 10.4 = thrash de page cache entre runs, 29GB mapeado em 31GB RAM; warm ~28 t/s). VS VANILLA: decode +22% (23->28 warm), prefill -9% (312 ub256 -> 276-289 ub128), ub 256 no ik = OOM (1.66GB buffer, 429MB margem). VRAM em servico 4712 MiB (lane) = 88% card com desktop. Obs reasoningEfforts: mapa igual ao da lane VANILLA provada
       ('off':'none'); pitfall testchat 'off' como pick invalido - se aparecer
       row duplicada de Off no menu, trocar p/ padrao cyber-tiel ('off':'off').
+      ASSINATURAS 05/dez (fio ik 5386 = PR #3083 qwen4/qwen4-moe, unc I-Compact): reasoning_effort 'off' = HTTP 500 (rung OFF fora do control; low responde em 0.7 s, high OK); mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF).
