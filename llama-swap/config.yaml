@@ -2095,7 +2095,10 @@ models:
 #   MANHA: build + smoke + regua A/B (Q4_K_M vs APEX-I-Compact) no sinal do dono.
 # LADDER 03/dez tarde (HERMES, testado c/ autorizacao do dono, unit-spawn sem tocar a lane deles):
 #   R1 (-nkvo off, 262K): BOOTOU 88.5% VRAM — decode 29.56 (+19%) MAS browser = zona de morte.
-#   R1c (ADOTADO): --ctx 196608 + -nkvo off + -ub 512: pp 539.4 (3.2x!) / tg 29.33 N=3, VRAM 4.04GB=82%.
+#   R1c (ADOTADO): --ctx 262144 + -nkvo off + -ub 512: pp 676.6 (ADOTADO pela noite, dono: subir no talo!). Antes era: 539.4 (3.2x!) / tg 29.33 N=3, VRAM 4.04GB=82%.
+#   R1d APEX @262K (03/dez noite, dono pediu teste do ctx): BOOTOU — pp 676.6 (o maior da casa!)/tg 30.24,
+#   VRAM 5.31GB=86.4% = NO LIMITE (dono tolera a 86 COM PLACA SOZINHA; browser = ~93 = morte). O 262K = o
+#   modo-placa-limpa; o 192K = a producao com navegador. Os dois provados; o comutador = o --ctx-size no cmd.
 #   O -nkvo era o gargalo do decode (os KV reads de host por token) e o -ub 128 o do prefill.
 # -----------------------------------------------------------
   minicpm5-15b-a25b:
@@ -2107,7 +2110,7 @@ models:
       --jinja
       --no-webui
       --parallel 1
-      --ctx-size 196608
+      --ctx-size 262144
       -ngl 99
       --n-cpu-moe 28
       --cache-type-k q4_0
@@ -2132,10 +2135,10 @@ models:
         - text
       tools: true
       reranker: false
-      context: 196608
+      context: 262144
     metadata:
       size: ~9.12 GB
-      context: 196608
+      context: 262144
       vram_usage: '~1.2 GB VRAM @262K, KV na RAM'
       source: 'openbmb/MiniCPM5-15B-A2.5B-GGUF (MiniCPM5-15B-A2.5B-Q4_K_M.gguf, 9115883936 bytes verificados; DSpark draft estacionado em disco: MiniCPM5-15B-A2.5B-DSpark.gguf, 862445472 bytes)'
       kv_cache: q4_0/q4_0
