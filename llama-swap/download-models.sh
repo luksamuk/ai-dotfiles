@@ -5,6 +5,7 @@
 # Available models:
 #   qwen38-flash-next-1m - Qwen3.8-Flash-Next UD-IQ1_M split 3 (~74.5 GB) + MTP draft Q4_0 (2.2 GB) - lane experimental cafe, NOT production (dormammu's brother)
 #   qwen4-35b-a3b - Qwen4-35B-A3B Unsloth UD-IQ2_M split 2 (26.6 GB) + mmproj F16 (0.9 GB) - Qwen4 flagship MoE, vanilla -cmoe, 1M native ctx (day-zero 03/dec/2026)
+#   [icompact 04/dec/2026] mudler APEX-I-Compact (29.3 GB) + mmproj F16 mudler - QUANT VIVO da lane no ik (chaves qwen4-35b-a3b-icompact[-mmproj])
 #   [APOSENTADO 15/nov/2026] qwen3.8-flash-coder — reprovado no gate agentic; fragment _disabled/ + epitaph; GGUF deletado
 #   cyber-tiel-coder     - Cyber-Tiel-Coder-35B MiniPlus (~14.75 GB) + MTP draft (1.48 GB) + mmproj (0.61 GB) - finetune cybersec da linhagem ornith-1.5
 #   inkling-2-mini       - Inkling-2-Mini Abliterated MiniPlus (~12.98 GB) - looped MoE TML, vanilla (arch #32694), text-only (mmproj no repo)
@@ -144,6 +145,7 @@ declare -A MODELS=(
   # Qwen4-35B-A3B day-zero 03/dec/2026, pedido do dono. UD-IQ2_M split 2; byte-checked vs tree API 03/dec/2026.
   ["qwen4-35b-a3b"]="unsloth/Qwen4-35B-A3B-GGUF UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf Qwen4-35B-A3B/UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf"
   ["qwen4-35b-a3b-shard2"]="unsloth/Qwen4-35B-A3B-GGUF UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf Qwen4-35B-A3B/UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf"
+  ["qwen4-35b-a3b-icompact"]="mudler/Qwen4-35B-A3B-APEX-GGUF Qwen4-35B-A3B-APEX-I-Compact.gguf Qwen4-35B-A3B/APEX-I-Compact/Qwen4-35B-A3B-APEX-I-Compact.gguf"
   # Qwen3.8-Flash-Coder — moe-slice do Flash-Next (Jab1718, 160/512 experts, DoRA em cima) + quant IsValorum APEX-I-NanoPlus
   # Fragment: models/qwen3.8-flash-coder.yaml (+ -fast). Text-only (slice sem encoder de visao).
   # ["qwen3.8-flash-coder"]="IsValorum/Qwen3.8-Flash-Coder-APEX-I-NanoPlus-GGUF Qwen3.8-Flash-Coder-85GB.APEX-I-NanoPlus.gguf qwen3.8-flash-coder/Qwen3.8-Flash-Coder-85GB.APEX-I-NanoPlus.gguf"
@@ -343,6 +345,7 @@ declare -A MMPROJ=(
   ["lfm2.5-vl-450m-hand-tracking-q4_k_m"]="luksamuk/LFM2.5-VL-450M-Hand-Tracking-GGUF mmproj-LFM2.5-VL-450M-hand-tracking-F16.gguf"
   ["qwen3.6-35b-a3b"]="mudler/Qwen3.5-35B-A3B-APEX-GGUF mmproj-F16.gguf mmproj-Qwen3.6-35B-A3B-F16.gguf"
   ["qwen4-35b-a3b"]="unsloth/Qwen4-35B-A3B-GGUF mmproj-F16.gguf Qwen4-35B-A3B/mmproj-F16.gguf"
+  ["qwen4-35b-a3b-icompact-mmproj"]="mudler/Qwen4-35B-A3B-APEX-GGUF mmproj-Qwen4-35B-A3B-F16.gguf Qwen4-35B-A3B/APEX-I-Compact/mmproj-Qwen4-35B-A3B-F16.gguf"
   ["qwen3.5-4b"]="unsloth/Qwen3.5-4B-GGUF mmproj-F16.gguf mmproj-Qwen3.5-4B-F16.gguf"
   # [REMOVED Sep 2026] qwen3.5-9b mmproj — user request
   ["gemma4-e4b"]="unsloth/gemma-4-E4B-it-GGUF mmproj-F16.gguf mmproj-gemma-4-E4B-F16.gguf"
@@ -390,7 +393,7 @@ download_model() {
   
   if [[ -z "$repo_file" ]]; then
     echo "Error: Unknown model '$key'"
-    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, all"
+    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, qwen4-35b-a3b-icompact, qwen4-35b-a3b-icompact-mmproj, all"
     return 1
   fi
   
@@ -447,6 +450,7 @@ show_sizes() {
   echo "Model Sizes (quantization noted):"
   echo "  qwen38-flash-next-1m  ~74.5 GB (UD-IQ1_M, split 3) + 2.2 GB MTP draft - lane EXPERIMENTAL cafe -cmoe, qwen4exp"
   echo "  qwen4-35b-a3b         26.6 GB (UD-IQ2_M split 2) + 0.9 GB mmproj F16 - Qwen4 flagship MoE, vanilla -cmoe, engram file-backed, 1M native"
+  echo "  qwen4-35b-a3b-icompact 29.3 GB (mudler APEX-I-Compact) + 0.9 GB mmproj F16 - QUANT VIVO da lane, ik -cmoe/-dple (04/dez/2026)"
   echo "  qwen3.5-0.8b          ~0.47 GB  (UD-Q3_K_XL) + ~0.20 GB mmproj - Tiny, vision+text"
   echo "  qwen3.5-4b            ~2.80 GB  (UD-Q4_K_XL) - ik_llama + hadamard KV, 131K ctx"
   echo "  gemma4-e4b           ~4.63 GB  (Q4_K_M) - Fits in VRAM + mmproj"
