@@ -1330,6 +1330,15 @@ models:
 #     curto na init; trunk do I-Compact eh MAIOR que o do UD-IQ2_M - shexp/hc
 #     subiram de degrau). Receita de buffers do cyber-tiel = boot verde.
 #     Re-provar -ub 256 no ik em janela futura se prefill ficar ruim.
+#   COLD-PRELOAD A/B 05/dez (dono pediu): B = tirar -dexp + -prexp-t 4.
+#     Resultado: boot com populate = 12.5s (streama no modo seq do NVMe!),
+#     MAS populate estabiliza em ~8-10GB residenciais (teto 30GB-modelo em
+#     31GB-RAM + video/churn = equilibrio de pressao) e o 1o request grande
+#     roda COMPETINDO com o proprio populate (~40 t/s, 15min+). Sob a pressao
+#     de RAM real deste setup, preload nao cola - A (dexp) mantido como
+#     vencedor; custo de cold-start ~60 t/s segue sendo o preco conhecido.
+#     Fix estrutural futuro se cold-start incomodar: tier I-Mini (23.6GB -
+#     preload caberia com ~7GB de folga).
 #   Samplers vendor: temp 1.0 / top_p 0.95 / top_k 20 / min_p 0 / rep 1.0.
 # Escada ctx (cyber-tiel): 131K -> 200K -> 262K NATIVO; KV q4_0 @262144 =
 # 1.3 GB VRAM no vanilla. --parallel-tool-calls ficam como candidatos A/B
