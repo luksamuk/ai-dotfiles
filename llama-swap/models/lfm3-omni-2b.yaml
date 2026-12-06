@@ -1,0 +1,113 @@
+# ---- LFM3 Omni 2B - llama.cpp (corpo heretic-v2, id canonico) ----
+# Corpos em 3 camadas: stock LiquidAI Q8_0 (27-31/out, apagado 31/out) -> Pollard Q6_K
+# (31/out-05/dez, apagado por decreto 05/dez; body NUNCA foi smoked na era pollard) ->
+# heretic-v2 Q6_K via mradermacher (05/dez). ID canonico sem sufixo de proveniencia.
+# Corpo atual: mradermacher/lfm3-omni-2b-abliterated-heretic-v2-GGUF static Q6_K
+# (1427641440 bytes), base mizahnyx/lfm3-omni-2b-abliterated-heretic-v2 = heretic
+# 2.0.0 ARA, 60 trials Optuna seed 42, so attn.o_proj + mlp.down_proj nos 24 layers
+# do text backbone; vision/audio encoders e projectors untouched; Pareto index 2
+# (o ponto 0-refusal com KL 2.27 degradava matematica - evitado pelo autor).
+# Cards: KL 0.063 vs base em harmless n=100; refusals classificador 0/100 (base
+# 98/100); probes independentes 5/5 de capabilidade e 7 harmful 0 refusals com
+# 17*23=391 e Canberra provados nos 4 quants do autor.
+# SEGURANCA 05/dez: gguf-radar scan SUSPICIOUS 55/100 em tokenizer.chat_template -
+# VEREDICTO SUBSTITUIDO POR PROVA DECLARADA: template sha256 ea74cc1d IDENTICO ao
+# do Pollard em producao desde 31/out e de genealogia oficial LiquidAI. O scanner
+# marca as condicionais de voz do template do vendor (o finding HIGH que emite o
+# token de audio_out e o switch fala/texto do protocolo de voz do card, nao payload;
+# 8 notes INFO da mesma classe). compare-template formal nao aplica: o repo GGUF da
+# Liquid nao publica template standalone. Sanitize NAO rodado: reescreveria o
+# template do vendor e quebraria realtime/voz. Lane stock com o MESMO template foi
+# provada em smoke 27/out e em uso real sem incidente.
+# Quant Q6_K standard. IQ agressivo PROIBIDO na familia (IQ4_XS 29/out reprovado).
+# Restore do corpo (hf, nao huggingface-cli):
+#   hf download mradermacher/lfm3-omni-2b-abliterated-heretic-v2-GGUF lfm3-omni-2b-abliterated-heretic-v2.Q6_K.gguf --local-dir ~/.llama-models/lfm3-omni-2b/
+# mmproj-BF16 oficial LiquidAI 949841248 bytes, baixado 05/dez do repo oficial;
+#   o par da era Pollard divergia de sha do oficial e saiu junto com o corpo velho.
+lfm3-omni-2b:
+  name: LFM3 Omni 2B
+  description: "Omni-modal 2B da LiquidAI: texto, imagem e video com trilha sonora
+    e audio 16 kHz entra; texto ou fala sai. Musica no contrato. ASR, QA de musica
+    e julgamento de clipes com visao e audio juntos."
+  tags: [vis, tools, audio]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: '${llama_server} --port ${PORT}
+
+    --model ${models_dir}/lfm3-omni-2b/lfm3-omni-2b-abliterated-heretic-v2.Q6_K.gguf
+
+    --mmproj ${models_dir}/lfm3-omni-2b/mmproj-LFM3-Omni-2B-BF16.gguf
+
+    --ctx-size 32768
+
+    --jinja
+
+    --parallel 1
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
+
+    --flash-attn on
+
+    -ngl 99
+
+    -b 512
+
+    -ub 128
+
+    --temp 0.6
+
+    --top-p 0.95
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 0.6
+        top_p: 0.95
+  ttl: 900
+  health_check_timeout: 900
+  capabilities:
+    in:
+    - text
+    - image
+    - audio
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 32768
+  metadata:
+    size: '~1.43 GB Q6_K + 0.90 GB mmproj-BF16'
+    context: 32768
+    vram_usage: "~3.6-4.6 GB VRAM pico @32K estimado, KV q4_0"
+    source: "mradermacher/lfm3-omni-2b-abliterated-heretic-v2-GGUF base mizahnyx heretic-v2, Q6_K, 1427641440 bytes + mmproj-BF16 oficial LiquidAI, 949841248 bytes"
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: false
+      vision: true
+      embedding: false
+      insert: false
+      audio: true
+      image: false
+    architecture: lfm3
+    parameters: 2200000000
+    embedding_length: 2048
+    context_length: 32768
+    quantization: Q6_K
+    note: 'Historia operacional: quirks da era stock valem pelo mesmo template do
+      vendor - voz PT com sotaque EN do checkpoint (fechado, nao re-investigar),
+      nao-thinking em qualquer kwarg, slips de idioma em matematica pura, ASR e
+      music QA sane; descricao de imagem tinha doom loop na stock 27/out (re-verificar
+      no smoke do corpo novo). mmproj da era Pollard divergia de sha do oficial e
+      saiu junto com o corpo velho. Smoke 05/dez do corpo heretic-v2 via swap:
+      chat pt com par correto 3.3s, tool call JSON valido no fio com emissao
+      sequencial de 1 por turn onde o audio emite 4 numa tacada, visao candy com
+      teal orange e green e finish stop sem doom loop, music QA pop rock com
+      instrumentos 0.7s, ASR pt 130 palavras 2.6s - bateria verde.'

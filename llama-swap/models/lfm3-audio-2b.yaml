@@ -1,0 +1,98 @@
+# ---- LFM3 Audio 2B - llama.cpp (corpo heretic, id canonico) ----
+# Corpos em 3 camadas: stock LiquidAI Q8_0 (27-31/out, apagado 31/out) -> Pollard Q6_K
+# (quant fiel dos pesos oficiais, 31/out-05/dez, apagado por decreto 05/dez) ->
+# heretic 2.0 ARA Q6_K (05/dez). ID canonico sem sufixo de proveniencia por decreto.
+# Corpo atual: maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF, Q6_K 1427636032
+# bytes. Card do editor: heretic 2.0.0 ARA trial 301/315, KL 0.0761 vs base,
+# refusals 19/100 (base 98/100), degenerate repetition 1/100; so o text backbone
+# muda - audio encoder/projector/depthformer/LiquidCodec byte-identicos ao base.
+# SEGURANCA 05/dez: gguf-radar scan CLEAN, tokenizer.chat_template 0/100, template
+# sha256 8769fc2a IGUAL ao do Pollard em disco (control) - template oficial da
+# familia intacto; notes INFO do radar sao condicionais de voz do template do
+# vendor (audio_out, defer_loading, CONTINUE_FINAL_MESSAGE_TAG).
+# Quant Q6_K standard. IQ agressivo PROIBIDO nesta familia: IQ4_XS quebrou em
+# 29/out a emissao do wrapper XML de tool call (parser do cliente nao acha o bloco).
+# Restore do corpo (hf, nao huggingface-cli):
+#   hf download maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF LFM3-Audio-2B-Q6_K.gguf --local-dir ~/.llama-models/lfm3-audio-2b/
+# mmproj-F16 oficial LiquidAI 570846400 bytes, herdado da era stock (byte-exato vs tree).
+lfm3-audio-2b:
+  name: LFM3 Audio 2B
+  description: "Audio 2B da LiquidAI: texto ou audio 16 kHz entra, texto ou fala sai.
+    ASR nativa, translate, QA de recordings e tool calling. NAO pensa. Fala-saida
+    via llama-tts; realtime oficial no upstream, swap ainda sem proxy da rota."
+  tags: [tools, audio]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: '${llama_server} --port ${PORT}
+
+    --model ${models_dir}/lfm3-audio-2b/LFM3-Audio-2B-Q6_K.gguf
+
+    --mmproj ${models_dir}/lfm3-audio-2b/mmproj-LFM3-Audio-2B-F16.gguf
+
+    --ctx-size 32768
+
+    --jinja
+
+    --parallel 1
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
+
+    --flash-attn on
+
+    -ngl 99
+
+    -b 512
+
+    -ub 128
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 0.6
+        top_p: 0.95
+  ttl: 900
+  health_check_timeout: 900
+  capabilities:
+    in:
+    - text
+    - audio
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 32768
+  metadata:
+    size: '~1.43 GB Q6_K + 0.57 GB mmproj-F16'
+    context: 32768
+    vram_usage: "~3.9 GB VRAM pico @32K estimado, KV q4_0"
+    source: "maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF, Q6_K, 1427636032 bytes + mmproj-F16 oficial LiquidAI, 570846400 bytes, herdado da era stock"
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: false
+      vision: false
+      embedding: false
+      insert: false
+      audio: true
+      image: false
+    architecture: lfm3
+    parameters: 2200000000
+    embedding_length: 2048
+    context_length: 32768
+    quantization: Q6_K
+    note: 'Historia operacional: quirks provados na era stock 27/out valem por ser a
+      mesma familia e o mesmo template - ASR pt impecavel em voz real de 45s com
+      2.2s e 77 t/s, NAO-thinking nas 3 condicoes, ASR via system prompt Perform
+      ASR, ASR e QA ficam no idioma certo mas matematica pura pode responder em
+      italiano, voz PT sai com sotaque EN do checkpoint (veredicto fechado, nao
+      re-investigar), realtime nao proxeado pela swap. Smoke 05/dez do corpo
+      heretico via swap: chat pt com par fatorial e fatoracao correto 3.4s, tools
+      4 de 4 com JSON limpo 1.0s, ASR pt real 133 palavras 2.6s, ping pt sane -
+      bateria verde.'

@@ -118,7 +118,10 @@ declare -A MODELS=(
   # LFM2.5-2.6B - Liquid AI on-device agentic model, dense hybrid, 128K context
   # Q6_K = 2.22 GB, reasoning model, trained with agentic RL inside Hermes Agent
   ["lfm2.5-2.6b"]="LiquidAI/LFM2.5-2.6B-GGUF LFM2.5-2.6B-Q6_K.gguf"
-  # lfm3 family: weights in lfm3-1.7b/ subdir; Heretic Q6_K_S + VL + Audio/Omni installed manually (27-30/oct 2026)
+  # lfm3 family: weights in lfm3-1.7b/ subdir; Heretic 1.7b + VL instalados manualmente (27/out).
+  # 05/dez/2026: lfm3-audio-2b/ e lfm3-omni-2b/ = corpos heretic Q6_K (maternion Audio; mradermacher
+  # sobre mizahnyx heretic-v2 no Omni) + mmproj oficiais LiquidAI — instalados por hf download
+  # posicional (comando no header de cada fragment). Era Pollard (Q6_K) apagada por ordem do dono.
   # [REMOVED 02/dez/2026] lfm3-1.7b-loop — extinção total (dono): fragment git rm, surgery scripts removidos, GGUF deletado
   #   (era: ["lfm3-1.7b-loop"]="LiquidAI/LFM3-1.7B-GGUF LFM3-1.7B-Q8_0.gguf lfm3-1.7b/LFM3-1.7B-Q8_0.gguf")
   # Pollard Coder IQ4_XS with imatrix (FIM, CPU-only, coexists with GPU MoE)
