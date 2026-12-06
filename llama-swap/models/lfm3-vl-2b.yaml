@@ -1,3 +1,21 @@
+# ---- LFM3 VL 2B - llama.cpp (corpo heretic, id canonico) ----
+# Corpos em 2 camadas: stock LiquidAI Q8_0 (27/out-06/dez, apagado apos a troca;
+# cobertura HD models/llama-models/lfm3-vl-2b auditada basename+size) -> heretic
+# Q6_K (06/dez). ID canonico sem sufixo de proveniencia por decreto do dono.
+# Corpo atual: saidutta69/LFM3-VL-2B-heretic, Q6_K 1427637536 bytes; heretic
+# trial 94 de 200, KL 0.0014 vs BF16 (edicao apertada: so down_projs do text
+# tower), refusals 98 -> 3/100; vision encoder 164M + projector 25M byte-intactos;
+# mmproj-F16 ORIGINAL mantido no par. Expectativa honesta: refusals residuais
+# possiveis com thinking ligado (fenomeno duplex medido 05/dez na familia).
+# SEGURANCA 06/dez: gguf-radar CLEAN, tokenizer.chat_template 0/100, template
+# sha256 f45005c5 IGUAL ao do stock in-use (template oficial da familia intacto,
+# controle local). Download provado por pointer cru imune a Xet (API devolve
+# lfs.oid vazio; sha 53438729). Quant Q6_K standard. IQ agressivo PROIBIDO na
+# familia: IQ4_XS quebrou a emissao do wrapper XML de tool call em 29/out.
+# Restore do corpo: hf download saidutta69/LFM3-VL-2B-heretic
+#   LFM3-VL-2B-heretic-Q6_K.gguf --local-dir ~/.llama-models/lfm3-vl-2b/
+# Stock de volta: rsync -aH de models/llama-models/lfm3-vl-2b/ do HD + reverter
+#   cmd/source aqui (mmproj inalterado, o mesmo arquivo do par original).
 lfm3-vl-2b:
   name: LFM3 VL 2B
   description: 'VLM 2B da LiquidAI (tri-hybrid nova geracao): documentos, charts, video, app screens e raciocinio espacial.
@@ -9,7 +27,7 @@ lfm3-vl-2b:
   - tools
   cmd: '${llama_server} --port ${PORT}
 
-    --model ${models_dir}/lfm3-vl-2b/LFM3-VL-2B-Q8_0.gguf
+    --model ${models_dir}/lfm3-vl-2b/LFM3-VL-2B-heretic-Q6_K.gguf
 
     --mmproj ${models_dir}/lfm3-vl-2b/mmproj-F16.gguf
 
@@ -54,10 +72,10 @@ lfm3-vl-2b:
     reranker: false
     context: 131072
   metadata:
-    size: ~1.85 GB (Q8_0) + 0.38 GB mmproj-F16
+    size: '~1.43 GB Q6_K + 0.38 GB mmproj-F16'
     context: 131072
-    vram_usage: ~4.18 GB VRAM pico @131K (KV q4_0, desktop incluso)
-    source: LiquidAI/LFM3-VL-2B-GGUF (Q8_0, 1846238496 bytes exatos) + mmproj-F16 (378996032 bytes)
+    vram_usage: "~3.8 GB VRAM pico @131K estimado (KV q4_0), desktop incluso; o Q8_0 media 4.18"
+    source: saidutta69/LFM3-VL-2B-heretic, Q6_K, 1427637536 bytes, trial 94/200, so down_projs do text tower (KL 0.0014, refusal 3/100) + mmproj-F16 original 378996032 bytes
     kv_cache: q4_0/q4_0
     features:
       completion: true
@@ -72,7 +90,7 @@ lfm3-vl-2b:
     parameters: 2200000000
     embedding_length: 2048
     context_length: 131072
-    quantization: Q8_0
+    quantization: Q6_K
     note: 'Smoke 27/10 (llama.cpp b3282-19ff817fb, merges #31252/#31257 do dia): ctx 128K nativo deployado (131072; card diz
       128K tokens input+output), VRAM pico 4.18GB. DUAL-MODE REAL verificado por A/B: default pensa (reasoning 1242 chars)
       e o budget de max_tokens PRECISA contar o think (IMG probe com 250 tok = content vazio, finish=length — o think comeu
@@ -80,4 +98,10 @@ lfm3-vl-2b:
       4/4 simultaneos, JSON limpo, finish= tool_calls. Card do vendor: doc/charts/video/spatial e "nao recomendado para coding,
       multi-turn ou raciocinio complexo" — papel OCR/VLM-QA da casa (candidato ao trono do lfm2.5-vl-3b aposentado e a substituicao
       do espaco funcional do gemma4-12b removido em Sep). Samplers do card: evals deles 0.6/0.95; lane pina por handle. GGUF
-      em ~/.llama-models/lfm3-vl-2b/.'
+      em ~/.llama-models/lfm3-vl-2b/. Corpo trocado para heretic Q6_K em 06/dez por
+      decreto do dono (uncensured, KL 0.0014); smoke 06/dez verde: visao candy com
+      teal orange e green finish stop 11s, tools por wire com JSON valido (emissao
+      sequencial 1 por turn, padrao do irmao omni), chat pt correta com think de
+      2923 chars fluindo (dual-mode think INTACTO; cap de probe precisa >=3k, 800
+      fica vazio por think). Visao-in uncensura NAO medida (régua dos cards é
+      texto; vale a expectativa do duplex: possiveis refusals residuais).'

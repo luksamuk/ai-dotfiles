@@ -1673,6 +1673,24 @@ models:
       context_length: 32768
       quantization: Q6_K
       note: 'Historia operacional: quirks da era stock valem pelo mesmo template do vendor - voz PT com sotaque EN do checkpoint (fechado, nao re-investigar), nao-thinking em qualquer kwarg, slips de idioma em matematica pura, ASR e music QA sane; descricao de imagem tinha doom loop na stock 27/out (re-verificar no smoke do corpo novo). mmproj da era Pollard divergia de sha do oficial e saiu junto com o corpo velho. Smoke 05/dez do corpo heretic-v2 via swap: chat pt com par correto 3.3s, tool call JSON valido no fio com emissao sequencial de 1 por turn onde o audio emite 4 numa tacada, visao candy com teal orange e green e finish stop sem doom loop, music QA pop rock com instrumentos 0.7s, ASR pt 130 palavras 2.6s - bateria verde.'
+# ---- LFM3 VL 2B - llama.cpp (corpo heretic, id canonico) ----
+# Corpos em 2 camadas: stock LiquidAI Q8_0 (27/out-06/dez, apagado apos a troca;
+# cobertura HD models/llama-models/lfm3-vl-2b auditada basename+size) -> heretic
+# Q6_K (06/dez). ID canonico sem sufixo de proveniencia por decreto do dono.
+# Corpo atual: saidutta69/LFM3-VL-2B-heretic, Q6_K 1427637536 bytes; heretic
+# trial 94 de 200, KL 0.0014 vs BF16 (edicao apertada: so down_projs do text
+# tower), refusals 98 -> 3/100; vision encoder 164M + projector 25M byte-intactos;
+# mmproj-F16 ORIGINAL mantido no par. Expectativa honesta: refusals residuais
+# possiveis com thinking ligado (fenomeno duplex medido 05/dez na familia).
+# SEGURANCA 06/dez: gguf-radar CLEAN, tokenizer.chat_template 0/100, template
+# sha256 f45005c5 IGUAL ao do stock in-use (template oficial da familia intacto,
+# controle local). Download provado por pointer cru imune a Xet (API devolve
+# lfs.oid vazio; sha 53438729). Quant Q6_K standard. IQ agressivo PROIBIDO na
+# familia: IQ4_XS quebrou a emissao do wrapper XML de tool call em 29/out.
+# Restore do corpo: hf download saidutta69/LFM3-VL-2B-heretic
+#   LFM3-VL-2B-heretic-Q6_K.gguf --local-dir ~/.llama-models/lfm3-vl-2b/
+# Stock de volta: rsync -aH de models/llama-models/lfm3-vl-2b/ do HD + reverter
+#   cmd/source aqui (mmproj inalterado, o mesmo arquivo do par original).
   lfm3-vl-2b:
     name: LFM3 VL 2B
     description: 'VLM 2B da LiquidAI (tri-hybrid nova geracao): documentos, charts, video, app screens e raciocinio espacial. Pensa por default (dual-mode real via enable_thinking). Competitive com Gemma 4 12B sendo 6x menor, pelo card do vendor. NAO e para coding/multi-turn longo (card).'
@@ -1682,7 +1700,7 @@ models:
       - tools
     cmd: '${llama_server} --port ${PORT}
 
-      --model ${models_dir}/lfm3-vl-2b/LFM3-VL-2B-Q8_0.gguf
+      --model ${models_dir}/lfm3-vl-2b/LFM3-VL-2B-heretic-Q6_K.gguf
 
       --mmproj ${models_dir}/lfm3-vl-2b/mmproj-F16.gguf
 
@@ -1727,10 +1745,10 @@ models:
       reranker: false
       context: 131072
     metadata:
-      size: ~1.85 GB (Q8_0) + 0.38 GB mmproj-F16
+      size: '~1.43 GB Q6_K + 0.38 GB mmproj-F16'
       context: 131072
-      vram_usage: ~4.18 GB VRAM pico @131K (KV q4_0, desktop incluso)
-      source: LiquidAI/LFM3-VL-2B-GGUF (Q8_0, 1846238496 bytes exatos) + mmproj-F16 (378996032 bytes)
+      vram_usage: "~3.8 GB VRAM pico @131K estimado (KV q4_0), desktop incluso; o Q8_0 media 4.18"
+      source: saidutta69/LFM3-VL-2B-heretic, Q6_K, 1427637536 bytes, trial 94/200, so down_projs do text tower (KL 0.0014, refusal 3/100) + mmproj-F16 original 378996032 bytes
       kv_cache: q4_0/q4_0
       features:
         completion: true
@@ -1745,8 +1763,8 @@ models:
       parameters: 2200000000
       embedding_length: 2048
       context_length: 131072
-      quantization: Q8_0
-      note: 'Smoke 27/10 (llama.cpp b3282-19ff817fb, merges #31252/#31257 do dia): ctx 128K nativo deployado (131072; card diz 128K tokens input+output), VRAM pico 4.18GB. DUAL-MODE REAL verificado por A/B: default pensa (reasoning 1242 chars) e o budget de max_tokens PRECISA contar o think (IMG probe com 250 tok = content vazio, finish=length — o think comeu tudo); think via enable_thinking: reasoning 1358; off: reasoning 0 e resposta DIRETA 2.4s (74 t/s classe). Tool calling 4/4 simultaneos, JSON limpo, finish= tool_calls. Card do vendor: doc/charts/video/spatial e "nao recomendado para coding, multi-turn ou raciocinio complexo" — papel OCR/VLM-QA da casa (candidato ao trono do lfm2.5-vl-3b aposentado e a substituicao do espaco funcional do gemma4-12b removido em Sep). Samplers do card: evals deles 0.6/0.95; lane pina por handle. GGUF em ~/.llama-models/lfm3-vl-2b/.'
+      quantization: Q6_K
+      note: 'Smoke 27/10 (llama.cpp b3282-19ff817fb, merges #31252/#31257 do dia): ctx 128K nativo deployado (131072; card diz 128K tokens input+output), VRAM pico 4.18GB. DUAL-MODE REAL verificado por A/B: default pensa (reasoning 1242 chars) e o budget de max_tokens PRECISA contar o think (IMG probe com 250 tok = content vazio, finish=length — o think comeu tudo); think via enable_thinking: reasoning 1358; off: reasoning 0 e resposta DIRETA 2.4s (74 t/s classe). Tool calling 4/4 simultaneos, JSON limpo, finish= tool_calls. Card do vendor: doc/charts/video/spatial e "nao recomendado para coding, multi-turn ou raciocinio complexo" — papel OCR/VLM-QA da casa (candidato ao trono do lfm2.5-vl-3b aposentado e a substituicao do espaco funcional do gemma4-12b removido em Sep). Samplers do card: evals deles 0.6/0.95; lane pina por handle. GGUF em ~/.llama-models/lfm3-vl-2b/. Corpo trocado para heretic Q6_K em 06/dez por decreto do dono (uncensured, KL 0.0014); smoke 06/dez: pendente - bateria imagem candy + tools 4x + chat; resultado anota aqui.'
 # -----------------------------------------------------------
 # MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
 # Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
