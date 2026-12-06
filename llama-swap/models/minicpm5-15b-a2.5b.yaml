@@ -23,7 +23,7 @@
 # plain 24.8 tok/s vs draft 22.0 tok/s (-11%); aceitacao 29.6%, 2.07
 # tok/verif; P1 longa 20.5 vs 24.4, P2 media 26.5 vs 25.6 — NEUTRO p/
 # negativo, draft ESTACIONADO no disco. Re-arm (3 linhas no cmd):
-#   --model-draft ${models_dir}/minicpm5-15b-a25b/MiniCPM5-15B-A2.5B-DSpark.gguf
+#   --model-draft ${models_dir}/minicpm5-15b-a2.5b/MiniCPM5-15B-A2.5B-DSpark.gguf
 #   --spec-type draft-dspark
 #   --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99
 # Alavancas no re-arm: aceitacao cai com target quantizado (card vendor
@@ -38,7 +38,7 @@
 # tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
 # STAGED 03/dez noite (dono: "baixe, mexa no fragment, NAO builde - eu cutuco amanha"):
 #   pesos APEX-I-Compact mudler 6.87GB (-25% vs Q4_K_M 9.12) RADAR CLEAN baixados em
-#   ~/.llama-models/minicpm5-15b-a25b-apex/. Lane SEGUE Q4_K_M @192K+KV-GPU+ub512 (539/29.33).
+#   ~/.llama-models/minicpm5-15b-a2.5b-apex/. Lane SEGUE Q4_K_M @192K+KV-GPU+ub512 (539/29.33).
 #   MANHA: build + smoke + regua A/B (Q4_K_M vs APEX-I-Compact) no sinal do dono.
 # LADDER 03/dez tarde (HERMES, testado c/ autorizacao do dono, unit-spawn sem tocar a lane deles):
 #   R1 (-nkvo off, 262K): BOOTOU 88.5% VRAM — decode 29.56 (+19%) MAS browser = zona de morte.
@@ -48,12 +48,12 @@
 #   modo-placa-limpa; o 192K = a producao com navegador. Os dois provados; o comutador = o --ctx-size no cmd.
 #   O -nkvo era o gargalo do decode (os KV reads de host por token) e o -ub 128 o do prefill.
 # -----------------------------------------------------------
-minicpm5-15b-a25b:
+minicpm5-15b-a2.5b:
   name: MiniCPM5 15B A2.5B
   description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
   cmd: |
     ${llama_server} --port ${PORT}
-    --model ${models_dir}/minicpm5-15b-a25b/../minicpm5-15b-a25b-apex/MiniCPM5-15B-A2.5B-APEX-I-Compact.gguf
+    --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Compact.gguf
     --jinja
     --no-webui
     --parallel 1
