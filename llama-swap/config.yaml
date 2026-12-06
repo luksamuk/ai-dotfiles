@@ -633,99 +633,6 @@ models:
         'high': 'high'
         'xhigh': 'xhigh'
       note: "Lane de teste do dono, 21/nov. Quant NanoPlus text-only do IsValorum: 0 tensors de visao e 0 nextn, portanto sem mmproj e sem draft. Arch inkling2_loop mergeada no vanilla pelo PR upstream 32694. Samplers do vendor TML. Gate real de frota segue ik/cafe, esta lane e vanilla e exclusiva no solver. Template tem reasoning_effort de none a max e float 0 a 0.99. Probe de tools PASSOU no fio da swap em 21/nov: finish_reason tool_calls com get_weather e argumentos validos — capabilities.tools true. Backend IK desde 22/11 (PR ik #2967 MERGEADO — 1993+ LOC de runtime inkling2_loop, merged pelo ikawrakow mesmo dia). O bug op_offload (sched_copy_experts copiava 4.7GB de experts p/ CUDA mesmo com ngl 0) e EXCLUSIVO do upstream/cafe — no ik, o mecanismo e outro (-cmoe + defer/prefetch-experts). KV host via -nkvo NAO se aplica ao ik (v vocabulario diferente); o KV usa --swa-compress no ik p/ o cache gigante do inkling. Visao ATIVA: mmproj-Inkling-2-Mini-Q8_0 (0.32 GiB) do proprio repo Abliterated (21/11); existe tambem NanoPlus-Abliterated 10.23 GiB com o mesmo mmproj, opcao de headroom se a VRAM apertar. 24/nov: ik main rebaseado com os 4 commits do dia (#2977/#2979/#2982/#2984, todos inkling2 perf); suporte inkling2 100% mergeado no upstream ik (nada pendente); binario rebuildado do merge main+house-patches."
-# -------------------------------------------
-# NEOHORSE-1-4B — vanilla llama.cpp (dense 4B, decreto 05/nov: dense NUNCA ik/cafe)
-# TokenRhythm (RFI gen-1 de Qwen3.5-4B, Apache-2.0): agentic harness + tool use + coding.
-# Q4_K_M oficial 2.52 GiB; template 7756B: SEM kwarg reasoning_effort (escada
-# inexistente — decreto: NAO declarar reasoningEfforts, sem budget dial) e COM
-# enable_thinking -> pin TRUE no único handle (decreto 15/nov: lane thinky).
-# Motor: vanilla ${llama_server} (a era-ik do fragmento antigo morreu no
-# decreto 05/nov); hadamard saiu (ik-only). KV q4_0 @131K cabe em 6GB.
-# Samplers = protocolo THINK do card (temp 1.0 / top_p 0.95 / top_k 20 / presence 1.5).
-# Régua disk dsh N=5 (12/out): 137.8 (trono 4B da casa). Card: HumanEval 96.95,
-# LCB-v6 59.43 (vs Spark-X2.5 92.07/54.86 na mesma tabela; o X2.6 não publica code bench).
-# -------------------------------------------
-  neohorse-1-4b:
-    name: NeoHorse-1-4B
-    description: TokenRhythm's NeoHorse-1-4B is a Qwen3.5-4B post-train built for text-based agent harnesses, tool use, coding and instruction following. Framed as a recursive self-improvement prototype, it targets reliable tool-calling and code work at a 4B scale.
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/neohorse-1-4b/NeoHorse-1-4B-Q4_K_M.gguf
-
-      --jinja
-
-      --no-webui
-
-      --parallel 1
-
-      --ctx-size ${small_model_max_ctx}
-
-      -ngl 99
-
-      --cache-type-k q4_0
-
-      --cache-type-v q4_0
-
-      --flash-attn auto
-
-      --temp 1.0
-
-      --top-p 0.95
-
-      --top-k 20
-
-      --presence-penalty 1.5
-
-      --repeat-penalty 1.0
-
-      -b 512
-
-      -ub 128
-
-      --metrics
-
-      '
-    filters:
-      stripParams: temperature, top_p, top_k, presence_penalty
-      setParamsByID:
-        ${MODEL_ID}:
-          chat_template_kwargs:
-            enable_thinking: true
-          temperature: 1.0
-          top_p: 0.95
-          top_k: 20
-          presence_penalty: 1.5
-    ttl: 0
-    health_check_timeout: 180
-    capabilities:
-      in:
-        - text
-      out:
-        - text
-      tools: true
-      reranker: false
-      context: 131072
-    metadata:
-      size: '~2.52 GB (Q4_K_M)'
-      context: 131072
-      vram_usage: '~4.5 GB VRAM + ~1.5 GB RAM'
-      source: TokenRhythm/NeoHorse-1-4B-GGUF (Q4_K_M oficial, imatrix n/d, byte-exact no HEAD)
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: qwen35
-      parameters: 4210000000
-      context_length: 262144
-      embedding_length: 2560
-      quantization: Q4_K_M
-      note: 'RESSURREIÇÃO 30/nov/2026 (pedido do dono). Histórico: deploy set/19 — régua disk dsh N=5 12/out fechou 137.8 (trono 4B; a1 124.4); aposentado 21/out por desuso (voltou 1x em 12/out e não pegou). MUDANÇAS vs fragmento antigo (Sep/era-ik): (1) motor = vanilla pelo decreto 05/nov (dense nunca ik/cafe); (2) hadamard caído (ik-only); (3) pin enable_thinking: true (decreto 15/nov — antes era pin false); (4) template SEM reasoning_effort = sem escada/sem budget dial. Card TokenRhythm: HumanEval 96.95, LiveCodeBench v6 59.43, tabela própria c/ Spark-X2.5 92.07/54.86 e Agents-A1-4B 92.68/56.57 (Nanbeige-4.2-3B 98.78/72.50* = citação do blog DELE, fora do harness do card). O Spark-X2.6 que a casa roda NÃO publica bench de código (card 15.8KB, zero LCB/SWE/Terminal — claim agêntico é prosa). Samplers: card define DUO protocolo (think 1.0/0.95; instruct 0.7/0.8) — lane fixou o THINK; instruct = mudar pin se precisar. MTP: repack stripou o nextn (GGUF sem draft; base Tém, experimento MTP à parte era do fragmento antigo). vram_usage a medir no boot.'
 # -----------------------------------------------------------
 # APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, pesos
 # deletados (S5-nano-heretic.IQ4_XS 2.45 GB + mmproj F16 0.63 GB).
@@ -1437,106 +1344,6 @@ models:
         ativa, conforme doutrina.
         decision da casa; GPU 0.10s e CPU = mesmo resultado bit a bit). Pesos em
         ~/.llama-models/lfm3-d1-2b/ (backbone + mmproj Q8_0).
-# RESTAURADO 2026-11-25 (dono) — voltou como ENHANCER de diffuse e h3 (only),
-# UNLISTED (nao aparece nas listagens; nsfw). ltx/musica seguem cyber-tiel-coder.
-# (Tinha sido aposentada na manha de 25/11 com o bundle fora de cena; dono voltou
-# atras no mesmo dia. GGUFs re-baixados do HF.)
-# GGUFs: repo mradermacher/gemma-4-26B-A4B-it-heretic-NSFW-i1-GGUF
-#   (i1-IQ4_XS; mmproj-Q8_0, ~14 GB total)
-#   hf download mradermacher/gemma-4-26B-A4B-it-heretic-NSFW-i1-GGUF \
-#     gemma-4-26B-A4B-it-heretic-NSFW.i1-IQ4_XS.gguf --local-dir ~/.llama-models/gemma4-heretic-nsfw
-#   hf download mradermacher/gemma-4-26B-A4B-it-heretic-NSFW-GGUF \
-#     gemma-4-26B-A4B-it-heretic-NSFW.mmproj-Q8_0.gguf --local-dir ~/.llama-models/gemma4-heretic-nsfw
-# Base: google/gemma-4-26B-A4B-it (heretic v2.2, yukiworks, Heretic NSFW).
-# Smoke 16/11/2026: tools PASS, vision PASS, ctx 262144 PASS. ~23-27 t/s @ ~4.8GB VRAM.
-  gemma-4-26b-nsfw:
-    name: Gemma 4 26B-A4B (Heretic NSFW)
-    description: 'Gemma-4-26B-A4B-it decensorado via Heretic v2.2 com ARA otimizada em dataset focalizado de conteúdo adulto (yukiworks; KL 0.0411, refusals 0/100 no classificador do card vs 89/100 do base google/gemma-4-26B-A4B-it). MoE 26B com ~4B ativos por token, served por cafe -cmoe. Capacidades: chat, visão (mmproj Q8_0 em RAM via --no-mmproj-offload), tool calling nativo do template canônico, contexto 262144 nativo com KV q4_0 (medido no smoke 16/11). Papel primário na frota: enhancer de prompt (diffuse/h3/ltx/musica). Uso genérico de chat é suportado. Thinking habilitado por padrão via setParamsByID; o template canônico não expõe escada de effort.'
-    tags:
-      - think
-      - nsfw
-    cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
-
-      --model ${models_dir}/gemma4-heretic-nsfw/gemma-4-26B-A4B-it-heretic-NSFW.i1-IQ4_XS.gguf
-
-      --mmproj ${models_dir}/gemma4-heretic-nsfw/gemma-4-26B-A4B-it-heretic-NSFW.mmproj-Q8_0.gguf
-
-      --no-mmproj-offload
-
-      --ctx-size 262144
-
-      --jinja
-
-      --parallel 1
-
-      --cache-type-k q4_0
-
-      --cache-type-v q4_0
-
-      --flash-attn on
-
-      -cmoe
-
-      -ngl 99
-
-      -b 512
-
-      -ub 128
-
-      --temp 0.7
-
-      --top-p 0.95
-
-      --top-k 20
-
-      --min-p ${code_min_p}
-
-      --repeat-penalty ${code_repeat_penalty}
-
-      --spec-type none
-
-      --metrics '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          chat_template_kwargs:
-            enable_thinking: true
-    ttl: 0
-    health_check_timeout: 900
-    unlisted: true
-    capabilities:
-      in:
-        - text
-        - image
-      out:
-        - text
-      tools: true
-      reranker: false
-      context: 262144
-    metadata:
-      size: ~13.0 GB (i1-IQ4_XS, imatrix) + 0.81 GB mmproj-Q8_0
-      context: 262144
-      vram_usage: "MEDIDO 16/11 smoke: ~4.8 GB VRAM @32K; @262K total no sistema 5352 MiB (mmproj em RAM); decode ~23 t/s; load 6s (page cache quente); KV q4_0 30 layers"
-      source: 'mradermacher/gemma-4-26B-A4B-it-heretic-NSFW-i1-GGUF (i1-IQ4_XS); decensor base yukiworks/gemma-4-26B-A4B-it-heretic-NSFW (Heretic v2.2, dataset NSFW próprio, KL 0.0411 vs refusals 0/100 do classificador)'
-      base_model: google/gemma-4-26B-A4B-it
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: true
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: gemma4moe
-      parameters: 26000000000
-      active_parameters: 4000000000
-      context_length: 262144
-      embedding_length: 2816
-      quantization: i1-IQ4_XS
-      note: 'Espaço veio da aposentadoria com honras do Ornith 1.5 35B (16/11/2026, fragments em _disabled/). Template canônico Gemma 4 EMBUTIDO no GGUF (sem --chat-template-file): controla thinking via kwarg enable_thinking (default OFF do lado do template — setParamsByID força true) e injeta canal vazio <|channel>thought quando OFF. SEM escada de effort: template não tem kwarg reasoning_effort e o dono determinou NÃO limitar --reasoning-budget (decisão 16/11) — think livre, o tempo é o custo declarado. NÃO declarar reasoningEfforts nas capabilities (lição do Fara no minicpm: duplicaria o off no menu). mmproj Q8_0 (0.81 GB) SERVIDO em RAM (--no-mmproj-offload, preced ctiel); dono não vê NSFW, mmproj é p/ papel geral. SMOKE capa completa 16/11: TOOLS PASS (get_weather → tool_calls city=Curitiba limpa, think on); VISION PASS (PIL PNG deterministica: red circle upper-left + blue square lower-right, descrição exata, 6s ViT na CPU); CTX 262144 PASS (native max, total sistema 5352 MiB, decode ~23 t/s, finish=stop com think 1285 chars + content limpo @max_tokens 1024; o content vazio de um probe @cap 64 era think burn, não contexto). RAW /completion sem template sai junk (sampling da lane é pra chat, não FIM) — usar chat sempre. PAPEL PRIMÁRIO: enhancer da frota de enhance (diffuse/h3/ltx/musica), in-chain ANTES do render — sem modelo paralelo no llama-swap durante chain (regra da casa). Piso de qualidade do quant: i1-IQ4_XS é piso, se a prosa vier evasiva subir p/ i1-Q4_K_M 15.6 GB (67 GB livres comportam). SMOKE 16/11 (célula única bare-server port 8899): header limpo (658/658 tensores, gemma4moe, 128e/8a, template canônico com enable_thinking, SEM reasoning_effort). PASSOU: think OFF no chat_template com sysprompt REAL do enhancer v2 (4402 chars = header 547 + _NSFW_V2_BASE) entregou contrato flat 3 campos + vocab blunt (cock) + speaker ids + anti-speech; probe bruto idem (dick, cunt, ejaculate); think ON + max_tokens 1200 = content VAZIO (think queima ~1900 tok; o cap era do PROBE, não da chain) — a chain real do h3 CLI manda max_tokens 65536 (sem budget na prática) e os 1024/2048 do minimax_h3_handler são vestigiais no caminho remote (jamais enviados). Decisão do dono (16/11): budget NENHUM na chain — já é o estado real; o cap 512 do CLI é do VLM describe (outro papel, think off deliberado c/ nota 31/08), intocado. t/s probe1: 27.1. Falha de probe = fragmento pra _disabled/ sem drama (precedente orn-fast).'
 # APOSENTADO COM HONRAS 25/nov/2026 (dono — sem uso). Pesos deletados; lane unlisted, fragment + receita intactos.
 # Restaurar = re-download (ggml-org/GLM-OCR-GGUF) + remover 'unlisted: true'.
   glm-ocr:
@@ -1675,6 +1482,10 @@ models:
 # vendor (audio_out, defer_loading, CONTINUE_FINAL_MESSAGE_TAG).
 # Quant Q6_K standard. IQ agressivo PROIBIDO nesta familia: IQ4_XS quebrou em
 # 29/out a emissao do wrapper XML de tool call (parser do cliente nao acha o bloco).
+# out: [text, audio] 05/dez: flip nativa do modo duplex do testchat (_duplex_lanes
+# exige audio em input E output_modalities). A flip de 20/nov viveu SO no runtime e
+# nunca foi commitada (arqueologia 05/dez: 96 commits de gerado sem audio na out);
+# agora vive NOS FRAGMENTS e sobrevive a build.
 # Restore do corpo (hf, nao huggingface-cli):
 #   hf download maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF LFM3-Audio-2B-Q6_K.gguf --local-dir ~/.llama-models/lfm3-audio-2b/
 # mmproj-F16 oficial LiquidAI 570846400 bytes, herdado da era stock (byte-exato vs tree).
@@ -1774,6 +1585,10 @@ models:
 # template do vendor e quebraria realtime/voz. Lane stock com o MESMO template foi
 # provada em smoke 27/out e em uso real sem incidente.
 # Quant Q6_K standard. IQ agressivo PROIBIDO na familia (IQ4_XS 29/out reprovado).
+# out: [text, audio] 05/dez: flip nativa do modo duplex do testchat (_duplex_lanes
+# exige audio em input E output_modalities). A flip de 20/nov viveu SO no runtime e
+# nunca foi commitada (arqueologia 05/dez: 96 commits de gerado sem audio na out);
+# agora vive NOS FRAGMENTS e sobrevive a build.
 # Restore do corpo (hf, nao huggingface-cli):
 #   hf download mradermacher/lfm3-omni-2b-abliterated-heretic-v2-GGUF lfm3-omni-2b-abliterated-heretic-v2.Q6_K.gguf --local-dir ~/.llama-models/lfm3-omni-2b/
 # mmproj-BF16 oficial LiquidAI 949841248 bytes, baixado 05/dez do repo oficial;
@@ -2060,153 +1875,6 @@ models:
         cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%:
         re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ +
         minicpm5-15b-a2.5b/ (DSpark 0.86 GB).
-  phonon-40m-multilingual:
-    name: Phonon 40M Multilingual
-    description: "Phonon Multilingual is a 40M text-to-speech model from Gradium that speaks English, French, German, Spanish and Portuguese from one set of weights, built on a flow-matching language model over Mimi audio latents. Made for low-latency on-device speech, it streams audio as it generates and draws its voices from a shared multilingual catalog."
-    tags:
-      - tts
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-    cmd: ${env.HOME}/.local/bin/ptts-openai-server --addr 127.0.0.1:${PORT} --model ${env.HOME}/.llama-models/audio/phonon-40m-multilingual --quant q8_0 --lang pt --device cpu --voice-catalog ${env.HOME}/.llama-models/audio/phonon-voices
-    cmdStop: pkill -f "ptts-openai-server.*phonon-40m-multilingual"
-    health_check_timeout: 120
-    ttl: 300
-    capabilities:
-      in:
-        - text
-      out:
-        - audio
-      tools: false
-      reranker: false
-      context: 0
-    metadata:
-      size: ~75 MB (q8_0)
-      context: 0
-      vram_usage: 0 (CPU-only)
-      source: gradium/phonon-40m-multilingual
-      kv_cache: n/a
-      features:
-        completion: false
-        tools: false
-        thinking: false
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        tts: true
-        image: false
-      architecture: phonon
-      parameters: 40000000
-      context_length: 0
-      embedding_length: 0
-      quantization: q8_0
-      note: 'Variante multilingue do Phonon 40M (en/fr/de/es/pt num checkpoint so; mesmo runtime, mesmas 9 camadas de flow, Mimi 32d @12.5 fps, 24 kHz). Params reais 50.5M; "40M" e o nome comercial. Handle servido com --lang pt (normalizacao PT-BR): o idioma e flag de startup, entao servir ingles/alemao exigiria outro handle com --lang proprio. RTF medido 0.093 em CPU (5.44 s de audio em 0.51 s), 385 MB RSS, zero VRAM. Upstream gradium-ai/xn-ptts (Rust): binario em ~/.local/bin/ptts-openai-server (build CPU-only, repo apagado apos instalar); build CUDA inviavel (cudarc 0.19.9 vs CUDA 13.4). Licenca CC BY-NC 4.0.'
-      caveats:
-        - CC BY-NC 4.0 — uso nao comercial
-        - Servidor ptts-openai-server (Rust), nao llama-server nem audio.cpp
-        - Idioma fixo no startup (--lang pt) — as outras quatro linhas do modelo pedem handles proprios
-        - Nomes de voz no catalogo (voices.jsonl em ~/.llama-models/audio/phonon-voices); /v1/audio/voices nao passa pelo proxy do swap
-        - Sem clonagem de voz — checkpoint liberado traz so o decoder Mimi; vozes do catalogo
-  phonon-40m-pt:
-    name: Phonon 40M Portuguese
-    description: "Phonon is a 40M text-to-speech model from Gradium, built on a flow-matching language model over Mimi audio latents. Made for low-latency on-device Portuguese speech, it streams audio as it generates and carries twelve Brazilian Portuguese voices."
-    tags:
-      - tts
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-    cmd: ${env.HOME}/.local/bin/ptts-openai-server --addr 127.0.0.1:${PORT} --model ${env.HOME}/.llama-models/audio/phonon-40m-pt --quant q8_0 --lang pt --device cpu --voice-catalog ${env.HOME}/.llama-models/audio/phonon-voices
-    cmdStop: pkill -f "ptts-openai-server.*phonon-40m-pt"
-    health_check_timeout: 120
-    ttl: 300
-    capabilities:
-      in:
-        - text
-      out:
-        - audio
-      tools: false
-      reranker: false
-      context: 0
-    metadata:
-      size: ~75 MB (q8_0)
-      context: 0
-      vram_usage: 0 (CPU-only)
-      source: gradium/phonon-40m-pt
-      kv_cache: n/a
-      features:
-        completion: false
-        tools: false
-        thinking: false
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        tts: true
-        image: false
-      architecture: phonon
-      parameters: 40000000
-      context_length: 0
-      embedding_length: 0
-      quantization: q8_0
-      note: 'Gradium Phonon 40M (flow-matching LM 9 camadas d_model 512 -> latentes Mimi 32d @12.5 fps -> decoder Mimi -> 24 kHz). Params reais 50.5M (flow + Mimi decoder); "40M" e o nome comercial. Servido por ptts-openai-server (Rust, upstream gradium-ai/xn-ptts): binario instalado em ~/.local/bin/ptts-openai-server, build CPU-only; o repo clonado foi apagado depois do build (re-clonar p/ rebuild), NAO por audio.cpp: o checkpoint so traz decoder (sem encoder Mimi), entao o port pro audio.cpp exigiria conversor de voz e conditioners. Decisao CPU-only: build CUDA falha (cudarc 0.19.9 nao conhece CUDA 13.4) e o modelo nao precisa de GPU — medido RTF 0.095 (5.44 s de audio em 0.52 s) com 8 threads, 380 MB RSS, zero VRAM. Licenca CC BY-NC 4.0 (nao comercial). Vozes: catalogo gradium/phonon-voices copiado para ~/.llama-models/audio/phonon-voices (12 pt-br baixadas; o catalogo completo tem 102). Vocabulario SPM, tokenizer.json + tokenizer.model no dir do modelo.'
-      caveats:
-        - CC BY-NC 4.0 — uso nao comercial
-        - Servidor ptts-openai-server (Rust), nao llama-server nem audio.cpp
-        - Idioma fixo no startup (--lang pt); outro idioma exige outro handle com --lang diferente
-        - Nomes de voz no catalogo (voices.jsonl em ~/.llama-models/audio/phonon-voices); /v1/audio/voices nao passa pelo proxy do swap
-        - Sem clonagem de voz — o checkpoint liberado so traz o decoder Mimi; vozes vem do catalogo
-  qwen3-tts:
-    name: Qwen3-TTS 0.6B
-    description: Qwen3 TTS is a text-to-speech model with voice cloning, served from the house voice library (Lucas, Hermes, Drácula, and more) via voice presets. OpenAI-compatible /v1/audio/speech endpoint.
-    tags:
-      - tts
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-    cmd: '${env.HOME}/git/audio.cpp/build/linux-cuda-release/bin/audiocpp_server
-
-      --config ${env.HOME}/git/audio.cpp/server-qwen3tts.json
-
-      --model-spec-override ${env.HOME}/git/audio.cpp/model_specs
-
-      --port ${PORT} --host 127.0.0.1
-
-      '
-    cmdStop: pkill -f server-qwen3tts.json
-    health_check_timeout: 300
-    ttl: 300
-    capabilities:
-      in:
-        - text
-      out:
-        - audio
-      tools: false
-      reranker: false
-      context: 0
-    metadata:
-      size: 1.9 GB (qwen3-tts-12hz-0.6b-base-q8_0.gguf + config/tokenizer)
-      context: 0
-      vram_usage: ~1.1 GB VRAM (CUDA, q8_0)
-      source: Qwen/Qwen3-TTS-12Hz-0.6B-Base via audio-cpp/audio.cpp-gguf
-      kv_cache: n/a
-      features:
-        completion: false
-        tools: false
-        thinking: false
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        tts: true
-        image: false
-      architecture: qwen3-tts
-      parameters: 600000000
-      context_length: 0
-      embedding_length: 0
-      quantization: q8_0
-      note: 'Aposentado o stack torch-direct/FastAPI (port 8880). 10 voice presets da casa (voice_ref + reference_text). Clone nativo ok via presets — o --voice-ref CLI puro travou (bug p/ reportar). Language por nome: portuguese/english/etc.'
-      caveats:
-        - Language codes por nome (portuguese) — NÃO pt-br (pt-br é o código dos modelos de áudio, ex. phonon-40m-pt)
-        - server-fleet.json obsoleto (o multi-model num server só não roteia via swap)
-        - Voz preset não-existente = fallback do modelo (voz default) — o UI lista só os válidos agora
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
@@ -2410,48 +2078,6 @@ models:
       embedding_length: 2048
       quantization: Q4_K_M
       note: '35B body (Qwen3.6-35B destilado p/ qwen4exp: GDN+FA interval 4, hyper-connections, 180 experts) + os 76 experts podados do Qwen3.6-35B recolocados (256/layer, 8 ativos + shared) + tabela n-gram hashada 10B (8 heads x 4.880.000 rows). Heal 28/out/2026: LoRA rank-16 nos experts 180-255 + rank-8 nos attention/SSM output (professor Qwen3.8-27B, 411 steps); ensinou niveis de reasoning-effort (xhigh default / low / medium via kwarg reasoning_effort — low ~18% menos tokens, mesma acuracia GSM8K). Medidas do autor NESSE Q4_K_M: HumanEval/HE+ 75.6/72.6, MBPP+ 65.9, tool-use 96/96, MATH-60 44 com 1690 tok/resposta, long-tail 111/252 vs 94 do 35B (p<0.001 — os experts restaurados compram vocabulario); GSM-50 40 vs 44 do 35B (queda real); healed PopQA 77/288 vs 54 do splice. Sem MTP (bloco max 39 nos 1022 tensores), sem vision/mmproj. RECEITA ATUAL: -cmoe -ngl 99 --lazy-mode off = receita comprovada da familia (whittle-35b ONYX: 391 ok, 19-23 t/s em 18/out); experts+tabela em page cache file-backed do SO (PERSISTE pos-restart — pedagio de recycle menor que o -ssd). REVERT 04/nov noite (dono): -ssd + knobs (--ssd-predict/--ssd-io-threads 4/ --ssd-cache-mb 4096) testado e REJEITADO — pedagio frio de ~137s pos-boot (fill SSD-bound, GPU 6%, fans parados, prompt_tokens 0 ate completar) e prefill de testchat travando 160s+; insuportavel interativamente. MEDIDO NO -cmoe (04/nov, pos-revert): 1a request pos-recycle = 15.5s (page cache do SO aquecido), 2a = 2.7s/40 tok; VRAM 4.03 GiB (66%), RAM 5.8 GiB usada. Numeros do -ssd (historia): boot 94s, 14.6 t/s decode aquecido, TTFT 2.8s, 4/4 tools, think toggle real, sem kpool crash (mesmo build onde o groot-65B mrd crasha — conversao do autor passa). KV q4_0/q4_0 intocado (regra do dono). Tabela n-gram = load-bearing: quantizada junto no Q4_K_M do autor (as medidas do card SAO nesse arquivo); nunca droppar linhas. --lazy-mode off OBRIGATORIO. Sampler da autora: 0.7/0.8/top_k 20/rp 1.05 — greedy decodifica em loop. PRATICA: ping de aquecimento apos todo boot da lane (config reload recicla e cobra o pedagio de novo). ttl 0 = nao desloca sozinha. Lane fast: DECIDIDO CONTRA pelo dono (04/nov noite): RAM pinada do 45B ficaria na boca da banda (~24-25/31) e o dono preferiu nao arriscar — sem lane ik planejada; se um dia reconsiderar, o candidato e Q3_K_M 19.85 GiB com -ot parcial 0-5 (receita whittle-35b-fast em _disabled). APOSENTADO COM HONRAS 05/nov/2026: gguf deletado por decreto do dono, substituido pelo nex-n2.5-mini como lane de computer-use. Restore: hf download whittleOrg/Whittle-Qwen-3.8-45B-A3B-GGUF Whittle-Qwen-3.8-45B-A3B-Q4_K_M.gguf --local-dir ~/.llama-models/whittle-45b/.'
-  woof:
-    name: Woof TTS (Underdog)
-    description: 'Underdog Woof — TTS de 30.7/38.2M params (31.7/40.6 MB), WER 2.06%/1.42% em setes-hard (batendo o Fish Drama 3 de 35.9B/41.5GB que  um 1/1000 do tamanho), numpy puro no CPU (18x tempo real, 1 thread). Decodificador no estilo Mimi (kyutai). Ingles apenas (normalizador  ingls; pt-BR sai com fontes erradas). Licena CC BY-NC 4.0 (no-comercial). Serve via bridge python-stdlib da casa (padro stt-bridge: /health + POST /v1/audio/speech).'
-    tags:
-      - tts
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /health
-    cmd: '${env.HOME}/git/ai-dotfiles/underdog-woof/woof-bridge --port ${PORT}'
-    cmdStop: 'pkill -f underdog-woof/woof-bridge'
-    health_check_timeout: 120
-    ttl: 300
-    capabilities:
-      in:
-        - text
-      out:
-        - audio
-      tools: false
-      reranker: false
-      context: 0
-    metadata:
-      size: 40.6 MB (two voices int8, um npz)
-      context: '0 (TTS)'
-      vram_usage: 0 (CPU-only, numpy; 852 MB RAM pico por processo)
-      kv_cache: n/a
-      source: 'ConwayResearch/Underdog-Woof (HF, 2 voices int8; weights em ~/.llama-models/underdog-woof/woof_int8.npz; pacote vendor em ~/.llama-models/underdog-woof/underdog_woof/; bridge versionado em ai-dotfiles)'
-      features:
-        completion: false
-        tools: false
-        thinking: false
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        tts: true
-        image: false
-      architecture: woof-tts
-      parameters: 38200000
-      context_length: 0
-      embedding_length: 0
-      quantization: int8
-      license: 'CC BY-NC 4.0 (no-comercial); decoder design Mimi (kyutai); dados LibriTTS-R + Emilia-YODAS (CC-BY)'
-      note: 'BRIDGE novo (07/11): padro stt-bridge da casa — POST /v1/audio/speech {input, voice: juno|mira} + /health, pesos pre-carregados no boot, WAV em /dev/shm apagado no finally (higiene de disco da casa). ROTA DO SWAP PROVADA 07/11 (POST 200 + WAV) e /v1/audio/voices adicionada  bridge (padro OpenAI voice; ?model=woof pela swap, Juno/Mira — o dropdown do playground carrega os nomes corretos). WER  inteligibilidade via ASR (Whisper large-v3 / qwen3.8-omni-flash + gemma-4-31b de juiz), NO  naturalness/MOS — marketing do tweet  o Pareto real em ingls on-device. Voices: juno + mira.'
 # Hooks: ações na inicialização do llama-swap
 # preload: carrega modelos síncronamente antes de aceitar requests
 # Ideal para vLLM (startup lento = 30-90s sem warm-up)
@@ -2484,7 +2110,6 @@ matrix:
     # Modelos pequenos
     # q4: qwen3.5-4b  # removed Oct 11 2026 — qwen3.5-4b aposentado por decreto user (agents-a1-4b assume como padrão); handle órfão crasha config
     # a1: agents-a1-4b  # OUTROU em Oct 12 2026 — régua disk N=5 fechada 124.4 (std 12.66; 03 zerado 1x, 01 tool_use 0 nas 5) — neohorse assumiu o trono 4B com dados (137.8)
-    neo4: neohorse-1-4b  # ATIVO RE 30/nov — ressurreição do dono (era régua disk 137.8, trono 4B); vanilla dense 131K, Q4_K_M oficial
     # q4x: qwen3.5-4b-262k  # disabled Sep 20 2026 — user: cafe fica pros MoEs, 4B segue no prod upstream/ik; ctx alto não importa nesse modelo
     # m5a: minicpm5-1b-agentic  # disabled
     # lfm8: lfm2.5-8b-a1b  # REMOVED Sep 10 2026 — GGUF deleted (bench 16/105, user confia no 2.6b); fragment em _removed/
@@ -2578,7 +2203,6 @@ matrix:
     # athenas: athenas-symbiote-9b  # disabled
     # Audio
     # asr: qwen3-asr-0.6b  # disabled
-    ttsext: qwen3-tts
     # ASR (speech-to-text) do Kilo Code — CPU-only, 0 VRAM. Fica em grupo AND
     # PROPRIO em todos os sets (ver as sets abaixo): assim ele nunca evicta um
     # LLM vivo e nunca e evictado por um. Diferente do grupo OR (lfmcol|eg2),
@@ -2657,7 +2281,6 @@ matrix:
     translate_only: "tg"
 
     # External TTS (separate process, same GPU)
-    tts_external: "ttsext"
 
     # Embedding/Reranker sozinho (RAG indexing, semantic search, reranking)
     # AND entre todos os CPU-only: coexistem (zero VRAM) — OR evitaria em ping-pong
@@ -2691,8 +2314,6 @@ matrix:
     # neo4: 2  # APOSENTADO 21/out 2026
     # a1: 2  # OUTDO Oct 12 2026 (régua disk fechada 124.4)
     # g4: 3  # REMOVED Sep 10 2026 — model deleted
-    ttsext: 4
-    # ASR do Kilo: CPU-only, 0 VRAM, ~1 s pra subir. Custo 1 = e o primeiro
     # a ser evictado se ainda assim houver conflito de coexistencia.
     pkstt: 1
     # ocr: 3  # APOSENTADO 25/nov/2026 (dono)
@@ -2747,7 +2368,6 @@ matrix:
     # laya: 1  # DESINSTALADO 20/out/2026
     # julia: 1  # APOSENTADO 11/nov/2026 (dono: snake em refactor)
     sp26: 2  # REATIVADO 03/dez  # 4,07 GB denso Q8_0  # 3,54 GB denso — reload barato
-    neo4: 2  # 2,52 GB denso — reload barato, classe do sp26
     # nb42: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 2,4 GB looped — reload barato, classe do sp26
     # s5h: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 3,1 GB c/ mmproj na RAM — reload barato, classe do sp26
     # raon: 2  # APOSENTADO 25/nov/2026 (dono)

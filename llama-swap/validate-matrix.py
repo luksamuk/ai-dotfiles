@@ -18,7 +18,7 @@ costs = cfg["matrix"]["evict_costs"]
 
 errs = []
 aposentados = ["laguna-xs-2.1", "lfm2.5-2.6b", "minicpm-v-4.7-1b", "minicpm5-2b",
-               "nanbeige4.2-3b", "nemotron-3-embed-1b", "neohorse-1-4b", "bonsai2-2b", "bonsai2-4b"]
+               "nanbeige4.2-3b", "nemotron-3-embed-1b", "bonsai2-2b", "bonsai2-4b"]
 
 # 1. var -> model exists
 for v, m in vars_.items():
