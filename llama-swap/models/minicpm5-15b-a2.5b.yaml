@@ -92,10 +92,10 @@ minicpm5-15b-a2.5b:
     reranker: false
     context: 262144
   metadata:
-    size: '~6.9 GB'  # APEX-I-Compact staged; Q4_K_M 9.12 servindo ate o build
+    size: '~7.4 GB'
     context: 262144
-    vram_usage: '~1.2 GB VRAM @262K, KV na RAM'
-    source: 'openbmb/MiniCPM5-15B-A2.5B-GGUF (MiniCPM5-15B-A2.5B-Q4_K_M.gguf, 9115883936 bytes verificados; DSpark draft estacionado em disco: MiniCPM5-15B-A2.5B-DSpark.gguf, 862445472 bytes)'
+    vram_usage: '~4.0 GB VRAM @262K, n-cpu-moe 26 (medido 05/dez)'
+    source: 'mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Compact, sha ce9b7b52 byte-provado local+HD 05/dez; base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)'
     kv_cache: q4_0/q4_0
     features:
       completion: true
@@ -113,21 +113,16 @@ minicpm5-15b-a2.5b:
     context_length: 524288
     quantization: APEX-I-Compact
     note: >-
-      Fragment novo 03/dez/2026 (dono) — arch minicpm5_moe entrou via merge
-      upstream #32644 no fleet-liquid (rebuild do upstream 03/dez, cafe e ik
-      ainda SEM a arch). MoE 15B/2.5B: experts em RAM via --n-cpu-moe 28, KV q4 na
-      RAM via -nkvo; load de primeira @262144. Samplers do vendor na linha think
-      (temp 1.0, top_p 0.95, min_p 0) pinados via setParamsByID; sem repeat-penalty
-      no default do vendor. Thinking ON medido por default (3.8k chars de
-      reasoning sem pin); template com toggle enable_thinking mas sem escada de
-      effort — nada declarado em reasoningEfforts. Tools ON: probe com 2 chamadas
-      paralelas get_weather validas, finish=tool_calls (parser minicpm5 #24889).
-      A/B do draft DSpark estacionado: plain 24.8 vs draft 22.0 tok/s combinados
-      (-11%, n=1 por lado); aceitacao 29.6%, 2.07 tok/verif — passava no
-      break-even aritmetico da classe (~1.3) mas nao pagou na parede; re-arm com
-      3 linhas no header. Cedula por DOMINIO preenchida 03/dez (mesmo protocolo,
-      cache LRU+TTL em Python, n=1 por lado): codigo subiu a aceitacao para
-      32.5% / 2.27 tok/verif (prosa 29.6% / 2.07) e o gap caiu para -3%
-      (draft 23.5 vs plain 24.3 tok/s) — confirma a distribuicao de treino
-      UltraData-Code mas AINDA nao vira no regime chat; estacionamento vale
-      por dominio. Velocidades: P1 longa 24.4 tok/s, P2 media 25.6 (plain).
+      PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD;
+      quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez
+      (unit-spawn da sessao irma, autorizacao do dono): R1d APEX @262K BOOTOU pp 676.6
+      t/s (o maior da casa!) / tg 30.24. ESCADA DE FLAGS 05/dez (régua informal, 3 gens
+      x 200 tok): -n-cpu-moe 28 threads-padrao = 32.5 | -t 10 -tb 16 = 27.6 (FORA:
+      o house-standard do 26B NAO transfere pro 15B/2.5B) | + moe-cache-mib 1024 =
+      25.9 (MISS via PCIe < compute CPU, FORA - 2 confirmaçoes) | threads-padrao +
+      -n-cpu-moe 26 = 34.5 med / 37.0-37.1 warm VENCEDOR (+6% baseline; +25% vs era
+      Q4_K_M) | n-cpu-moe 24 = 33.6 | 22 = OOM de boot. VRAM medida 3958 MiB @262K.
+      Rename a2.5b 05/dez (fragment/footer/webui row/dirs local+HD). Gen 0.9 s com
+      cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%:
+      re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ +
+      minicpm5-15b-a2.5b/ (DSpark 0.86 GB).
