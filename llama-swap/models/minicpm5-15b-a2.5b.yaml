@@ -37,6 +37,14 @@
 # fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
 # tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
 # STAGED 03/dez noite (dono: "baixe, mexa no fragment, NAO builde - eu cutuco amanha"):
+#   ESCADA DE FLAGS 05/dez (dono: "flags em teoria", regua informal 3 gens x 200 tok, bare spawn):
+#     -n-cpu-moe 28 (thread padrão nproc=20)  = 32.5 t/s media (31.1/31.8/34.6)
+#     idem + -t 10 -tb 16                     = 27.6 t/s (threads explícitos PUXAM no mc5 - fora)
+#     idem + --moe-cache-mib 1024             = 25.9 t/s (cache mss = PCIe > compute CPU - fora)
+#     -t10/16 + n-cpu-moe 26                  = 29.5 t/s (+7% da subida de experts)
+#     ESCADA 3: thread-padrao + n-cpu-moe 26  = 34.5 t/s media (29.6 frio/36.9/37.1 warm) VENCEDOR
+#     thread-padrao + n-cpu-moe 24            = 33.6 t/s (fica, não vence)
+#     thread-padrao + n-cpu-moe 22            = OOM boot (floor 26-24). cmd: n-cpu-moe 26.
 #   pesos APEX-I-Compact mudler 6.87GB (-25% vs Q4_K_M 9.12) RADAR CLEAN baixados em
 #   ~/.llama-models/minicpm5-15b-a2.5b-apex/. Lane SEGUE Q4_K_M @192K+KV-GPU+ub512 (539/29.33).
 #   MANHA: build + smoke + regua A/B (Q4_K_M vs APEX-I-Compact) no sinal do dono.
@@ -59,7 +67,7 @@ minicpm5-15b-a2.5b:
     --parallel 1
     --ctx-size 262144
     -ngl 99
-    --n-cpu-moe 28
+    --n-cpu-moe 26
     --cache-type-k q4_0
     --cache-type-v q4_0
     --flash-attn on
