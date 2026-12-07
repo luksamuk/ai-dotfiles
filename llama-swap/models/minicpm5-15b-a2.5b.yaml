@@ -60,14 +60,15 @@ minicpm5-15b-a2.5b:
   name: MiniCPM5 15B A2.5B
   description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
   cmd: |
-    ${llama_server} --port ${PORT}
+    ${ik_llama_server} --port ${PORT}
     --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Compact.gguf
     --jinja
-    --no-webui
     --parallel 1
     --ctx-size 262144
     -ngl 99
-    --n-cpu-moe 26
+    -cmoe
+    --defer-experts
+    --prefetch-experts
     --cache-type-k q4_0
     --cache-type-v q4_0
     --flash-attn on
