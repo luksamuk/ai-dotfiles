@@ -23,14 +23,15 @@ qwen4-gsq-night:
     -ngl 99 -cmoe --defer-experts --prefetch-experts
     -b 512 -ub 128 -t 10 -tb 16
     --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on
-    # CVEC FORA 07/dez: control-vector-scaled cvec-nht 1.0 DESTRUIA o modelo (lixo puro,
-    # 10 tokens, stop — "=\n\n"). GSQ puro escreve pt-BR coeso (T4B: 95 tok, fin stop,
-    # lista coesa dos 10 pontos de Diamantina). "Uncensored" do publicador e o quant em si,
-    # o cvec-nh e artefato e não abliteração funcional. Abliteração real: sem este GGUF.
-    # MTP REMOVIDO 06/dez: common_speculative_init falha no binario 22:59 (recurrent speculative
-    # context initialization failed). NGRAM fica no cmd: loader novo so aceita este GGUF com
-    # o arquivo-leme presente (sem ele: "failed to open 00002" ghost-split / "invalid split file").
-    # NOTA swap: exec direto sem shell - env prefix inline NAO funciona, use env: abaixo.
+    # BISECT COMPLETO 07/dez: os 8 commits do 06/dez revertidos (bb53c60e, d4d74c52, f73b7562,
+    # 4c44dea7, 3073eeff, 22b378fe, d6960b3b, eaff6fb0) e o MTP AINDA falha no fio cru
+    # (t6: fio limpo 703MiB; t7: commit eaff6fb0 revertido - build 00:18) =>
+    # QUEBRA ESTRUTURAL modelo+runtime (draft ngram IQ4_NL x layout PLE qwen4exp no IK novo),
+    # NAO e commit isolado. MTP provado 05/dez = 3075 t/s no ik binario pre-merge (5386).
+    # ROTA longa: checkout do binario 5386 + issue no upstream ik com receipt completo.
+    # SC117 abliterated 07/dez 00:02: IQ3_XXS-abliterated byte-exato (sha256 2904df73... vs SHA256SUMS)
+    # = 78/911 tensores L8-L33 transplantados, 833 byte-idênticos, MTP draft intacto - ABliteração
+    # REAL nos pesos (o cvec-nht do alesha era veneno). Pendente: probe do SC117 no fio.
   env:
     - "GGML_CUDA_NO_PINNED=1"
   ttl: 1800
