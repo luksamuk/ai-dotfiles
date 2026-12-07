@@ -2005,12 +2005,18 @@ models:
       --mmproj ${models_dir}/Qwen4-35B-A3B-UncGSQ/mmproj-F16.gguf
       --no-mmproj-offload
       --ngram-file ${models_dir}/Qwen4-35B-A3B-UncGSQ/ngram/Qwen4-35B-A3B-ngram-IQ4_NL.gguf
-      --spec-type "mtp:n_max=1,p_min=0.0"
-      --control-vector-scaled ${models_dir}/Qwen4-35B-A3B-UncGSQ/qwen4-35b-a3b-cvec-nht.gguf 1.0 --control-vector-layer-range 1 39
       --jinja --parallel 1 --ctx-size 262144
       -ngl 99 -cmoe --defer-experts --prefetch-experts
       -b 512 -ub 128 -t 10 -tb 16
       --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on
+      # CVEC FORA 07/dez: control-vector-scaled cvec-nht 1.0 DESTRUIA o modelo (lixo puro,
+      # 10 tokens, stop — "=\n\n"). GSQ puro escreve pt-BR coeso (T4B: 95 tok, fin stop,
+      # lista coesa dos 10 pontos de Diamantina). "Uncensored" do publicador e o quant em si,
+      # o cvec-nh e artefato e não abliteração funcional. Abliteração real: sem este GGUF.
+      # MTP REMOVIDO 06/dez: common_speculative_init falha no binario 22:59 (recurrent speculative
+      # context initialization failed). NGRAM fica no cmd: loader novo so aceita este GGUF com
+      # o arquivo-leme presente (sem ele: "failed to open 00002" ghost-split / "invalid split file").
+      # NOTA swap: exec direto sem shell - env prefix inline NAO funciona, use env: abaixo.
     env:
       - "GGML_CUDA_NO_PINNED=1"
     ttl: 1800
