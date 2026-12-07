@@ -10,6 +10,21 @@
       # - "lfm2.5-1.2b-vllm"
 
 # ============================================
+# SCHEDULER (routing.scheduler, v279+)
+# Prioridade de fila: interativo acima de batch.
+# q435 = agente interativo (opencode/phone); mc5 = agente leve (Pi).
+# Não impede evict (isso é do router); só ordena a fila.
+# ============================================
+routing:
+  scheduler:
+    use: fifo
+    settings:
+      fifo:
+        priority:
+          qwen4-35b-a3b: 10
+          minicpm5-15b-a2.5b: 1
+
+# ============================================
 # SWAP MATRIX (v202+)
 # ============================================
 # O solver determina automaticamente qual combinação de modelos
