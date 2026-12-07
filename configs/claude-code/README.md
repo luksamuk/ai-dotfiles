@@ -16,6 +16,14 @@ que desliga TUDO o que aceita env:
   `ANTHROPIC_DEFAULT_FABLE_MODEL` → o modelo local escolhido no picker (gum)
 - `--model sonnet` fixo no exec (alias válido client-side; o estado global do
   CLI restaura o último modelo usado e rejeita ids fora do catálogo dele)
+- context window: `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (model window; topo do
+  `/context`) + `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (gatilho do auto-compact).
+  Sem elas o CC assume 1M para modelos unrecognized (o gateway local não
+  declara servedWindow). Defaults 200000/180k; override por lane via
+  `CLAUDE_LOCAL_MAX_CONTEXT`/`CLAUDE_LOCAL_AUTO_COMPACT` (mc5 196K, q435 262K).
+  Mínimo 100k; formatos `200k`/`200000`/`1m` — bare `"200"` NÃO vira 200k
+  (lê como 200 tokens e clamp em 100k com warning; fio 07/12/2026, 2.1.332).
+  A env vence o `/config`: ajuste fino interativo deixa de funcionar.
 - telemetria: `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`,
   error reporting/feedback/Statsig via `NONESSENTIAL_TRAFFIC`, `DO_NOT_TRACK`,
   autopdater off, OTEL exporters `none`, attribution header zerado
@@ -41,7 +49,10 @@ que desliga TUDO o que aceita env:
 O `~/.claude/settings.json` aplica o bloco `env` POR CIMA do ambiente do
 processo — um resto do claude-local antigo assado lá (`ANTHROPIC_BASE_URL=11434`,
 trio deepseek, telemetria) fazia o wrapper rotear pro ollama mesmo com o picker
-em llama-swap (banner mostrava deepseek-v4.1-flash:cloud). Limpado em 17/nov:
-o único key que ficou é `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (claude-específico).
-**Nunca voltar a colocar `ANTHROPIC_*`/telemetria no settings.json** — o
-claude-local é a fonte única de verdade dessas envs.
+em llama-swap (banner mostrava deepseek-v4.1-flash:cloud). Limpado em 17/nov.
+Sobrou um resto `CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576` que, por vencer o
+processo, matava o export do claude-local por 20 dias (o `/context` seguia
+mostrando ~1M em unrecognized model). Removido 07/12/2026 — o bloco `env` NÃO
+existe mais no settings.json; contexto também é assunto do wrapper.
+**Nunca voltar a colocar `ANTHROPIC_*`/telemetria/envs de contexto no
+settings.json** — o claude-local é a fonte única de verdade.

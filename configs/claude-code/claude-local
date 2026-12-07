@@ -52,6 +52,19 @@ CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1
 CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 
+# Context window p/ unrecognized model: sem isto o CC assume 1M (gateway local
+# nao declara servedWindow) e o /context mostra "Auto-compact window: 1m tokens
+# (default for an unrecognized model)". MAX_CONTEXT_TOKENS substitui o model
+# window (topo do /context); AUTO_COMPACT_WINDOW seta o gatilho do auto-compact
+# (minimo 100k; formatos 200k/200000/1m — bare "200" NAO vira 200k: le como 200
+# tokens e clamp em 100k com warning; fio 07/12/2026). Env vence o /config:
+# ajuste fino interativo deixa de funcionar, mexe na env. Override por lane
+# (mc5 196K, q435 262K): CLAUDE_LOCAL_MAX_CONTEXT / CLAUDE_LOCAL_AUTO_COMPACT.
+# O valor que estava no ~/.claude/settings.json env (1048576) foi removido em
+# 07/12/2026 — settings env vence o processo e matava este export.
+CLAUDE_CODE_MAX_CONTEXT_TOKENS="${CLAUDE_LOCAL_MAX_CONTEXT:-200000}"
+CLAUDE_CODE_AUTO_COMPACT_WINDOW="${CLAUDE_LOCAL_AUTO_COMPACT:-180k}"
+
 # OpenTelemetry: sem exporters (caso algum plugin tente emitir)
 OTEL_LOGS_EXPORTER=none
 OTEL_METRICS_EXPORTER=none
@@ -163,6 +176,7 @@ export DISABLE_TELEMETRY CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC DISABLE_ERROR_
 export DISABLE_AUTOUPDATER DISABLE_COST_WARNINGS CLAUDE_CODE_DISABLE_AUTO_MEMORY \
        CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL CLAUDE_CODE_DISABLE_TERMINAL_TITLE
 export OTEL_LOGS_EXPORTER OTEL_METRICS_EXPORTER OTEL_TRACES_EXPORTER
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS CLAUDE_CODE_AUTO_COMPACT_WINDOW
 
 # shellcheck disable=SC2086
 exec claude --model opus --dangerously-skip-permissions "$@"
