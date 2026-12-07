@@ -1981,6 +1981,43 @@ models:
       embedding_length: 2560
       quantization: UD-IQ1_M
       note: 'RESULTADO E DESTINO. Pesos removidos do disco 04/nov de manha POR DECRETO do dono apos o veredito do teste noturno (lane segue na frota, unlisted). EDIT 03-04/nov pos-probe-19B: cache-experts 8 → set vencedor da escada --ssd-predict + --ssd-io-threads 4 + --ssd-cache-mb 4096 (19B mediu 14.6 → 33-34 t/s com esses knobs; configemprestada SEM re-teste neste modelo — probe pendente do reinstall). VEREDITO DO TESTE NOTURNO: INVIAVEL nesta maquina como lane de uso. MEDIDAS (llama-server standalone, greedy, ctx 16k, q8_0 KV, 6 threads): (1) L1NOMTP (-cmoe, experts mmap/page-cache): decode 0.15 t/s QUENTE, prefill 0.21-0.28 t/s. (2) L3C (-ssd cache-experts 8): decode 1.19-1.55 t/s steady, prefill 0.83-1.04 t/s — IO-bound (0.4 GiB de experts random 4K por token). (3) L3MTP: decode 0.72 t/s — MTP NEGATIVO em IO-bound (2a confirmacao: escada 19B pé F tb negativa). PREFILL de 2k tokens = 35-40 min — inviavel pra agente INDEPENDENTE de knobs. VRAM 1.3 GiB livre (regua passa). RAM ~75%, zero thrash. Tool calling FUNCIONA (finish_reason=tool_calls) mas exige enable_thinking false. Crash do -ssd c/ qwen4exp NAO reproduz no build atual. RESTORE: hf download unsloth/Qwen3.8-Flash-Next-GGUF --include "UD-IQ1_M/*" --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/ + hf download quimmedes/Qwen3.8-Flash-Next-MTP-GGUF mtp-Qwen3.8-Flash-Next-Q4_0.gguf --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/mtp/. Artefatos e reatorio: ~/.llama-models/qwen38-flash-next-lane/.'
+# Lane noturna Qwen4-35B-A3B — quant Alesha (GSQ-RCO Uncensored, IQ3_XXS) com MTP.
+
+# Restore 06/dez (byte-OK vs tree ?recursive=true): main = GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+# (arquivo ÚNICO — "of-00002" é só nome do publicador; 15.54 GB), ngram IQ4_NL 11.52 GB
+# (draft MTP por n-gramas), mmproj-F16 0.90 GB, cvec-nht 0.32 MB (abliteração escalável
+# 0.0-1.0 por request via --control-vector-scaled).
+# ALESA 06/dez (ik binário 22:59 = merge d4d74c52 warp-per-row #3108 + f73b7562 fix-dup #3112):
+# MTP via --spec-type "mtp:n_max=1,p_min=0.0" (GGUF tem blk.40 embutido; draft usa o ngram).
+# Histórico ontem: prefill 30K com MTP 3075 t/s; decode cvec 1.0 ~13.4, cvec 0.0 ~18 t/s.
+# PENDENTE re-teste no binário novo: warp-per-row pode mexer no decode MMVQ.
+  qwen4-gsq-night:
+    name: Qwen4 35B GSQ night
+    description: "Qwen4 35B-A3B quant Alesha GSQ-RCO IQ3_XXS uncensored com MTP (prefill ~3k t/s warm) — lane noturna de teste, ttl 30 min"
+    tags:
+      - think
+      - uncensored
+      - night
+      - mtp
+    cmd: |
+      ${ik_llama_server} --port ${PORT}
+      --model ${models_dir}/Qwen4-35B-A3B-UncGSQ/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+      --mmproj ${models_dir}/Qwen4-35B-A3B-UncGSQ/mmproj-F16.gguf
+      --no-mmproj-offload
+      --ngram-file ${models_dir}/Qwen4-35B-A3B-UncGSQ/ngram/Qwen4-35B-A3B-ngram-IQ4_NL.gguf
+      --spec-type "mtp:n_max=1,p_min=0.0"
+      --control-vector-scaled ${models_dir}/Qwen4-35B-A3B-UncGSQ/qwen4-35b-a3b-cvec-nht.gguf 1.0 --control-vector-layer-range 1 39
+      --jinja --parallel 1 --ctx-size 262144
+      -ngl 99 -cmoe --defer-experts --prefetch-experts
+      -b 512 -ub 128 -t 10 -tb 16
+      --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on
+    env:
+      - "GGML_CUDA_NO_PINNED=1"
+    ttl: 1800
+    health_check_timeout: 240
+    capabilities:
+      - think
+      - uncensored
   translategemma-4b:
     name: TranslateGemma 4B
     description: Open translation models built on Gemma 3, helping people communicate across 55 languages. The 4B variant is optimized for mobile and edge devices.
