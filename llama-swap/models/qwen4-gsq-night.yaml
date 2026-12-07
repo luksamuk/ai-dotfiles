@@ -35,4 +35,42 @@ qwen4-gsq-night:
       - image
     out:
       - text
-    tools: true
+    tools: false
+  metadata:
+    architecture: qwen4exp
+    parameters: 35000000000
+    context_length: 1048576
+    embedding_length: 2048
+    quantization: GSQ-RCO IQ3_XXS (Alesha, uncensored cvec-nht) + ngram IQ4_NL
+    size: "~27.9 GB (15.54 main arquivo unico + 11.52 ngram + 0.90 mmproj + cvec)"
+    context: 262144
+    vram_usage: "~4.6 GB em servico (ontem 5/dez)"
+    source: "alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF (restore 06/dez, byte-OK vs tree ?recursive=true; main e ARQUIVO UNICO - of-00002 e so nome do publicador, sem 00002 no repo)"
+    kv_cache: q4_0/q4_0 + flash-attn
+    spec_decode: "MTP nativo PROVADO 05/dez: prefill 30K = 3075 t/s (vs 241 sem MTP) - draft por ngram IQ4_NL; decode cvec 1.0 = 13.4 t/s, cvec 0.0 = 18.2 t/s"
+    reasoningEfforts:
+      'off': 'none'
+      'low': 'low'
+      'high': 'high'
+      'xhigh': 'xhigh'
+    features:
+      completion: true
+      tools: false      # nunca provado nessa quant (apeha honesto)
+      thinking: true
+      vision: false     # mmproj F16 Alesha nunca provado no ik
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    build: "ik binario 22:59/06dez (merge 0d733c60: d4d74c52 warp-per-row #3108 + f73b7562 fix-dup #3112)"
+    note: |
+      LANE NOTURNA ttl 30 min (sobe via request, desce sozinha).
+      MTP: o GGUF tem blk.40 embutido; draft usa ngram IQ4_NL via --spec-type
+      mtp:n_max=1,p_min=0.0. Prova 05/dez: prefill 30K = 3075 t/s com MTP (vs 241 sem).
+      Abliteracao: cvec-nht escalavel 0.0-1.0 por request (lane sobe com 1.0 = ativa,
+      decode ~13.4 t/s; cvec 0.0 = pesos base, decode ~18.2 t/s).
+      Visao: mmproj F16 da Alesha NUNCA provado no ik (projetor do checkpoint unc pode
+      ser incompativel; no APEX o mmproj do base + LLM unc deu 500 em 2s).
+      Tools: nunca provado nessa quant — caps honestas.
+      RE-TESTE na janela nova: binario 22:59 com warp-per-row #3108 mexe no caminho
+      MMVQ (podendo mexer no decode IQ3/IQ2); regua Inkling pendente (103/13.8, 30/nov).
