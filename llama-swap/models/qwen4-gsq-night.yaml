@@ -1,0 +1,32 @@
+# Lane noturna Qwen4-35B-A3B — quant Alesha (GSQ-RCO Uncensored, IQ3_XXS) com MTP.
+#
+# Restore 06/dez (byte-OK vs tree ?recursive=true): main = GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+# (arquivo ÚNICO — "of-00002" é só nome do publicador; 15.54 GB), ngram IQ4_NL 11.52 GB
+# (draft MTP por n-gramas), mmproj-F16 0.90 GB, cvec-nht 0.32 MB (abliteração de pesos
+# com escala por request 0.0-1.0 via --control-vector-scaled).
+# ALESA 06/dez (ik binário 22:59 = merge d4d74c52 warp-per-row #3108 + f73b7562 fix-dup #3112):
+# MTP via --spec-type "mtp:n_max=1,p_min=0.0" (GGUF tem blk.40 embutido; o draft usa o ngram).
+# Histórico ontem: prefill 30K com MTP 3075 t/s; decode cvec 1.0 ~13.4, cvec 0.0 ~18 t/s.
+# PENDENTE de re-teste no binário novo (warp-per-row pode mexer no decode MMVQ).
+
+qwen4-gsq-night:
+  name: Qwen4 35B GSQ night
+  description: "Qwen4 35B-A3B quant Alesha GSQ-RCO IQ3_XXS uncensored com MTP (prefill ~3K t/s) — lane noturna de teste, ttl 30 min"
+  tags: [think, uncensored, night, mtp]
+  params:
+    model: ${models_dir}/Qwen4-35B-A3B-UncGSQ/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+    ctx_size: 262144
+    ttl: 1800
+    cmd: |
+      ${ik_llama_server} --port ${PORT}
+      --model ${models_dir}/Qwen4-35B-A3B-UncGSQ/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+      --mmproj ${models_dir}/Qwen4-35B-A3B-UncGSQ/mmproj-F16.gguf
+      --ngram-file ${models_dir}/Qwen4-35B-A3B-UncGSQ/ngram/Qwen4-35B-A3B-ngram-IQ4_NL.gguf
+      --spec-type "mtp:n_max=1,p_min=0.0"
+      --control-vector-scaled ${models_dir}/Qwen4-35B-A3B-UncGSQ/qwen4-35b-a3b-cvec-nht.gguf 1.0 --control-vector-layer-range 1 39
+      --jinja --parallel 1
+      -ngl 99 -cmoe --defer-experts --prefetch-experts
+      -b 512 -ub 128 -t 10 -tb 16
+      --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on
+    env:
+      - "GGML_CUDA_NO_PINNED=1"
