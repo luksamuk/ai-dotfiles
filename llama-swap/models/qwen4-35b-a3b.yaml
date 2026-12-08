@@ -1,4 +1,4 @@
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; mapa: lane 4870 = boot 4126 + ~744MB de checkpoints residentes - o default do ik e 32/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap 2.7.9 exec sem shell - ~ nao expande).
+# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; mapa: lane 4870 = boot 4126 + ~744MB de checkpoints residentes - o default do ik e 32/slot de ~63MB crescendo com o contexto): + -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap 2.7.9 exec sem shell - ~ nao expande).
 # ----------------------------------------------------------
 # Qwen4-35B-A3B - ik_llama.cpp (build 5386 = 300752d4: PR ik #3083
 # "model: Qwen4 and Qwen4-MoE (qwen4exp arch)" MERGEADO 04/dez/2026 09:13Z;
@@ -103,8 +103,7 @@ qwen4-35b-a3b:
     --spec-type mtp:n_max=1,p_min=0.0
     -ngld 0
     --metrics
-    --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/qwen4-35b-a3b
-    --ctx-ckpt-live-n 2
+    --ctx-ckpt-i 0
   filters:
     stripParams: temperature, top_p
   ttl: 0
