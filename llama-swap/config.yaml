@@ -249,7 +249,6 @@ models:
       reasoningEfforts:
         low: low
         high: high
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; o default do ik e 32 checkpoints/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap exec sem shell).
 # APOSENTADO COM HONRAS 25/nov/2026 (dono) — pesos deletados; lane unlisted, fragment + receita intactos.
 # Motivo: decisão do dono (sem retorno no uso). Restaurar = re-download do GGUF (KRAFTON/Raon-1-nano-gguf) + remover 'unlisted: true'.
   raon-1-nano:
@@ -275,7 +274,7 @@ models:
 
       --metrics
 
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/raon-1-nano --ctx-ckpt-live-n 2'
+      '
     filters:
       stripParams: temperature, top_p, top_k
       setParamsByID:
@@ -395,7 +394,6 @@ models:
       embedding_length: 1536
       quantization: Pollard IQ4_XS
       note: Pollard memory-fit Qwen2.5-Coder-1.5B-Instruct. IQ4_XS with imatrix on mixed prose+code. FIM native (Qwen2.5-Coder tokens). CPU-only, coexists with GPU MoE. ngram-mod enabled.
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; mapa: lane 4870 = boot 4126 + ~744MB de checkpoints residentes - o default do ik e 32/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap 2.7.9 exec sem shell - ~ nao expande).
 # -------------------------------------------
 # CYBER-TIEL-CODER (fast) - ik_llama.cpp (mesmo modelo, menos contexto, mais rapido)
 # Espelho do orn35-fast: --fit (exclusivo! -cmoe/-ncmoe + fit = abort; fit faz o override
@@ -466,7 +464,7 @@ models:
 
       --metrics
 
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/cyber-tiel-coder --ctx-ckpt-live-n 2'
+      '
     filters:
       stripParams: temperature, top_p
       setParamsByID:
@@ -510,7 +508,6 @@ models:
         medium: medium
         xhigh: xhigh
       note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; mapa: lane 4870 = boot 4126 + ~744MB de checkpoints residentes - o default do ik e 32/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap 2.7.9 exec sem shell - ~ nao expande).
 # APOSENTADO COM HONRAS 25/nov/2026 (dono — doeu, mas foi). Pesos deletados; lane unlisted, fragment + receita intactos.
 # RESERVA COMO LANE PRINCIPAL 30/nov (dono): Strata aposentada (fragment _disabled/inkling-2-mini-strata.yaml; backend
 # preservado em components/), IK de volta no id inkling-2-mini. Quant GSQ IQ3_S (10.64 GB, a que venceu o placar vs Strata)
@@ -595,8 +592,6 @@ models:
       --swa-compress
       --parallel 1 --parallel-tool-calls
       --metrics
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/inkling-2-mini
-      --ctx-ckpt-live-n 2
     filters:
       stripParams: temperature, top_p
     ttl: 0
@@ -628,7 +623,7 @@ models:
       parameters: 26200000000
       context_length: 262144
       embedding_length: 2304
-      quantization: APEX-I-Nano
+      quantization: APEX-I-Nano (experts mistos IQ4_NL/Q3_K/Q4_0/IQ2_S/IQ2_XXS; attn Q3_K/Q4_K; gates do loop F32; output Q5_K)
       reasoningEfforts:
         'off': 'none'
         'low': 'low'
@@ -733,7 +728,6 @@ models:
       quantization: IQ4_XS
       license: apache-2.0
       note: 'RESTAURAÇÃO 30/nov (dono) — o pack heretic saiu ontem (rodrigomt 21/nov + mradermacher 29/nov: ladder estática com mmproj próprio; a ladder i1 ainda não pousou). Ablação: recusa 99/100 -> 0/100, visão/MTP/linear-attention byte-idênticos (705/738 tensores). História: lane oficial aposentada 11/nov com honras; os A/B ik-vs-vanilla de 08/nov (+80% decode) aplicam-se ao GGUF de layout antigo — para o GGUF heretic-novo o motor servível HOJE é o vanilla (prova de carga direta: modelo + mmproj up em segundos). Backend ik volta ao A/B quando o fork absorver o loader de pares mesclados. ATENCAO dupla: (1) block_count do GGUF = 33 POR CAUSA DO MTP (nextn preservado, 4 tensores, nextn_predict_layers=1) — NAO re-rodar fix_gguf_blockcount (o patch p/ 32 quebra o array recurrent_layers); (2) ik rejeita o novo layout: check_tensor_dims attn_qkv.weight not found ate o fork rebasar. vram_usage a medir no boot.'
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; o default do ik e 32 checkpoints/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap exec sem shell).
 # -----------------------------------------------------------
 # APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, peso
 # deletado (Nanbeige4.2-3B-Q4_K_M 2.40 GB).
@@ -798,7 +792,7 @@ models:
 
       --metrics
 
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/nanbeige4.2-3b --ctx-ckpt-live-n 2'
+      '
     filters:
       stripParams: temperature, top_p, top_k
       setParamsByID:
@@ -1110,7 +1104,6 @@ models:
         - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
         - Não é TTS e não serve /v1/audio/speech
         - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; mapa: lane 4870 = boot 4126 + ~744MB de checkpoints residentes - o default do ik e 32/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap 2.7.9 exec sem shell - ~ nao expande).
 # ----------------------------------------------------------
 # Qwen4-35B-A3B - ik_llama.cpp (build 5386 = 300752d4: PR ik #3083
 # "model: Qwen4 and Qwen4-MoE (qwen4exp arch)" MERGEADO 04/dez/2026 09:13Z;
@@ -1196,7 +1189,7 @@ models:
       --mmproj ${models_dir}/Qwen4-35B-A3B/Uncensored-APEX-I-Compact/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf
       --no-mmproj-offload
       --jinja
-      -ngl 97
+      -ngl 99
       -cmoe
       -dple
       --defer-experts
@@ -1212,8 +1205,6 @@ models:
       --spec-type mtp:n_max=1,p_min=0.0
       -ngld 0
       --metrics
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/qwen4-35b-a3b
-      --ctx-ckpt-live-n 2
     filters:
       stripParams: temperature, top_p
     ttl: 0
@@ -1235,7 +1226,7 @@ models:
       quantization: APEX-I-Compact
       size: "~30.2 GB"
       context: 204800
-      vram_usage: "~4.3 GB em servico @204800 (card ~87% c/ desktop+YouTube, projetado 08/dez; CKPT SPILL trava o teto)"
+      vram_usage: "~4.3 GB em servico @204800"
       source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF (I-Compact 05/dez, byte-exato vs tree API; checkpoint do publicador terceiro; base APEX 3f0b6017... e unsloth UD-IQ2_M preservados no disco)"
       kv_cache: q4_0/q4_0
       spec_decode: "REMOVIDO do v1 04/dez: MTP nativo OOM no MEIO do prefill ~30K (pool_vmm em launch_fattn_mma via draft path; margem VRAM 430MB insuficiente). Re-teste em janela futura com ctx menor ou apos fix ik"
@@ -1277,7 +1268,7 @@ models:
         disco 04/dez - restore via ./download-models.sh qwen4-35b-a3b [+shard2+mmproj]). SMOKE 04/dez (ik v5386, I-Compact @262k): chat pt-BR PASS (finish stop, thinking separado); tools PASS (tool_calls, args corretos); visao PASS 4/4 cores e2e (mmproj F16 mudler, 11.6s); 30k prefill sem MTP PASS (slot sobrevive, warm 276-289 t/s, frio primeiro request paga pedagio de page cache ~60 t/s); decode N=3 = 29.2/10.4/27.0 t/s (piso 10.4 = thrash de page cache entre runs, 29GB mapeado em 31GB RAM; warm ~28 t/s). VS VANILLA: decode +22% (23->28 warm), prefill -9% (312 ub256 -> 276-289 ub128), ub 256 no ik = OOM (1.66GB buffer, 429MB margem). VRAM em servico 4712 MiB (lane) = 88% card com desktop. Obs reasoningEfforts: mapa igual ao da lane VANILLA provada
         ('off':'none'); pitfall testchat 'off' como pick invalido - se aparecer
         row duplicada de Off no menu, trocar p/ padrao cyber-tiel ('off':'off').
-        ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort 'off' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez 01h30 (dono: 200K apos o ckpt spill destravar o orcamento): ctx 180224->204800 = KV 915->1040MB; card c/ desktop+YouTube ~87% projetado; decode esperado faixa 32-33 (buffers de decode escalam c/ ctx; os 35.2 eram @176K). Valor exato pro OpenCode manual: 204800.
+        ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort 'off' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez (dono: 200K): ctx 180224->204800; valor exato OpenCode 204800. Pós-descarte do ckpt spill (TTFT real desgraçado - erro do guardiao): checkpointing NO DEFAULT do ik (32 residentes); a estaca a49eeca + 200K é o estado auditado.
   d1-2b:
     name: Liquid d1-2B
     description: "System One decision model da LiquidAI (2B, familia lfm3, com encoder de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse) e candidato a juiz do laya-snake. CPU-only."
@@ -1767,7 +1758,6 @@ models:
       context_length: 131072
       quantization: Q6_K
       note: 'Smoke 27/10 (llama.cpp b3282-19ff817fb, merges #31252/#31257 do dia): ctx 128K nativo deployado (131072; card diz 128K tokens input+output), VRAM pico 4.18GB. DUAL-MODE REAL verificado por A/B: default pensa (reasoning 1242 chars) e o budget de max_tokens PRECISA contar o think (IMG probe com 250 tok = content vazio, finish=length — o think comeu tudo); think via enable_thinking: reasoning 1358; off: reasoning 0 e resposta DIRETA 2.4s (74 t/s classe). Tool calling 4/4 simultaneos, JSON limpo, finish= tool_calls. Card do vendor: doc/charts/video/spatial e "nao recomendado para coding, multi-turn ou raciocinio complexo" — papel OCR/VLM-QA da casa (candidato ao trono do lfm2.5-vl-3b aposentado e a substituicao do espaco funcional do gemma4-12b removido em Sep). Samplers do card: evals deles 0.6/0.95; lane pina por handle. GGUF em ~/.llama-models/lfm3-vl-2b/. Corpo trocado para heretic Q6_K em 06/dez por decreto do dono (uncensured, KL 0.0014); smoke 06/dez verde: visao candy com teal orange e green finish stop 11s, tools por wire com JSON valido (emissao sequencial 1 por turn, padrao do irmao omni), chat pt correta com think de 2923 chars fluindo (dual-mode think INTACTO; cap de probe precisa >=3k, 800 fica vazio por think). Visao-in uncensura NAO medida (régua dos cards é texto; vale a expectativa do duplex: possiveis refusals residuais).'
-# CKPT SPILL 07/dez noite (dono: VRAM 91-92% c/ YouTube + freeze three.js; o default do ik e 32 checkpoints/slot de ~63MB crescendo com o contexto): --ctx-ckpt-spill-dir (NVMe) + --ctx-ckpt-live-n 2 -> so 2 residentes, teto ESTAVEL, hit spilled +20-50ms; correcao zero (cache puro de prefixo). Path ABSOLUTO (swap exec sem shell).
 # -----------------------------------------------------------
 # MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
 # Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
@@ -1846,8 +1836,6 @@ models:
       -ub 512
       --min-p 0
       --metrics
-      --ctx-ckpt-spill-dir /home/alchemist/.cache/llama-ctx-ckpt/minicpm5-15b-a2.5b
-      --ctx-ckpt-live-n 2
     filters:
       stripParams: temperature, top_p
       setParamsByID:
