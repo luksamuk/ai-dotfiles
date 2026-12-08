@@ -91,7 +91,7 @@ qwen4-35b-a3b:
     -dple
     --defer-experts
     --prefetch-experts
-    --ctx-size 204800
+    --ctx-size 180224
     -b 512 -ub 128
     -t 10 -tb 16
     --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
@@ -115,19 +115,20 @@ qwen4-35b-a3b:
       - text
     tools: true
     reranker: false
-    context: 204800
+    context: 180224
   metadata:
     architecture: qwen4exp
     parameters: 35000000000
-    context_length: 1048576
+    context_length: 180224
+    native_context: 1048576
     embedding_length: 2048
     quantization: APEX-I-Compact
     size: "~30.2 GB"
-    context: 204800
-    vram_usage: "~4.3 GB em servico @204800"
+    context: 180224
+    vram_usage: "~4.0 GB em servico @180224"
     source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF (I-Compact 05/dez, byte-exato vs tree API; checkpoint do publicador terceiro; base APEX 3f0b6017... e unsloth UD-IQ2_M preservados no disco)"
     kv_cache: q4_0/q4_0  # hadamard: queda p/ A/B (o detalhe no header, linha 40)
-    spec_decode: "REMOVIDO do v1 04/dez: MTP nativo OOM no MEIO do prefill ~30K (pool_vmm em launch_fattn_mma via draft path; margem VRAM 430MB insuficiente). Re-teste em janela futura com ctx menor ou apos fix ik"
+    spec_decode: "ATIVO desde 07/dez (-ngld 0, draft blk.40 na CPU): +6.7% decode (32.9->35.1 t/s N=1 warm), aceitacao 93% code / 85% 1-liner. REMOVIDO 04/dez por OOM (pool_vmm draft path, margem 430MB) e MORREU 4x in-flight 08/dez na dupla ctx 204800+MTP (NVRM OOM kernel). Estado: MTP ON + ctx 180224 (folga ~1.1GB). Re-teste 200K+MTP em janela futura ou apos fix ik"
     reasoningEfforts:
       'off': 'none'
       'low': 'low'
@@ -166,4 +167,4 @@ qwen4-35b-a3b:
       disco 04/dez - restore via ./download-models.sh qwen4-35b-a3b [+shard2+mmproj]). SMOKE 04/dez (ik v5386, I-Compact @262k): chat pt-BR PASS (finish stop, thinking separado); tools PASS (tool_calls, args corretos); visao PASS 4/4 cores e2e (mmproj F16 mudler, 11.6s); 30k prefill sem MTP PASS (slot sobrevive, warm 276-289 t/s, frio primeiro request paga pedagio de page cache ~60 t/s); decode N=3 = 29.2/10.4/27.0 t/s (piso 10.4 = thrash de page cache entre runs, 29GB mapeado em 31GB RAM; warm ~28 t/s). VS VANILLA: decode +22% (23->28 warm), prefill -9% (312 ub256 -> 276-289 ub128), ub 256 no ik = OOM (1.66GB buffer, 429MB margem). VRAM em servico 4712 MiB (lane) = 88% card com desktop. Obs reasoningEfforts: mapa igual ao da lane VANILLA provada
       ('off':'none'); pitfall testchat 'off' como pick invalido - se aparecer
       row duplicada de Off no menu, trocar p/ padrao cyber-tiel ('off':'off').
-      ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort 'off' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez (dono: 200K): ctx 180224->204800; valor exato OpenCode 204800. Pós-descarte do ckpt spill (TTFT real desgraçado - erro do guardiao): checkpointing NO DEFAULT do ik (32 residentes); a estaca a49eeca + 200K é o estado auditado.
+      ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort 'off' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez (dono: 200K): ctx 180224->204800; valor exato OpenCode 204800. Pós-descarte do ckpt spill (TTFT real desgraçado - erro do guardiao): checkpointing NO DEFAULT do ik (32 residentes); a estaca a49eeca + 200K é o estado auditado. DEGRAU 2 08/dez manha (dono aprovou): 204800->180224, MTP MANTIDO. 4 mortes in-flight na dupla 204800+MTP: NVRM NO_MEMORY no kernel 05:10 + EOF 502 05:11/05:42/06:16/10:40 (folga card 459 MiB = mesmo patamar da margem 430 MB que morreu 04/12); config reloadada 01:57 confirmou que todas as mortes de hoje rodaram 204800+MTP. 180224+MTP verde a noite de 07/dez inteira (card 4586 = 74.9%, folga ~1.1 GB). Custo -12% de janela; buffers de decode escalam c/ ctx (escada: 25.6 @262K -> 32.9 @180224). kv_cache_usage da sessao do OpenCode 08/dez = 76.9% @204800 (157k tokens, caberia em 180224). Clientes: opencode.json NAO tem entry da lane (descoberta via /v1/models) - re-descoberta exige restart de sessao; crush/open-webui sem entry da lane (204800 ali e de MiniMax). Contexto do client maior que a lane = classe deadlock ik.
