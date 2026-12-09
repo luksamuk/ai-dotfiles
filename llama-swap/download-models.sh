@@ -308,6 +308,9 @@ declare -A MODELS=(
   # Vendor official GGUF: QAD + RL-QAT quant-aware training (Q6_K rec, Q4_K_M KV target q5_1/q5_1)
   # Q4_K_M ~2.60 GiB — fits entirely in 6GB VRAM
   ["nanbeige4.3-3b"]="Nanbeige/Nanbeige4.3-3B-GGUF Nanbeige4.3-3B-Q4_K_M.gguf nanbeige4.3-3b/Nanbeige4.3-3B-Q4_K_M.gguf"
+  # nanbeige4.3-3b-q6: quant ladder A/B (Q6_K recommended do vendor) — fora do disco 09/dez (peso nao usado);
+  # re-download pra A/B quant, 3.72 GB
+  ["nanbeige4.3-3b-q6"]="Nanbeige/Nanbeige4.3-3B-GGUF Nanbeige4.3-3B-Q6_K.gguf nanbeige4.3-3b/Nanbeige4.3-3B-Q6_K.gguf"
   # Ornith-1.5-35B ONYX (el4) — APEX-evolution quant, MTP head PRESERVED (blk.40.nextn Q8_0)
   # compact tier 16.4GB — experiment vs incumbent APEX Compact (15.4GB, MTP stripped)
   ["ornith-1.5-35b-onyx"]="el4/Ornith-1.5-35B-A3B-ONYX-GGUF Ornith-1.5-35B-A3B-ONYX-compact.gguf ornith-1.5-35b/Ornith-1.5-35B-A3B-ONYX-compact.gguf"
