@@ -112,6 +112,7 @@ ORIGINAL_ORDER = [
     "lfm2.5-vl-1.6b",       # ✅ LFM flagship VLM with grounding
     "athenas-symbiote-9b",  # ✅ Qwen3.5-9B LoRA PT-BR legal (OAB/ENEM)
     "nanbeige4.2-3b",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso fora (✅ Looped Transformer; ik @131K Oct 15 2026, KV q4_0 na RAM via -nkvo, PR ik #2590)
+    "nanbeige4.3-3b",        # ATIVO 09/dez/2026 (dono) — Looped Transformer 2x22, 512K nativo, vendor GGUF RL-QAT (arch nanbeige, upstream 4333+)
     "nemotron-bolt-74b",     # EXPERIMENTO Oct 15 2026 — Nemotron 3.5 Bolt 74B-A9B IQ2 QAT, vanilla server + -ncmoe 88 (tweet-referência 24 t/s em 3060 12GB); criterio <10 t/s ou OOM = delete
     # "twil-lm3-pro",      # APOSENTADO 31/10/2026 (dono) — _disabled/ + HELPER; re-download webAI Q6_K
     # "mellum2-12b-thinking",   # DISABLED: tool calling broken (no chat_template in GGUF, --tool-call-parser hermes is vLLM-only). Awaiting community GGUF.

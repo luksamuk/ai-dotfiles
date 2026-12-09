@@ -74,6 +74,7 @@
 #   [REMOVED] qwen3.5-9b-ace — superseded by Qwopus for agentic tasks
 #   [REMOVED] nanbeige4.1-3b — multi-turn tool calling broken (#22684), GGUF deleted
 #   nanbeige4.2-3b        - Nanbeige 4.2 3B Q4_K_M (~2.4 GB) - Looped Transformer, thinking + XML tools
+#   nanbeige4.3-3b        - Nanbeige 4.3 3B Q4_K_M (~2.6 GB) - Looped Transformer 2x22, 512K native, RL-QAT quant
 #   ornstein-36-35b       - Ornstein 3.6 35B SABER Q4_K_M (~21.7 GB) - Qwen3.6 MoE NSC-ACE-SABER fine-tune, test only
 #   locate-anything       - LocateAnything-3B Q8_0 (~6.3 GB) - NVIDIA visual grounding, NOT llama-server (subprocess CLI)
 #   [REMOVED 02/dez/2026] lfm3-1.7b-loop - LFM3 1.7B depth-loop surgery — extinção total (dono): fragment git rm, surgery scripts removidos, GGUF deletado
@@ -302,6 +303,11 @@ declare -A MODELS=(
   # Multi-turn tool calling FIXED vs 4.1. Thinking toggle via enable_thinking.
   # Q4_K_M ~2.4 GB — fits entirely in 6GB VRAM
   ["nanbeige4.2-3b"]="owao/Nanbeige4.2-3B-GGUF Nanbeige4.2-3B-Q4_K_M.gguf nanbeige4.2-3b/nanbeige4.2-3b-Q4_K_M.gguf"
+  # Nanbeige4.3-3B — Looped Transformer (22 layers x2 = 44 effective), 3B non-embedding, 512K native
+  # Architecture: nanbeige (same as 4.2) — no fork needed, upstream build 4333+
+  # Vendor official GGUF: QAD + RL-QAT quant-aware training (Q6_K rec, Q4_K_M KV target q5_1/q5_1)
+  # Q4_K_M ~2.60 GiB — fits entirely in 6GB VRAM
+  ["nanbeige4.3-3b"]="Nanbeige/Nanbeige4.3-3B-GGUF Nanbeige4.3-3B-Q4_K_M.gguf nanbeige4.3-3b/Nanbeige4.3-3B-Q4_K_M.gguf"
   # Ornith-1.5-35B ONYX (el4) — APEX-evolution quant, MTP head PRESERVED (blk.40.nextn Q8_0)
   # compact tier 16.4GB — experiment vs incumbent APEX Compact (15.4GB, MTP stripped)
   ["ornith-1.5-35b-onyx"]="el4/Ornith-1.5-35B-A3B-ONYX-GGUF Ornith-1.5-35B-A3B-ONYX-compact.gguf ornith-1.5-35b/Ornith-1.5-35B-A3B-ONYX-compact.gguf"
@@ -400,7 +406,7 @@ download_model() {
   
   if [[ -z "$repo_file" ]]; then
     echo "Error: Unknown model '$key'"
-    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, qwen4-35b-a3b-icompact, qwen4-35b-a3b-icompact-mmproj, qwen4-35b-a3b-uncensored, qwen4-35b-a3b-uncensored-mmproj, all"
+    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, minicpm-v-4.7-35b, minicpm-v-4.7-35b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, nanbeige4.3-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, qwen4-35b-a3b-icompact, qwen4-35b-a3b-icompact-mmproj, qwen4-35b-a3b-uncensored, qwen4-35b-a3b-uncensored-mmproj, all"
     return 1
   fi
   
@@ -515,6 +521,7 @@ show_sizes() {
   echo "  nomic-embed-text-v2-moe  ~0.33 GB  (Q4_K_M) - Embedding, RAG/search/similarity"
   echo "  nemotron-3-embed-1b      ~1.2 GB   (Q8_0)   - Embedding, multilingual RAG (MANUAL CONVERSION)"
   echo "  nanbeige4.2-3b       ~2.40 GB  (Q4_K_M) - Looped Transformer 3B, thinking + XML tools (nanbeige fork)"
+  echo "  nanbeige4.3-3b       ~2.60 GB  (Q4_K_M) - Looped Transformer 2x22 3B, 512K native, RL-QAT quant (vendor GGUF)"
   echo "  mellum2-12b-thinking  ~7.60 GB  (Q4_K_M) - JetBrains MoE 12B/2.5B, reasoning + tools (manual conversion)"
   echo "  ornstein-36-35b       ~21.70 GB (Q4_K_M) - Qwen3.6-35B NSC-ACE-SABER fine-tune, +2.87pp BFCL (test only)"
   echo "  agentworld-35b      ~16.50 GB  (APEX I-Compact) - Qwen native language world model, 7 agent environments"

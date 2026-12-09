@@ -1,0 +1,84 @@
+# -----------------------------------------------------------
+# NANBEIGE4.3-3B — llama.cpp UPSTREAM (arch nanbeige vivida nos 3 backends; ik quebra no KV host)
+# Nanbeige4.3-3B: 3B non-embedding (4B total), looped 22x2 = 44 efetivas, 512K nativo, Apache-2.0.
+# Vendor GGUF oficial (QAD + RL-QAT quant-aware): Q4_K_M = tier longer-context do card (KV target q5_1/q5_1).
+# Arch nanbeige viva nos 3 backends locais (upstream 4333 / ik d06e86fd / cafe b69a35c) — SEM fork (diferente do 4.1).
+# Radar CLEAN 09/dez; download byte-exato (2793675360 vs tree API). QAD+RL-QAT: checkpoint treinado sob KV quantizado.
+# REGUA 09/dez (Q4_K_M, KV host q4_0 @131K, -b 2048 -ub 512, N=1 salvo indicado):
+#   decode @131K host: short ik 29.0 / upstream 26.2 (N=4, CV 0.4%); @1.5K: ik 19.9; @32K used: 4.0 nos dois (fisica do KV host read)
+#   BUG IK (5387/d06e86fd): -nkvo + cache-reuse do 2o request = logits NaN -> ggml_abort em llama_sample_token (probabilities.txt: max=nan); repro com o cmd MINIMO e com samplers cmd/body variando; peer nb42 rodava ik 5386/300752d4 (pre-#3111..#3114); RE-TESTE quando o ik consertar o KV host cache-reuse (upstream: 4 requests verdes)
+#   --fit do ik custo -45% decode (15.6 vs 28.5 t/s com -ngl 99) — fragmento upstream usa -ngl 99 explícito
+#   ik @32K KV-GPU: decode FLAT 32.7 t/s (4/4 requests) — alternativa decode-flat com ctx 4x menor
+#   prefill @1.5K: ik 1043-1170 (ub128->512, +12%); upstream @32K fill 463 t/s (npp 32058, stress PASSOU, VRAM 3.8 GB; ik @32K: 506, VRAM 3.5 GB)
+#   threads: -t 10 -tb 16 = default (504 vs 506 @32K) — GPU/IO-bound; sem -t/-tb
+#   KV: q4_0/q4_0 (6.5 GB RAM @131K, decode max) — q5_1/q5_1 (target treinado do card) medido 18.8/28.8 t/s (-5% decode, +1.4 GB RAM); q8_0/q8_0 = 11.2 GB pinned, risco co-residente
+#   quant Q6_K: 16.8 / 22.4 t/s (-16/-18% decode, +0.7 GB pesos) — ladder p/ troca; Q8_0 4.43 GB = 72% da placa, inviavel c/ browser
+# KV 44 efet x 8 heads x 128 = 6.5 GB RAM q4_0 @131K via --no-kv-offload; VRAM modelo+buffers ~3.4-3.8 GB (segura c/ desktop).
+# Template EMBEDDED (--jinja puro) — house template = estado pre-fix (revert 8ea3edc); emb 4.3 = house + content|trim. Late-system do Claude Code 2.1.332 permanece raise_exception nos dois.
+# 512K nativo: degrau 262K = ~13 GB pinned RAM (risco com qwen4 30GB mmap co-residente); 131K = max seguro (regime do peer).
+# DFlash2 drafter do vendor (repo Nanbeige4.3-3B-Dflash2) NAO wireado — spec decode exige A/B isolado em VRAM limpa (fase 2; ik #3103 DFlash2 tambem mergeou).
+# -----------------------------------------------------------
+nanbeige4.3-3b:
+  name: Nanbeige 4.3 3B
+  description: "BOSS Zhipin's 3B generalist chat model distilled from its 33B teacher, with 131K deployed context for long-horizon agentic work. Handles: thinking on by default."
+  cmd: |
+    ${llama_server} --port ${PORT}
+    --model ${models_dir}/nanbeige4.3-3b/Nanbeige4.3-3B-Q4_K_M.gguf
+    --jinja
+    --parallel 1
+    -ngl 99
+    --ctx-size 131072
+    --no-kv-offload
+    --temp 0.6
+    --top-p 0.95
+    --top-k 20
+    --min-p 0.0
+    --repeat-penalty 1.05
+    --cache-type-k q4_0
+    --cache-type-v q4_0
+    --flash-attn auto
+    -b 2048
+    -ub 512
+    --metrics
+    --no-webui
+  filters:
+    stripParams: temperature, top_p, top_k
+    setParamsByID:
+      ${MODEL_ID}:
+        chat_template_kwargs:
+          enable_thinking: true
+          tool_call_format: xml
+        temperature: 0.6
+        top_p: 0.95
+        top_k: 20
+  ttl: 0
+  health_check_timeout: 300
+  capabilities:
+    in:
+    - text
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 131072
+  metadata:
+    size: "~2.8 GB"
+    context: 131072
+    vram_usage: "~3.8 GB VRAM + ~6.5 GB RAM"
+    source: "Nanbeige/Nanbeige4.3-3B-GGUF Q4_K_M (vendor oficial, QAD+RL-QAT)"
+    kv_cache: q4_0/q4_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: nanbeige
+    parameters: 4000000000
+    context_length: 524288
+    embedding_length: 3072
+    quantization: Q4_K_M
+    note: "TOOLS PASSARAM via rota swap 09/dez: probe get_weather Tokyo = finish_reason tool_calls com args validos. Forjado 09/dez/2026 do card do vendor (pedido do dono). Peer do nb42 aposentado 02/dez. Backend upstream por crash-free @131K host (N=4 CV 0.4%); ik (build 5387) quebra o 2o request no -nkvo+cache-reuse (NaN logits, bloco de cabeca) e fica p/ re-teste pos-fix do ik — no regime host o ik vencia decode (29 vs 26 t/s short) e prefill (506 vs 463 @32K fill, +12% com -ub 512). Samplers = row reasoning/chat do card (0.6/0.95/20; row agentic = 1.0 — pinar via setParamsByID se o caso pedir). Template: enable_thinking (pinado true), preserve_thinking (default do template; true p/ multi-turn tool use), tool_call_format xml (padrao do card; json aceito). max_tokens generoso (~1500+): think consome o cap antes do content (fin=length com cap curto, probe de 200 tok = reasoning 850+ chars e content vazio). Contexto: capabilities.context 131072 = degrau do peer nb42 (KV-RAM); nativo 524288; 262K = degrau superior c/ ~13 GB pinned, NAO promovido (risco co-residente c/ qwen4). Decode @32K used = 4 t/s (fisica do KV host read, idem peer). Alternativa regime decode-flat: ik @32K KV-GPU 32.7 t/s (bloco de cabeca). Alternativa KV q5_1/q5_1: 18.8/28.8 t/s, 7.9 GB RAM (target treinado do card). Alternativa quant na fonte: Q6_K (3.47 GB, decode 22.4/16.8 t/s) e Q8_0 (4.43 GB, inviavel c/ desktop)."

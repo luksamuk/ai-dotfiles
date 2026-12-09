@@ -624,14 +624,14 @@ models:
       parameters: 26200000000
       context_length: 262144
       embedding_length: 2304
-      quantization: APEX-I-Nano (experts mistos IQ4_NL/Q3_K/Q4_0/IQ2_S/IQ2_XXS; attn Q3_K/Q4_K; gates do loop F32; output Q5_K)
+      quantization: APEX-I-Nano
       reasoningEfforts:
         'off': 'none'
         'low': 'low'
         'medium': 'medium'
         'high': 'high'
         'xhigh': 'xhigh'
-      note: "Lane de teste do dono, 21/nov. Quant NanoPlus text-only do IsValorum: 0 tensors de visao e 0 nextn, portanto sem mmproj e sem draft. Arch inkling2_loop mergeada no vanilla pelo PR upstream 32694. Samplers do vendor TML. Gate real de frota segue ik/cafe, esta lane e vanilla e exclusiva no solver. Template tem reasoning_effort de none a max e float 0 a 0.99. Probe de tools PASSOU no fio da swap em 21/nov: finish_reason tool_calls com get_weather e argumentos validos — capabilities.tools true. Backend IK desde 22/11 (PR ik #2967 MERGEADO — 1993+ LOC de runtime inkling2_loop, merged pelo ikawrakow mesmo dia). O bug op_offload (sched_copy_experts copiava 4.7GB de experts p/ CUDA mesmo com ngl 0) e EXCLUSIVO do upstream/cafe — no ik, o mecanismo e outro (-cmoe + defer/prefetch-experts). KV host via -nkvo NAO se aplica ao ik (v vocabulario diferente); o KV usa --swa-compress no ik p/ o cache gigante do inkling. Visao ATIVA: mmproj-Inkling-2-Mini-Q8_0 (0.32 GiB) do proprio repo Abliterated (21/11); existe tambem NanoPlus-Abliterated 10.23 GiB com o mesmo mmproj, opcao de headroom se a VRAM apertar. 24/nov: ik main rebaseado com os 4 commits do dia (#2977/#2979/#2982/#2984, todos inkling2 perf); suporte inkling2 100% mergeado no upstream ik (nada pendente); binario rebuildado do merge main+house-patches. PROMOVIDO I-NANO unc 07/dez (dono: uncensored e mais rico): A/B mesma regua/binario d06e86fd - dondon 25.5/26.4 t/s, 166 t/s pp vs I-Nano 21.0/21.1, 159 t/s, VRAM 3606 MiB; -25% decode aceito; cmd literal preservado (so model/mmproj trocaram); DONDON fallback SO HD (removido do SSD 07/dez pos backup byte-exato; restore kaitchup HF)."
+      note: "Lane de teste do dono, 21/nov. Quant NanoPlus text-only do IsValorum: 0 tensors de visao e 0 nextn, portanto sem mmproj e sem draft. Arch inkling2_loop mergeada no vanilla pelo PR upstream 32694. Samplers do vendor TML. Gate real de frota segue ik/cafe, esta lane e vanilla e exclusiva no solver. Template tem reasoning_effort de none a max e float 0 a 0.99. Probe de tools PASSOU no fio da swap em 21/nov: finish_reason tool_calls com get_weather e argumentos validos — capabilities.tools true. Backend IK desde 22/11 (PR ik #2967 MERGEADO — 1993+ LOC de runtime inkling2_loop, merged pelo ikawrakow mesmo dia). O bug op_offload (sched_copy_experts copiava 4.7GB de experts p/ CUDA mesmo com ngl 0) e EXCLUSIVO do upstream/cafe — no ik, o mecanismo e outro (-cmoe + defer/prefetch-experts). KV host via -nkvo NAO se aplica ao ik (v vocabulario diferente); o KV usa --swa-compress no ik p/ o cache gigante do inkling. Visao ATIVA: mmproj-Inkling-2-Mini-Q8_0 (0.32 GiB) do proprio repo Abliterated (21/11); existe tambem NanoPlus-Abliterated 10.23 GiB com o mesmo mmproj, opcao de headroom se a VRAM apertar. 24/nov: ik main rebaseado com os 4 commits do dia (#2977/#2979/#2982/#2984, todos inkling2 perf); suporte inkling2 100% mergeado no upstream ik (nada pendente); binario rebuildado do merge main+house-patches. PROMOVIDO I-NANO unc 07/dez (dono: uncensored e mais rico): A/B mesma regua/binario d06e86fd - dondon 25.5/26.4 t/s, 166 t/s pp vs I-Nano 21.0/21.1, 159 t/s, VRAM 3606 MiB; -25% decode aceito; cmd literal preservado (so model/mmproj trocaram); DONDON fallback SO HD (removido do SSD 07/dez pos backup byte-exato; restore kaitchup HF). QUANT DETALHE 09/dez (coluna QUANT do CLI voltou a label puro APEX-I-Nano; mix movido pra ca): experts mistos IQ4_NL/Q3_K/Q4_0/IQ2_S/IQ2_XXS; attn Q3_K/Q4_K; gates do loop F32; output Q5_K."
 # -----------------------------------------------------------
 # APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, pesos
 # deletados (S5-nano-heretic.IQ4_XS 2.45 GB + mmproj F16 0.63 GB).
@@ -835,6 +835,90 @@ models:
       embedding_length: 3072
       quantization: Q4_K_M
       note: "FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). TEMPLATE 30/nov (noite): nanbeige-chat-template.jinja ganhou merge de system tardio pro header (o fio do Claude Code 2.1.332 manda env-context como role system dentro de messages; antes: raise na 83; agora: mesclado — commit ai-dotfiles 90b6398). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor. DIAGNOSTICO DE IDENTIDADE 30/nov/noite (3 condicoes, medido): com SYSTEM PROMPT na frente o modelo obedece a persona e responde identidade em uma linha (Sou Nanbeige 4.2, assistente da frota — adotou a persona da casa); sem system, o think tende a girar no bloco de tools e comer o budget (content vazio, fin=length) — a casa da receita: testchat SEMPRE com system prompt da casa. BUG NOVO ENCONTRADO (ik): request em STREAMING com array de tools VAZIO segfaulta o ik llama-server (crash 02:55, dump httplib/pool no journal, upstream exited unexpectedly) — no testchat, mandar o campo tools SEMPRE populado ou omitir o campo inteiro."
+# -----------------------------------------------------------
+# NANBEIGE4.3-3B — llama.cpp UPSTREAM (arch nanbeige vivida nos 3 backends; ik quebra no KV host)
+# Nanbeige4.3-3B: 3B non-embedding (4B total), looped 22x2 = 44 efetivas, 512K nativo, Apache-2.0.
+# Vendor GGUF oficial (QAD + RL-QAT quant-aware): Q4_K_M = tier longer-context do card (KV target q5_1/q5_1).
+# Arch nanbeige viva nos 3 backends locais (upstream 4333 / ik d06e86fd / cafe b69a35c) — SEM fork (diferente do 4.1).
+# Radar CLEAN 09/dez; download byte-exato (2793675360 vs tree API). QAD+RL-QAT: checkpoint treinado sob KV quantizado.
+# REGUA 09/dez (Q4_K_M, KV host q4_0 @131K, -b 2048 -ub 512, N=1 salvo indicado):
+#   decode @131K host: short ik 29.0 / upstream 26.2 (N=4, CV 0.4%); @1.5K: ik 19.9; @32K used: 4.0 nos dois (fisica do KV host read)
+#   BUG IK (5387/d06e86fd): -nkvo + cache-reuse do 2o request = logits NaN -> ggml_abort em llama_sample_token (probabilities.txt: max=nan); repro com o cmd MINIMO e com samplers cmd/body variando; peer nb42 rodava ik 5386/300752d4 (pre-#3111..#3114); RE-TESTE quando o ik consertar o KV host cache-reuse (upstream: 4 requests verdes)
+#   --fit do ik custo -45% decode (15.6 vs 28.5 t/s com -ngl 99) — fragmento upstream usa -ngl 99 explícito
+#   ik @32K KV-GPU: decode FLAT 32.7 t/s (4/4 requests) — alternativa decode-flat com ctx 4x menor
+#   prefill @1.5K: ik 1043-1170 (ub128->512, +12%); upstream @32K fill 463 t/s (npp 32058, stress PASSOU, VRAM 3.8 GB; ik @32K: 506, VRAM 3.5 GB)
+#   threads: -t 10 -tb 16 = default (504 vs 506 @32K) — GPU/IO-bound; sem -t/-tb
+#   KV: q4_0/q4_0 (6.5 GB RAM @131K, decode max) — q5_1/q5_1 (target treinado do card) medido 18.8/28.8 t/s (-5% decode, +1.4 GB RAM); q8_0/q8_0 = 11.2 GB pinned, risco co-residente
+#   quant Q6_K: 16.8 / 22.4 t/s (-16/-18% decode, +0.7 GB pesos) — ladder p/ troca; Q8_0 4.43 GB = 72% da placa, inviavel c/ browser
+# KV 44 efet x 8 heads x 128 = 6.5 GB RAM q4_0 @131K via --no-kv-offload; VRAM modelo+buffers ~3.4-3.8 GB (segura c/ desktop).
+# Template EMBEDDED (--jinja puro) — house template = estado pre-fix (revert 8ea3edc); emb 4.3 = house + content|trim. Late-system do Claude Code 2.1.332 permanece raise_exception nos dois.
+# 512K nativo: degrau 262K = ~13 GB pinned RAM (risco com qwen4 30GB mmap co-residente); 131K = max seguro (regime do peer).
+# DFlash2 drafter do vendor (repo Nanbeige4.3-3B-Dflash2) NAO wireado — spec decode exige A/B isolado em VRAM limpa (fase 2; ik #3103 DFlash2 tambem mergeou).
+# -----------------------------------------------------------
+  nanbeige4.3-3b:
+    name: Nanbeige 4.3 3B
+    description: "BOSS Zhipin's 3B generalist chat model distilled from its 33B teacher, with 131K deployed context for long-horizon agentic work. Handles: thinking on by default."
+    cmd: |
+      ${llama_server} --port ${PORT}
+      --model ${models_dir}/nanbeige4.3-3b/Nanbeige4.3-3B-Q4_K_M.gguf
+      --jinja
+      --parallel 1
+      -ngl 99
+      --ctx-size 131072
+      --no-kv-offload
+      --temp 0.6
+      --top-p 0.95
+      --top-k 20
+      --min-p 0.0
+      --repeat-penalty 1.05
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      --flash-attn auto
+      -b 2048
+      -ub 512
+      --metrics
+      --no-webui
+    filters:
+      stripParams: temperature, top_p, top_k
+      setParamsByID:
+        ${MODEL_ID}:
+          chat_template_kwargs:
+            enable_thinking: true
+            tool_call_format: xml
+          temperature: 0.6
+          top_p: 0.95
+          top_k: 20
+    ttl: 0
+    health_check_timeout: 300
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: "~2.8 GB"
+      context: 131072
+      vram_usage: "~3.8 GB VRAM + ~6.5 GB RAM"
+      source: "Nanbeige/Nanbeige4.3-3B-GGUF Q4_K_M (vendor oficial, QAD+RL-QAT)"
+      kv_cache: q4_0/q4_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: nanbeige
+      parameters: 4000000000
+      context_length: 524288
+      embedding_length: 3072
+      quantization: Q4_K_M
+      note: "TOOLS PASSARAM via rota swap 09/dez: probe get_weather Tokyo = finish_reason tool_calls com args validos. Forjado 09/dez/2026 do card do vendor (pedido do dono). Peer do nb42 aposentado 02/dez. Backend upstream por crash-free @131K host (N=4 CV 0.4%); ik (build 5387) quebra o 2o request no -nkvo+cache-reuse (NaN logits, bloco de cabeca) e fica p/ re-teste pos-fix do ik — no regime host o ik vencia decode (29 vs 26 t/s short) e prefill (506 vs 463 @32K fill, +12% com -ub 512). Samplers = row reasoning/chat do card (0.6/0.95/20; row agentic = 1.0 — pinar via setParamsByID se o caso pedir). Template: enable_thinking (pinado true), preserve_thinking (default do template; true p/ multi-turn tool use), tool_call_format xml (padrao do card; json aceito). max_tokens generoso (~1500+): think consome o cap antes do content (fin=length com cap curto, probe de 200 tok = reasoning 850+ chars e content vazio). Contexto: capabilities.context 131072 = degrau do peer nb42 (KV-RAM); nativo 524288; 262K = degrau superior c/ ~13 GB pinned, NAO promovido (risco co-residente c/ qwen4). Decode @32K used = 4 t/s (fisica do KV host read, idem peer). Alternativa regime decode-flat: ik @32K KV-GPU 32.7 t/s (bloco de cabeca). Alternativa KV q5_1/q5_1: 18.8/28.8 t/s, 7.9 GB RAM (target treinado do card). Alternativa quant na fonte: Q6_K (3.47 GB, decode 22.4/16.8 t/s) e Q8_0 (4.43 GB, inviavel c/ desktop)."
   lfm2.5-colbert-350m:
     name: LFM2.5 ColBERT 350M
     description: Liquid AI ColBERT reranker for RAG retrieval pipelines. CPU-only serving.
@@ -2147,6 +2231,7 @@ matrix:
     # lfm8: lfm2.5-8b-a1b  # REMOVED Sep 10 2026 — GGUF deleted (bench 16/105, user confia no 2.6b); fragment em _removed/
     # lfm26: lfm2.5-2.6b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/
     # nb42: nanbeige4.2-3b  # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso deletado; restore: re-download owao Q4_K_M + descomentar  # ATIVO RE 30/nov — forjado do zero pelo dono (looped 3B, ik KV-lógico @131K); card: LCB-v6 72.5
+    nb43: nanbeige4.3-3b  # ATIVO 09/dez/2026 (dono) — Nanbeige4.3-3B vendor RL-QAT, looped 2x22, 512K nativo; arch nanbeige (upstream 4333+), classe sp26/nb42
     # s5h: s5-nano-heretic  # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, pesos deletados; restore: re-download mradermacher + descomentar  # ATIVO 30/nov — S5-nano (maritaca, PT-BR) + ablação heretic v1.2.0 (KL 0.0408, visão/MTP intatos); ik canônico A/B 08/nov
     # Especialista logica formal (webAI, base Granite 4.2-3B da IBM) — lane nova, nao substitui
     # twp: twil-lm3-pro  # APOSENTADO 31/10/2026 (dono) — GGUF deletado, fragment _disabled/ + HELPER; restore: re-download webAI Q6_K + mv fragment
@@ -2278,10 +2363,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "sp26 & lfm317 & (lfmcol | eg2) & qpfim & pkstt"  # 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "sp26 & lfm317 & nb43 & (lfmcol | eg2) & qpfim & pkstt"  # 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "sp26 & lfm317 & pkstt"  # 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "sp26 & lfm317 & nb43 & pkstt"  # 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -2401,6 +2486,7 @@ matrix:
     # julia: 1  # APOSENTADO 11/nov/2026 (dono: snake em refactor)
     sp26: 2  # REATIVADO 03/dez  # 4,07 GB denso Q8_0  # 3,54 GB denso — reload barato
     # nb42: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 2,4 GB looped — reload barato, classe do sp26
+    nb43: 2  # 2,79 GB looped (Q4_K_M RL-QAT) — reload barato, classe do sp26/lfm317
     # s5h: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 3,1 GB c/ mmproj na RAM — reload barato, classe do sp26
     # raon: 2  # APOSENTADO 25/nov/2026 (dono)
     # raonmini: 6  # APOSENTADO 15/nov
