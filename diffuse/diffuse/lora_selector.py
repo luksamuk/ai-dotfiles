@@ -1,6 +1,9 @@
 """Seleção unificada de LoRAs — dois seletores, uma fonte de verdade.
 
 Modos (SelectorCfg.selector):
+  - "none"     (DEFAULT desde 09/dez/2026): seletor aposentado (dono: selecao manual
+               por tag <lora:...>); rerank ColBERT e decision d1-2b ficam opt-in via
+               CLI/env/yaml (--lora-selector llm|decision).
   - "llm"      (alias "reranker"): rerank ColBERT pré-ordena o catálogo elegível e o
                LLM escolhe 0-2 IDs via linha "LORAS:" na própria resposta do enhance
                (comportamento histórico da casa).
@@ -37,7 +40,7 @@ _DISTILL = re.compile(r"dmd|turbo_distill", re.I)
 
 @dataclass
 class SelectorCfg:
-    selector: str = "llm"          # "llm" | "decision"
+    selector: str = "none"         # "none" | "llm" | "decision" (default none: selecao manual aposenta os seletores)
     decision_model: str = "d1-3b"
     decision_threshold: float = 0.5
     decision_max: int = 2          # 25/out: 4 empilhados derreteram (caso qwen21 radiancechrome+slider); teto 2
@@ -74,12 +77,12 @@ def load_selector_cfg(args) -> SelectorCfg:
         except Exception:
             return None
 
-    sel = cli("lora_selector") or env("lora_selector", str) or yml("lora_selector", str) or "llm"
+    sel = cli("lora_selector") or env("lora_selector", str) or yml("lora_selector", str) or "none"
     if sel == "reranker":          # alias aceito (o rerank é a 1ª etapa; quem decide é o LLM)
         sel = "llm"
-    if sel not in ("llm", "decision"):
-        print(f"  [warn] lora_selector invalido {sel!r} — usando 'llm'")
-        sel = "llm"
+    if sel not in ("none", "llm", "decision"):
+        print(f"  [warn] lora_selector invalido {sel!r} — usando 'none'")
+        sel = "none"
 
     model = cli("decision_model") or env("decision_model", str) or yml("decision_model", str) or "d1-3b"
     th = cli("decision_threshold")

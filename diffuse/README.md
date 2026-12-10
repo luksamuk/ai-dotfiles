@@ -38,9 +38,16 @@ diffuse generate -m qwen-image-2.1 --edit photo.png -p "add a red hat"
 # Manual LoRA tag (name WITHOUT .safetensors)
 diffuse generate -m qwen-image-2.1 -p "<lora:FlatAnime_Qwen_2.1:1.0> an anime girl, flat colors"
 
-# Prompt enhance (LLM) + LoRA selection (llm | decision model)
+# Prompt enhance (LLM). LoRA selection is manual now (<lora:> tags); the old
+# llm/decision selectors remain opt-in via --lora-selector
 diffuse generate -m qwen-image-2.1 --enhance --nsfw -p "..."
-diffuse generate -m qwen-image-2.1 --enhance --nsfw --lora-selector decision -p "..."
+
+# Enhance-only dry run: enhanced prompt to a .txt, nothing else runs
+# (no LoRA selection, no llama-swap eviction, no pipeline load, no image).
+# Resident model untouched when the fleet enhance model IS the loaded one
+# (default qwen4-35b-a3b#xhigh) or via --enhance-with <resident-model>
+diffuse generate -m qwen-image-2.1-turbo --enhance-only -p "..."
+diffuse generate -m qwen-image-2.1-turbo --enhance-only --enhance-out out.txt -p "..."
 ```
 
 ## LoRA selection
@@ -50,9 +57,12 @@ Unified catalogs live in `~/.local/share/diffuse/loras_<family>.json` (`nsfw: bo
 `~/.local/share/fleet/enhance-models.yaml` (flags: `--lora-selector`, `--decision-model`,
 `--decision-threshold`, `--decision-max`):
 
-- **llm** (default): ColBERT rerank → enhance LLM picks 0-2 via a `LORAS:` line
-- **decision**: fleet decision model (`d1-3b` via llama-swap `/v1/systemone`) scores
-  every eligible LoRA independently (one `noul` question each); cutoff 0.5, max 4
+Both are RETIRED as of 2026-12-09 (manual tags are the doctrine) and remain
+opt-in via flags: default is `none`.
+
+- **llm**: ColBERT rerank → enhance LLM picks 0-2 via a `LORAS:` line
+- **decision**: fleet decision model via llama-swap `/v1/systemone` scores
+  every eligible LoRA independently (one `noul` question each); cutoff 0.5
 
 Manual `<lora:NAME:mult>` tags override the selector and skip it entirely. Distilled
 LoRAs (turbo/DMD) are never selectable — they enter via `--turbo` or tags only.

@@ -30,15 +30,21 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
 
 def resolve_enhance_endpoint(model: str) -> tuple:
-    """Resolve a model id to (base_url, model_name).
+    """Resolve a model id to (base_url, model_name, reasoning_effort).
 
     "ollama:<name>" routes to the Ollama daemon; anything else goes to llama-swap.
     Returns the model name with the prefix stripped so the API call uses the
-    bare id.
+    bare id. A "#effort" suffix (e.g. "qwen4-35b-a3b#xhigh") is split off into
+    the third element and travels VERBATIM as `reasoning_effort` in the request
+    payload — no validation of the value (escada do template é problema de quem
+    configura). Sem sufixo → None → o payload NÃO leva a chave.
     """
+    effort: str | None = None
+    if "#" in model:
+        model, _, effort = model.partition("#")
     if model.startswith("ollama:"):
-        return OLLAMA_URL, model[len("ollama:"):]
-    return LLAMA_SWAP_URL, model
+        return OLLAMA_URL, model[len("ollama:"):], effort
+    return LLAMA_SWAP_URL, model, effort
 
 
 
@@ -141,7 +147,7 @@ def enhance_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
     # queima o resto.
     max_tokens_val = 65536
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -150,6 +156,7 @@ def enhance_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -243,7 +250,7 @@ def enhance_qwen21_prompt(prompt: str, model: str, nsfw: bool = False, extra_sys
 
     max_tokens_val = 65536
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -252,6 +259,7 @@ def enhance_qwen21_prompt(prompt: str, model: str, nsfw: bool = False, extra_sys
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -319,7 +327,7 @@ def enhance_moss_prompt(prompt: str, model: str, nsfw: bool = False, extra_syste
 
     max_tokens_val = 65536  # Moss: teto p/ thinking (era 4096 — esvazrava com [handle-think-EXTINTO 12/nov/2026])
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -328,6 +336,7 @@ def enhance_moss_prompt(prompt: str, model: str, nsfw: bool = False, extra_syste
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -395,7 +404,7 @@ def enhance_fibo_prompt(prompt: str, model: str, nsfw: bool = False, extra_syste
 
     max_tokens_val = 65536  # caption VGL passa facil de 1k palavras; teto p/ thinking
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -404,6 +413,7 @@ def enhance_fibo_prompt(prompt: str, model: str, nsfw: bool = False, extra_syste
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -485,7 +495,7 @@ def enhance_vision_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
     # Same reasoning as ideogram enhance: thinking models need more tokens
     max_tokens_val = 65536
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -494,6 +504,7 @@ def enhance_vision_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -557,7 +568,7 @@ def enhance_agate_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
     # Same reasoning as the other enhance modes: thinking models need a large budget
     max_tokens_val = 65536
 
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     payload = json.dumps({
         "model": _enhance_model,
         "messages": [
@@ -566,6 +577,7 @@ def enhance_agate_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
         ],
         "temperature": 0.7,
         "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -625,6 +637,7 @@ def _check_model_vision(model: str) -> bool:
     import urllib.request
     import urllib.error
 
+    model = model.partition("#")[0]  # '#effort' não participa de lookups de id/capability
     if model.startswith("ollama:"):
         name = model[len("ollama:"):]
         # Ollama /api/show publica capabilities; glm-4.5v/glm-5.3-flash etc. são
@@ -692,7 +705,7 @@ def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: boo
     On failure, enhanced_prompt is the original prompt and raw_response contains
     the LLM output or error string.
     """
-    _enhance_url, _enhance_model = resolve_enhance_endpoint(model)
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
     import base64
     import urllib.request
     import urllib.error
@@ -739,7 +752,8 @@ def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: boo
                 {"role": "user", "content": img_parts + [{"type": "text", "text": user_text}]},
             ],
             "temperature": 0.5,
-            "max_tokens": 65536,  # teto p/ [handle-think-EXTINTO 12/nov/2026] (o budget de 16384 esvaziava o content)
+            "max_tokens": 65536,  # teto p/ thinking (o budget de 16384 esvaziava o content)
+            **({"reasoning_effort": _effort} if _effort else {}),
         }).encode("utf-8")
 
     t0 = time.perf_counter()

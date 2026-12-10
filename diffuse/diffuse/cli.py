@@ -53,6 +53,47 @@ def _reapply_lora_tags(enhanced, tags):
     return enhanced
 
 
+def _strip_inline_thinking(text: str) -> str:
+    """Strip inline think-tag blocks some lanes leave inside `content`.
+
+    llama-swap backends normally separate reasoning into `reasoning_content`
+    (already excluded by the enhance call); this only catches inline leakage.
+    The tag literals are built at runtime on purpose - keep it that way.
+    """
+    import re
+    if not text:
+        return text
+    _tag_open = "<" + "t" + "hink" + ">"
+    _tag_close = "<" + "/" + "t" + "hink" + ">"
+    cleaned = re.sub(_tag_open + r".*?" + _tag_close, "", text, flags=re.DOTALL)
+    return cleaned.strip() or text.strip()
+
+
+def _finish_enhance_only(args, prompt: str) -> None:
+    """--enhance-only bail-out: persist the final prompt and stop before evict/load.
+
+    Runs at the end of the enhancement phase of each runner, BEFORE any
+    evict_llm()/pipeline load: the resident llama-swap model (e.g. whatever the
+    user keeps loaded) stays in place and nothing else happens - no LoRA
+    selection, no diffusion model, no render. Output defaults to
+    ./enhanced_prompt.txt in the caller's directory (DIFFUSE_ORIG_CWD survives
+    the run.sh cd), override with --enhance-out.
+    """
+    text = _strip_inline_thinking(prompt)
+    out_arg = getattr(args, "enhance_out", None) or "enhanced_prompt.txt"
+    out_path = Path(out_arg)
+    if not out_path.is_absolute():
+        out_path = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd()))) / out_path
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text + "\n", encoding="utf-8")
+        print(f"\n  Enhance-only dry run: prompt written to {out_path} ({len(text)} chars)")
+        print(f"  (no LoRA selection, no llama-swap eviction, no pipeline load, no render)")
+    except OSError as e:
+        print(f"\n  [warn] could not write {out_path} ({e}) - printing to stdout only")
+    print(f"\n{text}\n")
+
+
 # ── Argument parsing ───────────────────────────────────────────────────────
 def parse_size(s: str) -> tuple[int, int]:
     """Parse 'WxH' (e.g. '1024x1024') into (width, height)."""
@@ -338,8 +379,10 @@ def parse_args() -> argparse.Namespace:
         help="List the LoRA inventory (catalog x files on disk, orphans/ghosts) and exit.",
     )
     p.add_argument(
-        "--lora-selector", choices=["llm", "reranker", "decision"], default=None,
-        help="LoRA selection mode: llm (rerank + LLM, default) or decision (systemone model).",
+        "--lora-selector", choices=["none", "llm", "reranker", "decision"], default=None,
+        help="LoRA selection mode. Default none - selectors are RETIRED (manual <lora:> tags "
+             "are the doctrine). Opt-in here: llm (ColBERT rerank + LLM picks) or decision "
+             "(decision model via /v1/systemone).",
     )
     p.add_argument(
         "--decision-model", default=None,
@@ -369,6 +412,8 @@ def parse_args() -> argparse.Namespace:
         help="Enhance prompt using a specific model. Any llama-swap model works "
              "(e.g. qwen3.5-4b, laguna-xs2). Prefix with 'ollama:' to use the local "
              "Ollama daemon instead (port 11434), e.g. ollama:glm-5.3-flash:cloud. "
+             "A '#effort' suffix sets reasoning_effort for that call "
+             "(e.g. qwen4-35b-a3b#xhigh) — value goes verbatim, no validation. "
              "Implies --enhance.",
     )
     p.add_argument(
@@ -381,6 +426,18 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--show-enhanced", action="store_true",
         help="(no-op, kept for compatibility) enhanced prompt is ALWAYS shown right after enhancement, before the render starts",
+    )
+    p.add_argument(
+        "--enhance-only", action="store_true",
+        help="Dry run: stop right after the LLM prompt enhancement - no LoRA selection, "
+             "no llama-swap eviction, no pipeline load, no image. The final prompt is "
+             "written to a .txt file and echoed to stdout. The enhance model comes from "
+             "the fleet config (or --enhance-with); point it at the currently loaded "
+             "llama-swap model and your resident model stays in place, untouched.",
+    )
+    p.add_argument(
+        "--enhance-out", metavar="FILE", default=None,
+        help="Output .txt path for --enhance-only (default: ./enhanced_prompt.txt in the caller's directory).",
     )
     p.add_argument(
         "--cpu-fallback", action="store_true",
@@ -460,22 +517,28 @@ def _load_enhance_config(model_info: dict | None = None) -> str:
     """Resolve o modelo de enhance via config externa da frota.
 
     Ordem: chave 'diffuse' em enhance-models.yaml → fallback declarado →
-    registry (enhance_model do models.py) → qwen3.5-4b. Valida os handles
-    contra /v1/models do llama-swap (evita o 404 silencioso do episódio
-    f210454). Fail-open se o swap estiver fora (aceita o primeiro).
+    registry (enhance_model do models.py) → qwen3.5-4b. Valida os CANDIDATOS
+    base (sem '#effort') contra /v1/models do llama-swap (evita o 404
+    silencioso do episódio f210454). Fail-open se o swap estiver fora
+    (aceita o primeiro). A chave opcional `effort:` é anexada como sufixo
+    '#effort' ao handle vencedor e vai verbatim no payload como
+    reasoning_effort — sem validação da escada (kwarg em template sem
+    suporte é inofensivo; quem configura conhece os rungs).
 
     Módulo-level (não aninhada) de propósito: os runners por modelo
     (_run_qwen21_*, _run_moss_*, etc.) precisam do MESMO handle resolvido
-    pela config — inclusive o sufixo [handle-think-EXTINTO 12/nov/2026]. Quando esta função vivia
-    aninhada em main(), cada runner re-resolvia do models.py e o [handle-think-EXTINTO 12/nov/2026]
+    pela config — inclusive o sufixo '#effort'. Quando esta função vivia
+    aninhada em main(), cada runner re-resolvia do models.py e o handle
     do fleet se perdia no payload.
     """
     cfg_path = os.path.expanduser("~/.local/share/fleet/enhance-models.yaml")
     candidates: list[str] = []
+    effort: str | None = None
     try:
         import yaml as _yaml
         cfg = _yaml.safe_load(open(cfg_path)) or {}
         entry = cfg.get("diffuse") or {}
+        effort = entry.get("effort") or None  # ausente = payload não leva reasoning_effort
         if entry.get("model"):
             candidates.append(entry["model"])
         if entry.get("fallback"):
@@ -503,9 +566,12 @@ def _load_enhance_config(model_info: dict | None = None) -> str:
         pass
 
     for cand in candidates:
-        if cand and (not live or cand in live or (cand + "[handle-think-EXTINTO 12/nov/2026]") in live):
-            return cand
-    return "qwen3.5-4b"
+        base = cand.split("#")[0] if cand else cand
+        if cand and (not live or base in live):
+            # o '#effort' da config anexa ao vencedor e vai verbatim no payload —
+            # sem validação por aqui (escada do template é de quem configura)
+            return f"{cand}#{effort}" if (effort and "#" not in cand) else cand
+    return f"qwen3.5-4b#{effort}" if effort else "qwen3.5-4b"
 
 
 def main() -> None:
@@ -515,6 +581,9 @@ def main() -> None:
         return
 
     args = parse_args()
+
+    if args.enhance_only:
+        args.enhance = True  # implied
 
     if args.lora:
         print_loras()
@@ -691,7 +760,7 @@ def main() -> None:
     # ── Anima (CircleStone×Comfy, 2B anime) via sd.cpp — T2I puro ──        return
 
     # ── LLM eviction (free VRAM for diffusion) ──
-    if args.evict_llm:
+    if args.evict_llm and not args.enhance_only:
         running = llama_swap_running_models()
         if running:
             print(f"  🔄 Evicting LLM models: {', '.join(running)}")
@@ -788,6 +857,11 @@ def main() -> None:
             # Apply enhanced prompt
             if enhance_type in ("vision", "agate") and enhanced_result != prompt:
                 prompt = enhanced_result
+
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
 
     # Show warm/cold estimate
     prior = get_previous_runs(model_name, width, height)
@@ -1059,6 +1133,11 @@ def _run_bonsai_image(
             _show_enhanced_if_requested(args, enhanced)
             prompt = enhanced
 
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
     # Evict LLMs before loading
     running = llama_swap_running_models()
     if running:
@@ -1211,6 +1290,11 @@ def _run_fibo_sdcpp_image(
             _show_enhanced_if_requested(args, enhanced)
             prompt = enhanced
 
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
     # Evict LLMs antes de carregar (o DiT do Fibo usa RAM pesada via --offload-to-cpu)
     running = llama_swap_running_models()
     if running:
@@ -1315,6 +1399,11 @@ def _run_flux3_wan2gp_image(
             prompt = enhanced
         else:
             print(f"     \u26a0\ufe0f  Enhancement failed - using raw prompt")
+
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
 
     # Evict LLMs (TE runs on CPU, but nothing else should hold VRAM)
     running = llama_swap_running_models()
@@ -1492,6 +1581,11 @@ def _run_h3img_wan2gp_image(
     print(f"     {width}x{height}, {args.steps} steps, cfg=1.0, seed={seed}")
     if refs:
         print(f"     Edit mode com {len(refs)} ref(s): {[os.path.basename(r) for r in refs]}")
+
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
 
     running = llama_swap_running_models()
     if running:
@@ -1679,6 +1773,11 @@ def _run_moss_wan2gp_image(
         if prompt != _pre_moss and enhanced is None:
             enhanced = prompt
 
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
     # Evict LLMs (TE runs on CPU, but nothing else should hold VRAM)
     running = llama_swap_running_models()
     if running:
@@ -1852,6 +1951,11 @@ def _run_qwen21_turbo_wan2gp_image(
         if prompt != _pre_sel and enhanced is None:
             enhanced = prompt
 
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
     # Evict LLMs (TE runs on CPU with block offload; nothing else holds VRAM)
     running = llama_swap_running_models()
     if running:
@@ -1962,7 +2066,8 @@ def _run_qwen21_wan2gp_image(
     running = llama_swap_running_models()
     if running:
         print(f"  \U0001f504 Evicting LLM models: {', '.join(running)}")
-        evict_llm()
+        if not args.enhance_only:
+            evict_llm()
     enhanced = None
     if args.enhance or args.enhance_with or getattr(args, "enhance_edit_with", None):
         # Resolve pela CONFIG DO FLEET (pode trazer [handle-think-EXTINTO 12/nov/2026]). Antes esta linha
@@ -2060,6 +2165,11 @@ def _run_qwen21_wan2gp_image(
             print("  ⚠️  --nsfw sem --enhance: sem seleção inteligente (modo llm); rodando base")
         if prompt != _pre_sel and enhanced is None:
             enhanced = prompt  # o registro (debrief) acompanha o prompt final
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
     print(f"  [1/3] Loading Qwen-Image 2.1 Uncensored pipeline (WanGP, {model_info['bits']})...")
     config, load_time = load_pipeline_wan2gp(model_name)
     print(f"        WanGP config ready")
