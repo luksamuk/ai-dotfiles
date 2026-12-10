@@ -62,7 +62,7 @@ matrix:
     # fct: portal-core-fact  # APOSENTADO 25/nov/2026 (dono — publicado no HF) — pesos deletados; fragment unlisted, receita intacta
     # Empero Qwen3.8 distillations REMOVED Sep 10 2026 — GGUFs deleted (eq2: sem caso de uso; eq4: nunca surpreendeu), fragments em _removed/
     # Pollard memory-fit Qwen2.5-Coder-1.5B (FIM, imatrix, CPU-only)
-    qpfim: qwen2.5-coder-1.5b-pollard  # reativado 16/out — FIM CPU-only (k2fim/k2p/k2 _disabled: GGUFs deletados no aperto SSD; restore: mv _disabled → models + vars)
+    # qpfim: qwen2.5-coder-1.5b-pollard  # APOSENTADO 10/dez/2026 (dono: "aposenta tudo") — FIM CPU-only saiu; fragment _retired/; pesos (qwen2.5-coder-1.5b-pollard-new, 874 MB) espelhados no HD byte-exato; restore: mv fragment _retired/ → models/ + rsync pesos HD→SSD + descomentar
     # k2fim: k2-horizon-3.7b-pollard-fim  # _disabled 16/out — pesos deletados (aperto SSD)
     # k2p: k2-horizon-3.7b-pollard  # _disabled 16/out — idem
     # k2: k2-horizon-36b  # _disabled 16/out — pasta k2-horizon-36b deletada
@@ -136,7 +136,7 @@ matrix:
     # REATIVADO 07/nov — vanilla (kernels Q1_0 upstream + ngram-mod), dense 27B binário 1.125 bpw, 131K
     # b27: bonsai-27b  # APOSENTADO 12/nov/2026 (dono) — probe 2048 reprovado; fragment _disabled/ + epitaph; GGUFs em disco (4.2GB)
     # Tradução
-    tg: translategemma-4b
+    # tg: translategemma-4b  # APOSENTADO 10/dez/2026 (dono) — role [model.translate] do sprach morre junto; fragment _retired/; pesos espelhados no HD (2.49 G, MATCH); restore: mv fragment + rsync + descomentar
     # Português jurídico (Qwen3.5-9B LoRA, instruct)
     # athenas: athenas-symbiote-9b  # disabled
     # Audio
@@ -153,7 +153,7 @@ matrix:
     # Multimodal embedding (Google, 740M, texto+img+audio+video, 768d MRL, Apache 2.0)
     eg2: embeddinggemma-2
     # Reranker (late-interaction, CPU-only)
-    lfmcol: lfm2.5-colbert-350m
+    # lfmcol: lfm2.5-colbert-350m  # APOSENTADO 10/dez/2026 (dono) — reranker late-interaction; arquivo unico lfm2.5-embed/LFM2.5-ColBERT-350M-Q8_0.gguf espelhado no HD (378 MB, MATCH); sets rerank_*/embed_only comentados junto; restore: mv fragment + rsync gguf + descomentar
     # Decision models (System One scorers, /v1/systemone) — exclusive no
     # matrix (fora de sets). HISTORICO: laya DESINSTALADO 20/out (recall@3 21%);
     # julia-1 APOSENTADO 11/nov/2026 (dono: snake em refactor, sem uso) —
@@ -162,7 +162,7 @@ matrix:
     # (2 scores via pooled output, UMA passada). CPU-only (doutrina decision).
     # Uma pergunta fixa (prompt no template do GGUF), rota /v1/systemone.
     # mojev: minicpm-ocr-jev  # _disabled 02/nov 2026 (pesos off disk; fragment em _disabled/)
-    sp26: spark-x2.6-4b  # REATIVADO 03/dez (dono: stock Q8_0 p/ xhtoken bench) — XHToken 4B denso (arch spark2_5) (dono, c/ honras) — unlisted, peso deletado; restore: fonte daydreamwarrior + descomentar  # XHToken 4B denso (arch spark2_5), 131K medido em 88,7% — smoke 24/out
+    # sp26: spark-x2.6-4b  # APOSENTADO 10/dez/2026 (dono) — pesos JA AUSENTES do SSD (lane zumbi: fragment apontava GGUF inexistente local); espelho HD models/llama-models/spark-x2.6-4b/ (9.5 G); default do sprachspiel migrado p/ cyber-tiel-coder; restore: rsync HD + mv fragment + descomentar
     # raon: raon-1-nano  # APOSENTADO 25/nov/2026 (dono) — pesos deletados; fragment unlisted, receita intacta
     # raonmini: raon-1-mini-preview  # APOSENTADO 15/nov/2026 (dono, sem uso) — fragment _disabled/ + pesos fora (16 GB); raon-1-nano permanece
     # saluki27: saluki-27b  # REMOVIDO 12/nov/2026 tarde (dono, orçamento disco p/ H3-Image) — foi reativado hoje de manhã; recovery: fragment _disabled/ + hf download ConwayResearch/Underdog-Saluki-27B-1.0
@@ -184,10 +184,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "sp26 & lfm317 & nb43 & (lfmcol | eg2) & qpfim & pkstt"  # 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "lfm317 & nb43 & eg2 & pkstt"  # 10/dez: -sp26 -qpfim -lfmcol (aposentados c/ honras) | 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "sp26 & lfm317 & nb43 & pkstt"  # 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "lfm317 & nb43 & pkstt"  # 10/dez: -sp26 (aposentadoria c/ honras) | 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 (sem set = exclusivo no solver) | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -208,7 +208,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(ctiel | ink | mc5 | q435) & (lfmcol | eg2) & qpfim & pkstt"  # 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
+    heavy: "(ctiel | ink | mc5 | q435) & eg2 & pkstt"  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -216,19 +216,19 @@ matrix:
 
     # Tradução (leve, cabe com embedding/reranker)
     # translate_embed removed (hmt uninstalled)
-    translate_only: "tg"
+    # translate_only: "tg"  # APOSENTADO 10/dez/2026 (dono) — set morre com o tg
 
     # External TTS (separate process, same GPU)
 
     # Embedding/Reranker sozinho (RAG indexing, semantic search, reranking)
     # AND entre todos os CPU-only: coexistem (zero VRAM) — OR evitaria em ping-pong
-    embed_only: "lfmcol & eg2 & pkstt"  # 27/11: lfmemb des-reativado pós-aula | 31/10: lfmemb aposentado | 09/11: +nemb reativado | 12/nov: nemb REMOVIDO
+    embed_only: "eg2 & pkstt"  # 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula | 31/10: lfmemb aposentado | 09/11: +nemb reativado | 12/nov: nemb REMOVIDO
 
     # Reranker sozinho (late-interaction reranking, CPU-only)
-    rerank_only: "lfmcol"
+    # rerank_only: "lfmcol"  # APOSENTADO 10/dez/2026 (dono) — set morre com o colbert
 
     # Reranker + Embedding (two-stage retrieval: dense → rerank)
-    rerank_embed: "lfmcol & eg2 & pkstt"  # 27/11: lfmemb des-reativado pós-aula (OR vira single member) | 31/10: lfmemb aposentado | 09/11: +nemb | 12/nov: nemb REMOVIDO
+    rerank_embed: "eg2 & pkstt"  # 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula (OR vira single member) | 31/10: lfmemb aposentado | 09/11: +nemb | 12/nov: nemb REMOVIDO
 
   # Custo de eviction (modelos mais caros pra recarregar = prioridade pra ficar)
   evict_costs:
@@ -285,7 +285,7 @@ matrix:
     # twp: 2  # APOSENTADO 31/10/2026 junto do modelo
     # eq2: 2  # REMOVED Sep 10 2026
     # eq4: 3  # REMOVED Sep 10 2026
-    qpfim: 1
+    # qpfim: 1  # APOSENTADO 10/dez/2026 (dono)
     lfm317: 2  # 1.7B Q8 ~2GB GPU
     # lfm3lp: 2  # REMOVIDO 02/dez/2026 (extinção do loop)  # 1.7B looped Q8 ~2.1GB GPU
     # spc: 1   # APOSENTADO 25/nov/2026 (dono)
@@ -300,12 +300,12 @@ matrix:
     # nemb: 1  # APOSENTADO 21/out 2026
     # nemb: 1  # REMOVIDO 12/nov/2026 (estava REATIVADO 09/nov)
     eg2: 1
-    lfmcol: 1
-    tg: 2
+    # lfmcol: 1  # APOSENTADO 10/dez/2026 (dono)
+    # tg: 2  # APOSENTADO 10/dez/2026 (dono)
     # Decision models (juizes /v1/systemone) - recarregam em ~2s, evictam primeiro
     # laya: 1  # DESINSTALADO 20/out/2026
     # julia: 1  # APOSENTADO 11/nov/2026 (dono: snake em refactor)
-    sp26: 2  # REATIVADO 03/dez  # 4,07 GB denso Q8_0  # 3,54 GB denso — reload barato
+    # sp26: 2  # APOSENTADO 10/dez/2026 (dono)  # 3,54 GB denso — reload barato
     # nb42: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 2,4 GB looped — reload barato, classe do sp26
     nb43: 2  # 2,79 GB looped (Q4_K_M RL-QAT) — reload barato, classe do sp26/lfm317
     # s5h: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 3,1 GB c/ mmproj na RAM — reload barato, classe do sp26
