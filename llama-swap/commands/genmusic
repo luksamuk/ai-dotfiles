@@ -25,17 +25,42 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from swap_client import SwapClient, SwapError  # noqa: E402
 
 DEF_MODEL = "ace-music-v1-flash"
-DEF_HOST = os.environ.get("LLAMA_SWAP_HOST", "127.0.0.1")
-DEF_PORT = os.environ.get("LLAMA_SWAP_PORT", "12434")
 TTY = sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _env_hostport():
+    """LLAMA_SWAP_HOST pode chegar como host, host:port ou URL completa; normaliza."""
+    host, port = "127.0.0.1", "12434"
+    raw_host = os.environ.get("LLAMA_SWAP_HOST", "")
+    if raw_host:
+        if "://" in raw_host:
+            from urllib.parse import urlparse
+            parsed = urlparse(raw_host)
+            host = parsed.hostname or host
+            if parsed.port:
+                port = str(parsed.port)
+        elif ":" in raw_host:
+            host, port = raw_host.rsplit(":", 1)
+        else:
+            host = raw_host
+    raw_port = os.environ.get("LLAMA_SWAP_PORT", "")
+    if raw_port and raw_port.isdigit():
+        port = raw_port
+    return host, port
+
+
+_DEF_HOST, _DEF_PORT = _env_hostport()
 
 
 def gum(args, default=None):
     """Roda um comando gum; devolve stdout strip ou None se falhar/vazio."""
     if shutil.which("gum") is None or not TTY:
         return None
+    # o gum renderiza a UI no stderr e devolve o valor pelo stdout: capturar
+    # apenas o stdout e deixar o stderr herdar do terminal, senão o TUI não
+    # encontra terminal nenhum e some da tela (provado no tu, 11/12/2026).
     try:
-        r = subprocess.run(["gum", *args], capture_output=True, text=True)
+        r = subprocess.run(["gum", *args], stdout=subprocess.PIPE, text=True)
     except OSError:
         return None
     if r.returncode != 0:
@@ -97,8 +122,8 @@ def main():
     ap.add_argument("--format", choices=["flac", "mp3", "wav"], default="flac")
     ap.add_argument("--out", help="dir de saída, ou caminho do arquivo se terminar em flac/mp3/wav")
     ap.add_argument("--model", default=DEF_MODEL, help="model id da lane na swap")
-    ap.add_argument("--host", default=DEF_HOST)
-    ap.add_argument("--port", default=DEF_PORT)
+    ap.add_argument("--host", default=_DEF_HOST)
+    ap.add_argument("--port", default=_DEF_PORT)
     ap.add_argument("--form", action="store_true", help="força o modo form")
     ap.add_argument("--quiet", action="store_true", help="sem progresso ao vivo")
     args = ap.parse_args()
@@ -171,8 +196,7 @@ def main():
         sys.exit(f"genmusic: lane {args.model} não responde: {e}")
 
     def on_ready_tick(state):
-        if not TTY:
-            print(f"backend: {state}...", flush=True)
+        print(f"backend: {state} — aquecendo os models, aguarde...", flush=True)
 
     try:
         reply = cli.create_session(payload, on_tick=on_ready_tick)
