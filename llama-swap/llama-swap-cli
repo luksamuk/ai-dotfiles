@@ -860,6 +860,7 @@ case "$CMD" in
     echo "  testchat --no-mcp Disable MCP connections (mcp.json ignored)"
     echo "  worldsim          Interactive web world model simulation"
     echo "  voiceclone        Open voice clone TUI"
+    echo "  genmusic          Generate music via the ace-music-v1-flash lane"
     echo ""
     echo "Flags:"
     echo "  --pretty   Colored emoji output (default: plain)"
@@ -887,6 +888,10 @@ case "$CMD" in
     echo "  llama-swap-cli unload qwen3.6-35b-a3b     # unload specific model"
     ;;
   *)
+    _cmd_dir="$(dirname "$(readlink -f "$0")")/commands"
+    if [[ -x "$_cmd_dir/${CMD}" ]]; then
+      exec "$_cmd_dir/${CMD}" "${ARGS[@]:1}"
+    fi
     echo "Unknown command: ${CMD}" >&2
     echo "Run 'llama-swap-cli help' for usage." >&2
     exit 1
