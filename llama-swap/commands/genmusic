@@ -23,6 +23,8 @@ Usage: llama-swap-cli genmusic [OPÇÕES]
       --lyrics TEXTO       letra inline
       --instrumental       sem voz (lyrics vazio = instrumental, por desenho do modelo)
       --dur N               duração alvo em segundos (default 30)
+      --steps N             passos de difusão do motor (default da família: 15;
+                            mais passos = mais tempo de geração)
       --seed N              seed; default sorteada
       --batch N             N takes, seeds contíguas a partir de --seed
       --out CAMINHO         arquivo de saída (sem extensão final aplica --format)
@@ -41,7 +43,7 @@ EOF
 
 CAPTION=""; LETRA_FILE=""; LETRA=""; INSTRUMENTAL=0
 DUR="30"; DUR_SET=0; SEED=""; BATCH=""; OUT=""; FORMAT=""; FORMAT_SET=0
-OUT_DIR="$PWD"; DRY=0; TILE=""
+OUT_DIR="$PWD"; DRY=0; TILE=""; STEPS=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -57,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     --out-dir)                  OUT_DIR="$2"; shift 2 ;;
     --dry-run)                  DRY=1; shift ;;
     --tile)                      TILE="$2"; shift 2 ;;
+    --steps)                     STEPS="$2"; shift 2 ;;
     --abc|--score-only|--quiet) echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift ;;
     --bpm|--tom|--compasso|--score-file|--model|--host|--port)
                                 echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift 2 ;;
@@ -118,6 +121,12 @@ if [[ "$FORMAT" = wav ]]; then FINAL="$W"; else FINAL="${BASE}.${FORMAT}"; fi
 
 # ---------- montar e invocar o wrapper da casa ----------
 ARGS=(--modelo flash --legenda "$CAPTION" --dur "$DUR")
+# --steps N: passos de difusao do motor (default da familia: 15; a doc deles so pede
+# inteiro positivo, sem teto listado). Tempo cresce com o numero de passos.
+if [[ -n "$STEPS" ]]; then
+  [[ "$STEPS" =~ ^[0-9]+$ ]] && (( STEPS >= 1 )) || { echo "genmusic: --steps invalido: $STEPS (inteiro >= 1)" >&2; exit 2; }
+  ARGS+=(--steps "$STEPS")
+fi
 [[ -n "$LETRA_FILE" ]] && ARGS+=(--letra-file "$LETRA_FILE")
 [[ -n "$LETRA" ]] && ARGS+=(--letra "$LETRA")
 [[ "$INSTRUMENTAL" = 1 ]] && ARGS+=(--instrumental)
