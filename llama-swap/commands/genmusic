@@ -29,6 +29,8 @@ Usage: llama-swap-cli genmusic [OPÇÕES]
       --format FMT          flac | wav | mp3 (default flac)
       --out-dir DIR         diretório (default: diretório atual)
       --dry-run             mostra o comando do musica e sai
+      --tile N              bloco do decoder, 33 a 128 (padrao do wrapper: 48,
+                           mais folga de VRAM; 64 = mais rapido)
   -h, --help               esta ajuda
 
 Flags da rota aposentada (--bpm --tom --compasso --abc --score-file --model
@@ -39,7 +41,7 @@ EOF
 
 CAPTION=""; LETRA_FILE=""; LETRA=""; INSTRUMENTAL=0
 DUR="30"; DUR_SET=0; SEED=""; BATCH=""; OUT=""; FORMAT=""; FORMAT_SET=0
-OUT_DIR="$PWD"; DRY=0
+OUT_DIR="$PWD"; DRY=0; TILE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -54,6 +56,7 @@ while [[ $# -gt 0 ]]; do
     --format)                   FORMAT="$2"; FORMAT_SET=1; shift 2 ;;
     --out-dir)                  OUT_DIR="$2"; shift 2 ;;
     --dry-run)                  DRY=1; shift ;;
+    --tile)                      TILE="$2"; shift 2 ;;
     --abc|--score-only|--quiet) echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift ;;
     --bpm|--tom|--compasso|--score-file|--model|--host|--port)
                                 echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift 2 ;;
@@ -119,6 +122,13 @@ ARGS=(--modelo flash --legenda "$CAPTION" --dur "$DUR")
 [[ -n "$LETRA" ]] && ARGS+=(--letra "$LETRA")
 [[ "$INSTRUMENTAL" = 1 ]] && ARGS+=(--instrumental)
 [[ "$DRY" = 1 ]] && ARGS+=(--dry-run)
+
+# --tile N: tamanho do bloco do decoder (33-128). O wrapper usa 48 por padrao no flash
+# (mais folga de VRAM); 64 = mais rapido, menos folga. Repassado pelo FLASH_TILE.
+if [[ -n "$TILE" ]]; then
+  [[ "$TILE" =~ ^[0-9]+$ ]] && (( TILE >= 33 && TILE <= 128 )) || { echo "genmusic: --tile invalido: $TILE (33 a 128)" >&2; exit 2; }
+  export FLASH_TILE="$TILE"
+fi
 
 run_take() {  # $1 = seed; $2 = caminho do wav intermediário
   echo "== genmusic → musica (seed $1) =="

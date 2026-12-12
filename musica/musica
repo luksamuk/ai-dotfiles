@@ -288,17 +288,21 @@ case "$FAMILIA" in
   ace_music)
     CMD+=(--text "$LEGENDA")
     # request-options deles: lyrics/duration_sec/num_inference_steps/language/generate_score; loop_depth padrão 2.
-    # No Flash, lyrics VAZIO = instrumental por desenho do modelo (não a string [Instrumental]).
-    if [ "$INSTRUMENTAL" = "1" ]; then
-      CMD+=(--request-option "lyrics=")
-    else
-      CMD+=(--request-option "lyrics=$LETRA")
-    fi
+    # No Flash, instrumental = OMITIR a chave lyrics. O CLI deles rejeita a chave
+    # vazia ("expected --request-option key=value, got: lyrics=") — sem a chave,
+    # o modelo gera instrumental por desenho.
+    [ "$INSTRUMENTAL" = "1" ] || CMD+=(--request-option "lyrics=$LETRA")
     CMD+=(--request-option "duration_sec=$DUR")
     CMD+=(--request-option "num_inference_steps=$VSTEPS")
     CMD+=(--request-option "language=$IDIOMA")
     CMD+=(--request-option "generate_score=true")
     CMD+=(--session-option "mem_saver=true")
+    # Padrao do flash na casa: bloco do decoder em 48 (o mem_saver usa 64). MEDIDO
+    # 12/12 na 6 GB com ~1 GiB de ambiente: com 64 o take chega a ~4,8 GiB e a reserva
+    # seguinte estoura a GPU (falhou com letra e sem letra, GPU livre); com 48 passou
+    # (pico ~4,6 GiB) ao custo de ~2,4x o tempo (15 s de audio: 45 s -> 1 min 47).
+    # FLASH_TILE=64 devolve o modo rapido quando a GPU estiver totalmente livre.
+    CMD+=(--session-option "decoder_tile_frames=${FLASH_TILE:-48}")
     CMD+=(--seed "$SEED")
     ;;
   stable_audio)
