@@ -286,8 +286,14 @@ case "$FAMILIA" in
     CMD+=("${LOAD_OPT[@]}")
     ;;
   ace_music)
-    # request-options deles: lyrics/duration_sec/num_inference_steps/language/generate_score; loop_depth padrão 2
-    [ "$USA_LETRA" = "sim" ] && CMD+=(--request-option "lyrics=$LETRA") || CMD+=(--request-option "lyrics=")
+    CMD+=(--text "$LEGENDA")
+    # request-options deles: lyrics/duration_sec/num_inference_steps/language/generate_score; loop_depth padrão 2.
+    # No Flash, lyrics VAZIO = instrumental por desenho do modelo (não a string [Instrumental]).
+    if [ "$INSTRUMENTAL" = "1" ]; then
+      CMD+=(--request-option "lyrics=")
+    else
+      CMD+=(--request-option "lyrics=$LETRA")
+    fi
     CMD+=(--request-option "duration_sec=$DUR")
     CMD+=(--request-option "num_inference_steps=$VSTEPS")
     CMD+=(--request-option "language=$IDIOMA")
@@ -329,7 +335,14 @@ fi
 
 # Unified memory e' o que faz os modelos maiores caberem em 6GB.
 # NAO remover sem testar: sem UMA, ACE-Step nao passa da alocacao do DiT.
-export GGML_CUDA_ENABLE_UNIFIED_MEMORY=1
+# EXCECAO ace_music (Flash): com UMA o grafo CUDA do DiT aborta no stage music
+# ("ADD failed / CUDA error: illegal memory access", exit 134). A/B provado 12/12:
+# MESMO comando sem UMA gera o WAV, com UMA aborta. O Flash tem mem_saver proprio.
+if [ "$FAMILIA" = "ace_music" ]; then
+  unset GGML_CUDA_ENABLE_UNIFIED_MEMORY
+else
+  export GGML_CUDA_ENABLE_UNIFIED_MEMORY=1
+fi
 
 # LLM residente (baseline ~1GB) briga com o spike do DiT (~94% VRAM no pico):
 # desfogar ANTES da geracao, sempre. llama-swap recarrega num request novo.

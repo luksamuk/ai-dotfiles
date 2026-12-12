@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# genmusic — fachada de `musica --modelo flash` (ACE Music V1 Flash nativo no audio.cpp).
+#
+# Mesma interface de sempre (flags-first; o que faltar em TTY vira form gum), mas no
+# final invoca o wrapper da casa. A rota antiga (lane acemusic/vLLM) foi aposentada em
+# 12/12/2026; este comando é só tradução de flags + form + lote + conversão de formato.
+#
+#   llama-swap-cli genmusic --caption "..." --lyrics-file letra.txt --dur 30 --seed 42
+#   llama-swap-cli genmusic                     # TTY: pergunta legenda, duração e letra
+#   llama-swap-cli genmusic --caption "..." --batch 3 --seed 900   # safari de seeds
+set -euo pipefail
+
+MUSICA_BIN="${MUSICA_BIN:-$(command -v musica 2>/dev/null || true)}"
+[ -z "$MUSICA_BIN" ] && MUSICA_BIN="$HOME/.local/bin/musica"
+[ ! -x "$MUSICA_BIN" ] && { echo "genmusic: wrapper musica não encontrado ($MUSICA_BIN)" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: llama-swap-cli genmusic [OPÇÕES]
+
+  -c, --caption TEXTO     descrição da música (ou form interativo)
+  -l, --lyrics-file ARQ    letra de arquivo (UTF-8; tags [Verse]/[Chorus] ok)
+      --lyrics TEXTO       letra inline
+      --instrumental       sem voz (lyrics vazio = instrumental, por desenho do modelo)
+      --dur N               duração alvo em segundos (default 30)
+      --seed N              seed; default sorteada
+      --batch N             N takes, seeds contíguas a partir de --seed
+      --out CAMINHO         arquivo de saída (sem extensão final aplica --format)
+      --format FMT          flac | wav | mp3 (default flac)
+      --out-dir DIR         diretório (default: diretório atual)
+      --dry-run             mostra o comando do musica e sai
+  -h, --help               esta ajuda
+
+Flags da rota aposentada (--bpm --tom --compasso --abc --score-file --model
+--host --port --quiet) são aceitas e IGNORADAS com aviso: a família ace_music
+não tem controle simbólico nem cifra de entrada.
+EOF
+}
+
+CAPTION=""; LETRA_FILE=""; LETRA=""; INSTRUMENTAL=0
+DUR="30"; DUR_SET=0; SEED=""; BATCH=""; OUT=""; FORMAT=""; FORMAT_SET=0
+OUT_DIR="$PWD"; DRY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -c|--caption|--legenda)      CAPTION="$2"; shift 2 ;;
+    -l|--lyrics-file|--letra-file) LETRA_FILE="$2"; shift 2 ;;
+    --lyrics|--letra)           LETRA="$2"; shift 2 ;;
+    --instrumental)             INSTRUMENTAL=1; shift ;;
+    --dur|--duration)          DUR="$2"; DUR_SET=1; shift 2 ;;
+    --seed)                     SEED="$2"; shift 2 ;;
+    --batch)                    BATCH="$2"; shift 2 ;;
+    --out|-o)                   OUT="$2"; shift 2 ;;
+    --format)                   FORMAT="$2"; FORMAT_SET=1; shift 2 ;;
+    --out-dir)                  OUT_DIR="$2"; shift 2 ;;
+    --dry-run)                  DRY=1; shift ;;
+    --abc|--score-only|--quiet) echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift ;;
+    --bpm|--tom|--compasso|--score-file|--model|--host|--port)
+                                echo "genmusic: aviso: $1 não se aplica à família flash — ignorado" >&2; shift 2 ;;
+    -h|--help)                  usage; exit 0 ;;
+    *)                          echo "genmusic: opção desconhecida: $1 (veja --help)" >&2; exit 2 ;;
+  esac
+done
+
+case "$FORMAT" in flac|wav|mp3) ;; *) : ;; esac
+
+# ---------- form: pergunta o que faltou (gum renderiza no stderr; só stdout é capturado) ----------
+TTY=0; [[ -t 0 && -t 1 ]] && TTY=1
+have_gum() { command -v gum >/dev/null 2>&1; }
+
+if [[ -z "$CAPTION" ]]; then
+  if [[ "$TTY" = 1 ]] && have_gum; then
+    CAPTION="$(gum input --header ' Descreva a música ' --placeholder 'estilo, instrumentos, mood, tempo' || true)"
+  elif [[ "$TTY" = 1 ]]; then
+    read -r -p "descrição da música: " CAPTION || true
+  fi
+  [[ -z "$CAPTION" ]] && { echo "genmusic: preciso da descrição (--caption \"...\" ou prompt interativo)" >&2; exit 2; }
+fi
+
+if [[ "$DUR_SET" = 0 && "$TTY" = 1 && have_gum ]]; then
+  raw="$(gum input --header ' Duração em segundos ' --value "$DUR" || true)"
+  [[ "$raw" =~ ^[0-9]+([.][0-9]+)?$ ]] && DUR="$raw"
+fi
+
+if [[ -z "$LETRA_FILE" && -z "$LETRA" && "$INSTRUMENTAL" = 0 ]]; then
+  if [[ "$TTY" = 1 ]] && have_gum; then
+    LETRA="$(gum write --header ' Letra (vazio = instrumental) ' --char-limit 20000 || true)"
+  fi
+  # sem letra (não-TTY, ou form vazio): instrumental por desenho do modelo
+  [[ -z "${LETRA//}" ]] && INSTRUMENTAL=1
+fi
+
+# ---------- seed, formato e saída ----------
+if [[ -z "$SEED" ]]; then
+  SEED=$(( (RANDOM * 32768 + RANDOM) % 900000000 + 1 ))
+fi
+
+# --out com extensão de áudio (.flac/.mp3/.wav) define o formato, a menos que
+# --format seja explícito. BASE é o caminho SEM extensão: o motor escreve sempre
+# BASE.wav (intermediário) e o arquivo final é BASE.<formato> — com --out x.flac o
+# resultado fica exatamente em x.flac, sem sobras (bug anterior: x.flac.flac).
+if [[ -n "$OUT" ]]; then
+  case "${OUT##*.}" in
+    flac|mp3|wav) [[ "$FORMAT_SET" = 0 ]] && FORMAT="${OUT##*.}"; BASE="${OUT%.*}" ;;
+    *)            BASE="$OUT" ;;
+  esac
+else
+  BASE="$OUT_DIR/genmusic_flash_$(date +%Y%m%d_%H%M%S)_seed${SEED}"
+fi
+[[ "$FORMAT_SET" = 1 ]] && FORMAT="${FORMAT:-flac}"
+[[ -z "$FORMAT" ]] && FORMAT="flac"
+case "$FORMAT" in flac|wav|mp3) ;; *) echo "genmusic: --format inválido: $FORMAT (flac|wav|mp3)" >&2; exit 2 ;; esac
+W="${BASE}.wav"
+if [[ "$FORMAT" = wav ]]; then FINAL="$W"; else FINAL="${BASE}.${FORMAT}"; fi
+
+# ---------- montar e invocar o wrapper da casa ----------
+ARGS=(--modelo flash --legenda "$CAPTION" --dur "$DUR")
+[[ -n "$LETRA_FILE" ]] && ARGS+=(--letra-file "$LETRA_FILE")
+[[ -n "$LETRA" ]] && ARGS+=(--letra "$LETRA")
+[[ "$INSTRUMENTAL" = 1 ]] && ARGS+=(--instrumental)
+[[ "$DRY" = 1 ]] && ARGS+=(--dry-run)
+
+run_take() {  # $1 = seed; $2 = caminho do wav intermediário
+  echo "== genmusic → musica (seed $1) =="
+  "$MUSICA_BIN" "${ARGS[@]}" --seed "$1" --out "$2"
+  # saída só existe quando não é dry-run; o marcador não é prova, o arquivo é
+  [[ "$DRY" = 1 || -f "$2" ]]
+}
+
+finish() {  # $1 = wav intermediário; $2 = caminho final
+  if [[ "$1" = "$2" ]]; then
+    echo "salvo: $2"
+    return 0
+  fi
+  ffmpeg -y -v error -i "$1" -c:a "$FORMAT" "$2" && rm -f "$1" && echo "salvo: $2"
+}
+
+take_paths() {  # $1 = índice → W_<n>/F_<n> (1º take usa os nomes de sempre)
+  if [[ "$1" = 0 ]]; then
+    TAKE_W="$W"; TAKE_F="$FINAL"
+  else
+    local s=$((SEED + $1))
+    TAKE_W="${BASE}_take$(($1 + 1))_seed${s}.wav"
+    if [[ "$FORMAT" = wav ]]; then TAKE_F="$TAKE_W"; else TAKE_F="${BASE}_take$(($1 + 1))_seed${s}.${FORMAT}"; fi
+  fi
+}
+
+if [[ -n "$BATCH" ]]; then
+  [[ "$BATCH" =~ ^[0-9]+$ ]] && (( BATCH >= 1 )) || { echo "genmusic: --batch inválido: $BATCH" >&2; exit 2; }
+  for ((i = 0; i < BATCH; i++)); do
+    take_paths "$i"
+    if [[ "$DRY" = 1 ]]; then
+      echo "genmusic: --batch com --dry-run: mostro só o 1º take"
+      run_take "$SEED" "$TAKE_W" || exit 1
+      exit 0
+    fi
+    run_take "$((SEED + i))" "$TAKE_W" || { echo "genmusic: take $((i + 1)) falhou (seed $((SEED + i)))" >&2; exit 1; }
+    finish "$TAKE_W" "$TAKE_F"
+  done
+else
+  run_take "$SEED" "$W" || exit 1
+  [[ "$DRY" = 0 ]] && finish "$W" "$FINAL"
+fi
