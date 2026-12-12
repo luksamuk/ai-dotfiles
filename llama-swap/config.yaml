@@ -769,50 +769,6 @@ models:
         ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort ''off'' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez (dono: 200K): ctx 180224->204800; valor exato OpenCode 204800. Pós-descarte do ckpt spill (TTFT real desgraçado - erro do guardiao): checkpointing NO DEFAULT do ik (32 residentes); a estaca a49eeca + 200K é o estado auditado. DEGRAU 2 08/dez manha (dono aprovou): 204800->180224, MTP MANTIDO. 4 mortes in-flight na dupla 204800+MTP: NVRM NO_MEMORY no kernel 05:10 + EOF 502 05:11/05:42/06:16/10:40 (folga card 459 MiB = mesmo patamar da margem 430 MB que morreu 04/12); config reloadada 01:57 confirmou que todas as mortes de hoje rodaram 204800+MTP. 180224+MTP verde a noite de 07/dez inteira (card 4586 = 74.9%, folga ~1.1 GB). Custo -12% de janela; buffers de decode escalam c/ ctx (escada: 25.6 @262K -> 32.9 @180224). kv_cache_usage da sessao do OpenCode 08/dez = 76.9% @204800 (157k tokens, caberia em 180224). Clientes: opencode.json NAO tem entry da lane (descoberta via /v1/models) - re-descoberta exige restart de sessao; crush/open-webui sem entry da lane (204800 ali e de MiniMax). Contexto do client maior que a lane = classe deadlock ik.
 
         '
-  ace-music-v1-flash:
-    name: ACE Music V1 Flash
-    description: 'Linhagem ACE-Step (TimeDomain): caption - música inteira (até 10 min), instrumental ou com letra em 30 línguas, 48 kHz estéreo; escreve cifra ABC antes da música e aceita cifra/cover como entrada. Looped transformer Qwen3.5-2B (int4) + DSpark draft + DiT 2B + decoder; plano int4+staged automático em 6 GB.'
-    tags:
-    - music
-    proxy: http://127.0.0.1:${PORT}
-    checkEndpoint: /api/identity
-    cmd: env -u PYTHONPATH ACEMUSIC_LOW_VRAM=1 ACEMUSIC_PYTHON=${env.HOME}/.local/share/acemusic/runtime/3cad537a13cd77fc2aa0129834c80362800df37d9f400a2b580bd20e0363b3fd/venv/bin/python XDG_CONFIG_HOME=${env.HOME}/.config/llama-swap/ace-music-lane XDG_DATA_HOME=${env.HOME}/.local/share/llama-swap/ace-music-lane ${env.HOME}/.local/bin/acemusic serve --port ${PORT} --models ${env.HOME}/.local/share/acemusic/models
-    cmdStop: pkill -x acemusic
-    health_check_timeout: 900
-    ttl: 900
-    capabilities:
-      in:
-      - text
-      out:
-      - audio
-      tools: false
-      reranker: false
-      context: 0
-    metadata:
-      size: ~8.1 GiB (lm-int4 1.9 + dit 5.5GiB + decoder 0.7GiB; BF16 LM seria 3.9GB)
-      context: 0
-      vram_usage: int4+staged em 6GB (LM e DiT se alternam, nunca residentes juntos; arranque frio ~281s)
-      source: 'ACE-Music/ACE-Music-V1-Flash (org ACE-Music, ex-ACE-Step; licença community da TimeDomain, comercial até $500k/ano, outputs livres). Renomeio no HF: ACE-Step/Ace-Step1.5 - ACE-Music/ACE-Step1.5 (MIT)'
-      kv_cache: n/a
-      features:
-        completion: false
-        tools: false
-        thinking: false
-        vision: false
-        embedding: false
-        insert: false
-        audio: true
-        image: false
-      architecture: acemusic-flash
-      parameters: 2600000000
-      context_length: 0
-      quantization: int4 (LM, via vLLM) + BF16 (DiT e decoder)
-      note: 'INSTALADO 11/dez/2026 (instalador oficial; v279 swap). Backup provado no Toshiba models/musica/acemusic-flash (8,1GiB, 19/19 hashes) + RESTORE-NOTES em ~/git/audio.cpp/models/. PATCH LOCAL OBRIGATÓRIO no runtime: is_musa guard em lm.py (_is_musa) e lm_plugin.py (allow_musa_quantization) - o __getattr__ de compat da Platform do vLLM 0.34 RETORNA None p/ is_musa e a chamada None() explode no boot do LM (duas ocorrências; atualização do acemusic recria o venv e PERDE o patch). PYTHONPATH do Hermes quebra o env do worker: rodar sempre env -u PYTHONPATH (o cmd da lane já exporta). XDG isolado na lane (config/data em llama-swap/ace-music-lane) pra não brigar com o service manual do dono; weights read-only compartilhados via --models. Uso: POST /api/sessions (caption obrigatório; bpm/keyscale/timesignature sobrescrevem o plano; batch N = N seeds contíguas; abc true = cifra; score = segue cifra dada; music false = só cifra) - eventos em /api/sessions/{id}/events - áudio em /api/sessions/{id}/flac (também mp3/wav/pcm; -16 LUFS padrão de fábrica). Smoke 11/dez: probe 30s instrumental bossa OK (BPM 86 / A minor / 2/4 decididos pelo planner, 30.000s, FLAC 48000 stereo, -16.0 LUFS). Cli: llama-swap-cli genmusic (commands/genmusic).'
-      caveats:
-      - Cold start ~5 min (LM vLLM int4 + DiT; coberto por health_check_timeout 900)
-      - 'Staged mode: sem streaming de áudio em tempo real (LM descarrega antes do DiT); cifra/plan chegando em streaming pelas events'
-      - Sem lyrics na request = instrumental por desenho do modelo (diferente do ace-step)
-      - NUNCA coexistir com outro serviço pesando os 6 GB (regra da casa)
   d1-2b:
     name: Liquid d1-2B
     description: System One decision model da LiquidAI (2B, familia lfm3, com encoder de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse) e candidato a juiz do laya-snake. CPU-only.

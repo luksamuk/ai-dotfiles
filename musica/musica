@@ -59,6 +59,7 @@ base|ace_step|models/Ace-Step1.5|50|sim|ACE-Step 1.5 (base, 50 steps) — mais q
 xl|ace_step|models/Ace-Step1.5-xl|8|sim|ACE-Step 1.5 XL (4B DiT) — exige ~12GB VRAM com offload; provavelmente não cabe em 6GB
 stable|stable_audio|models/Stable-Audio-3-Small-Music-GGUF|8|nao|Stable Audio 3 Small — instrumentais, loops, ambiência, SFX; SEM letra (não pede --letra)
 heart|heartmula|models/heartmula|8|sim|HeartMuLa OSS 3B — letra + tags, adesão à letra em nível de tag
+flash|ace_music|models/ACE-Music-V1-Flash-GGUF|15|sim|ACE-Music V1 Flash C++ (GGUF Q4_0, mem_saver) — letra via lyrics, cifra ABC automática, TTFA ~20s; C#/TimeDomain community license
 EOF
 }
 
@@ -283,6 +284,16 @@ case "$FAMILIA" in
     [ -n "$COMPASSO" ] && CMD+=(--request-option "timesignature=$COMPASSO")
     CMD+=(--session-option ace_step.mem_saver=true)
     CMD+=("${LOAD_OPT[@]}")
+    ;;
+  ace_music)
+    # request-options deles: lyrics/duration_sec/num_inference_steps/language/generate_score; loop_depth padrão 2
+    [ "$USA_LETRA" = "sim" ] && CMD+=(--request-option "lyrics=$LETRA") || CMD+=(--request-option "lyrics=")
+    CMD+=(--request-option "duration_sec=$DUR")
+    CMD+=(--request-option "num_inference_steps=$VSTEPS")
+    CMD+=(--request-option "language=$IDIOMA")
+    CMD+=(--request-option "generate_score=true")
+    CMD+=(--session-option "mem_saver=true")
+    CMD+=(--seed "$SEED")
     ;;
   stable_audio)
     CMD+=(--text "$LEGENDA")
