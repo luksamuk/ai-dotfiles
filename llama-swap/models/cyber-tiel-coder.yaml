@@ -1,83 +1,61 @@
-# ----------------------------------------------------------
-# CYBER-TIEL-CODER - POLYSTRATA (engine strata-poly) - PROMOVIDA 13/12/2026
-# Substitui a lane ik_llama.cpp (aposentada com honras: models/_retired/
-# cyber-tiel-coder-ik.yaml; GGUF APEX unc no HD models/llama-models/
-# cyber-tiel-coder/, sha 5c6f77af/29921da0).
-#
-# BAKE-OFF 13/12 (regua da casa, mesmo modelo, mesmo GGUF APEX-I-MiniPlus):
-#   prefill 27k: 1199 t/s / 25,8s (ik: 174 t/s, 147,5s ou falha 502) = 6,5x
-#   decode: 41,5 t/s (ik: ~25,8 t/s do fragment) | tool: OK
-#   boot 5,3s (load do pack) | VRAM: 3,4 GiB engine (55% do card)
-#   RAM: ~9 GB livres com experts residentes (piso da casa OK)
-#   A lane ik FALHOU no mesmo promoto (502 Bad Gateway - VRAM/pressure).
-#
-# SETUP: --custom-gguf com contexto 262144 (igual lane ik), vram-reserve
-#   2400 (a lição do q4: os buffers de prefill precisam de folga), visao
-#   na CPU (mmproj Q8_0 do mudler), samplers da casa (0.6/0.95/20/0.05 -
-#   receita coder) + reasoning_loop_recovery=recover.
-#   Modo small-card do Q4_K: --attn-requant q5_k --loop-bf16 --tail-skip 4
-#   ("move um pouco as respostas"; o modo alta precisao e
-#   --inkling-small-card off - candidato a A/B se a qualidade incomodar).
-#   conversation-cache-mib 2048 (padrao da casa; multi-agente dsh).
-#
-# OPERACAO (herdada do q435-poly e inkling-poly, detalhes na skill
-#   engine-bakeoff): --port ${PORT} vence a porta da config interna; painel
-#   na raiz da porta (excecao do dono); matar so o strata-poly nao
-#   reinicia config (supervisor reergue com args antigos); ttl 0 neste
-#   swap = nunca descarregar (evicao manual/render ou restart).
-#   ROLLBACK ik: _retired/cyber-tiel-coder-ik.yaml + GGUF no HD.
-# ----------------------------------------------------------
 cyber-tiel-coder:
-  name: Cyber-Tiel-Coder
-  description: "The same Cyber-Tiel-Coder lane served by the PolyStrata engine (strata-poly): resident experts, conversation cache, monitor panel and vendor coder samplers on the lane port"
-  tags:
-    - think
-    - tools
-  cmd: |
-    ${polystrata_py} ${polystrata_dir}/serve/server.py
-    --engine strata
-    --config ${polystrata_dir}/strata-qwen36-cyber-tiel-coder-35b-a3b.apex-i-miniplus-v2.1.json
-    --port ${PORT}
-  ttl: 0
-  health_check_timeout: 180
   capabilities:
-    in:
-      - text
-      - image
-    out:
-      - text
-    tools: true
-    reranker: false
     context: 262144
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${polystrata_dir}/strata-qwen36-cyber-tiel-coder-35b-a3b.apex-i-miniplus-v2.1.json
+
+    --port ${PORT}
+
+    '
+  description: 'The same Cyber-Tiel-Coder lane served by the PolyStrata engine (strata-poly):
+    resident experts, conversation cache, monitor panel and vendor coder samplers
+    on the lane port'
+  health_check_timeout: 180
   metadata:
     architecture: qwen35moe
-    parameters: 35000000000
+    context: 262144
     context_length: 262144
     embedding_length: 2048
-    quantization: APEX-I-MiniPlus
-    size: "~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)"
-    context: 262144
-    vram_usage: "~3,4 GiB do engine em servico (55% do card; vram-reserve 2400)"
-    source: "IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (instalado via --custom-gguf no PolyStrata; mmproj Q8_0 do mudler; backup HD models/llama-models/cyber-tiel-coder/)"
-    kv_cache: "engine-managed (elastic)"
-    spec_decode: "MTP draft externo (mtp-Cyber-Tiel-Coder-35B-A3B.gguf, -ngld 0); ~42% aceitacao visto nos tests"
-    reasoningEfforts:
-      'off': 'off'
-      'low': 'low'
-      'medium': 'medium'
-      'xhigh': 'xhigh'
+    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
+      na raiz da porta)
     features:
-      completion: false
-      tools: true
-      thinking: true
-      vision: true
-      embedding: false
-      insert: false
       audio: false
+      completion: false
+      embedding: false
       image: false
-    engine: "PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta)"
-    note: |
-      PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    kv_cache: engine-managed (elastic)
+    note: 'PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
+
       55% vs 73% - mesmos numeros na skill engine-bakeoff). A lane ik
+
       falhou 502 no mesmo prompt (VRAM pressure) - prova adicional da
+
       promocao. Rollback: _retired/cyber-tiel-coder-ik.yaml.
+
+      '
+    parameters: 35000000000
+    quantization: APEX-I-MiniPlus
+    size: ~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)
+    source: IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF
+    spec_decode: MTP draft externo (mtp-Cyber-Tiel-Coder-35B-A3B.gguf, -ngld 0); ~42%
+      aceitacao visto nos tests
+    vram_usage: ~3,4 GiB do engine em servico (55% do card
+  name: Cyber-Tiel-Coder
+  tags:
+  - think
+  - tools
+  ttl: 0

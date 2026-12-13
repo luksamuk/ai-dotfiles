@@ -1,99 +1,73 @@
-# ----------------------------------------------------------
-# Inkling-2-Mini - POLYSTRATA (engine strata-poly) - PROMOVIDA A LANE 13/12/2026
-# Substitui a lane ik_llama.cpp (aposentada com honras: models/_retired/
-# inkling-2-mini-ik.yaml; GGUF APEX-I-Nano unc no HD models/llama-models/
-# inkling-2-mini-apex-unc/, sha 29921da0 == HD, byte provado 13/12).
-#
-# BAKE-OFF 13/12 (regua da casa, mesmo prompt 27k/tools/visao):
-#   prefill 27k: 535,7 t/s / 53,8s (ik: 174 t/s / 147,5s) = 3x
-#   turno de tool (2,2k tok): 10,9s (ik: 28,0s) | decode: 21,3-25,1 t/s
-#   (empate com o ~24,8 do fragment ik) | boot 2,8s (ik: 12,7s)
-#   VISAO: 4,4s (ik: 3-4 MINUTOS de "parto") | VRAM: 51% do card (ik: 73%)
-#   RAM: ~8,6 GB livres com experts residentes (piso da casa OK).
-#   QUALIDADE do quant: AD-Q4_K com KLD 0,0115 / top-1 95,6% vs BF16
-#   (medida do autor no proprio card; o APEX-I-Nano nunca teve numero).
-#   Sondas de ficcao adulta: sem rodeio (unc OK).
-#
-# MODELO: AtomicChat/Inkling-2-Mini-Uncensored-GGUF (AD-Q4_K, 16,53 GB):
-#   base thinkingmachines/Inkling-2-Mini; mmproj F16 (0,64 GB, visao
-#   preservada - requisito do dono) + drafter DSpark Q8_0 (0,48 GB) na
-#   mesma pasta; shas conferidos vs tree API 13/12; backup HD:
-#   models/llama-models/inkling-2-mini-atomicchat/.
-#   SETUP: --custom-gguf com contexto 393216 (384K, pressao do dono 13/12;
-#   nativo 1.048.576; a KV da arch e barata: 40 das 48 camadas so olham
-#   1.024 tokens atras). MODO SMALL-CARD do Q4_K em card de 6 GB
-#   (--attn-requant q5_k --loop-bf16 --tail-skip 4): "move um pouco as
-#   respostas"; o modo alta precisao e --inkling-small-card off (custa
-#   mais VRAM/bytes) - candidato a A/B se a qualidade incomodar.
-#   conversation-cache-mib 2048 (padrao da casa; multi-agente dsh).
-#
-# OPERACAO (herdada do q435-poly, detalhes na skill engine-bakeoff):
-#   --port ${PORT} vence a porta da config interna; painel na raiz da
-#   porta (excecao do dono); matar so o strata-poly nao reinicia config
-#   (supervisor serve/server.py reergue com args antigos); ttl 0 neste
-#   swap = NUNCA descarregar (evicao manual/render ou restart).
-#   ROLLBACK ik: _retired/inkling-2-mini-ik.yaml + GGUF no HD.
-# ----------------------------------------------------------
 inkling-2-mini:
-  name: Inkling-2-Mini
-  description: "Thinking Machines' small open-weights model — 26B parameters, 5.4B active, with looped layers for more compute per parameter. Uncensored AD-Q4_K on the PolyStrata engine: resident experts, DSpark drafting, conversation cache and its monitor panel on the lane port"
-  tags:
-    - think
-    - tools
-  cmd: |
-    ${polystrata_py} ${polystrata_dir}/serve/server.py
-    --engine strata
-    --config ${polystrata_dir}/strata-inkling-inkling-2-mini-uncensored-ad-q4_k.json
-    --port ${PORT}
-  # SAMPLERS (13/12, incidente de loop): vendor TML pinados no config json do
-  # engine (temp 1.0, top_p 1.0, top_k 0, min_p 0) + reasoning_loop_recovery:
-  # recover (o server dele tem o guarda NATIVO p/ raciocinio em loop;
-  # default dele era OFF - isso cura o loop que o dono pegou no dsh).
-  # O repeat_stop_tokens (256) e o degenerate_loop_guard ja sao default ON.
-  ttl: 0
-  health_check_timeout: 180
   capabilities:
-    in:
-      - text
-      - image
-    out:
-      - text
-    tools: true
-    reranker: false
     context: 393216
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${polystrata_dir}/strata-inkling-inkling-2-mini-uncensored-ad-q4_k.json
+
+    --port ${PORT}
+
+    '
+  description: 'Thinking Machines'' small open-weights model — 26B parameters, 5.4B
+    active, with looped layers for more compute per parameter. Uncensored AD-Q4_K
+    on the PolyStrata engine: resident experts, DSpark drafting, conversation cache
+    and its monitor panel on the lane port'
+  health_check_timeout: 180
   metadata:
     architecture: inkling2_loop
-    parameters: 26200000000
-    context_length: 393216
-    native_context: 1048576
-    embedding_length: 2304
-    quantization: "AD-Q4_K (AtomicChat unc)"
-    size: "~17.7 GB (modelo 16,5 + mmproj F16 0,6 + dspark 0,5)"
     context: 393216
-    vram_usage: "~2,5-3,4 GiB do engine em servico (51-67% do card com desktop; vram-reserve 2400)"
-    source: "AtomicChat/Inkling-2-Mini-Uncensored-GGUF (AD-Q4_K; shas conferidos vs tree API 13/12; mmproj F16 + dspark Q8_0 da mesma pasta; backup HD models/llama-models/inkling-2-mini-atomicchat/)"
-    kv_cache: "arch-native (ring)"
-    spec_decode: "DSpark drafter Q8_0 (0,5 GB) da pasta do modelo; aceitacao vista no log 13/12"
-    reasoningEfforts:
-      'off': 'none'
-      'low': 'low'
-      'medium': 'medium'
-      'high': 'high'
-      'xhigh': 'xhigh'
+    context_length: 393216
+    embedding_length: 2304
+    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
+      na raiz da porta - excecao do dono 13/12)
     features:
-      completion: false
-      tools: true
-      thinking: true
-      vision: true
-      embedding: false
-      insert: false
       audio: false
+      completion: false
+      embedding: false
       image: false
-    engine: "PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta - excecao do dono 13/12)"
-    note: |
-      PROMOVIDA 13/12/2026 apos bake-off completo (numeros no header; regua
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    kv_cache: arch-native (ring)
+    native_context: 1048576
+    note: 'PROMOVIDA 13/12/2026 apos bake-off completo (numeros no header; regua
+
       na skill engine-bakeoff). Pressao de contexto 262144 -> 393216 (384K)
+
       por decisao do dono (nativo 1M; KV da arch barata). Armadilhas: as
+
       mesmas do q435-poly (flag --port, supervisor, ttl 0, painel). Piso de
+
       RAM com desktop carregado: ~8,6 GB livres nos testes. Rollback:
+
       _retired/inkling-2-mini-ik.yaml + GGUF APEX-I-Nano no HD.
+
+      '
+    parameters: 26200000000
+    quantization: AD-Q4_K (AtomicChat unc)
+    reasoningEfforts:
+      high: high
+      low: low
+      medium: medium
+      'off': none
+      xhigh: xhigh
+    size: ~17.7 GB (modelo 16,5 + mmproj F16 0,6 + dspark 0,5)
+    source: AtomicChat/Inkling-2-Mini-Uncensored-GGUF
+    spec_decode: DSpark drafter Q8_0 (0,5 GB) da pasta do modelo; aceitacao vista
+      no log 13/12
+    vram_usage: ~2,5-3,4 GiB do engine em servico (51-67% do card com desktop
+  name: Inkling-2-Mini
+  tags:
+  - think
+  - tools
+  ttl: 0

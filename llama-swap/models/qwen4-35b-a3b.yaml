@@ -1,122 +1,74 @@
-# ----------------------------------------------------------
-# Qwen4-35B-A3B - POLYSTRATA (engine strata-poly) - PROMOVIDA A LANE 13/12/2026
-# Substitui a lane ik_llama.cpp (aposentada com honras: models/_retired/
-# qwen4-35b-a3b-ik.yaml; GGUF APEX unc no HD models/llama-models/Qwen4-35B-A3B/
-# Uncensored-APEX-I-Compact/, sha 5c6f77af == LFS oid, byte provado).
-#
-# BAKE-OFF 12-13/12 (regua completa na skill engine-bakeoff, mesmo prompt):
-#   leitura 27k tok: 966 t/s TTFT 28s (ik: 248-259 t/s, TTFT 112-117s) = 4x
-#   leitura 55k tok: 945 t/s TTFT 58s | decode: 34,3 t/s engine-exato
-#   (client 30,6-36,9; rascunho MTP 78% aceito) vs ik 31-33 | cont conversa
-#   0,5s | boot 6-10s (load do pack, page cache frio incluido).
-#   QUALIDADE: perplexidade do GSQ-RCO no corpus da casa empatou com o APEX
-#   (6,63 vs 6,69, ruido ±0,22, mesmo texto pt-BR+codigo) 13/12; recusa
-#   REMOVIDA (sondas de ficcao adulta respondidas sem rodeio); tools OK
-#   (loop completo ~2s). RAM: ~12 GB de experts PINADOS (imune ao thrash de
-#   page cache que derrubava o ik para 24-60 t/s) + tabela PLE 20,7 GiB
-#   mapeada MADV_RANDOM; piso medido com desktop: ~2,5-3 GB livres em prefill
-#   pesado. VRAM: ~3,4 GiB engine (67-73% do card) - MELHOR que a lane ik
-#   (80,6% de pico).
-#
-# MODELO: Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF (IQ3_XXS):
-#   78/911 tensores editados (QSA attn_output alpha 0,40; GDN ssm_out e
-#   ffn_down alpha 0,85) sobre os grids GSQ-RCO do Das Lab; MTP blk.40 Q4_K
-#   do checkpoint 07/dez EMBUTIDO no GGUF; sha 1a9630e0 == tree API (13/12);
-#   backup HD: models/llama-models/Qwen4-35B-A3B-Abiray-UncGSQ/.
-#
-# OPERACAO (armadilhas aprendidas, detalhes na skill engine-bakeoff):
-#   - O cmd sobe o server python (supervisor) + engine; a config json
-#     (terminal/strata-qwen4-qwen4-35b-a3b-uncensored-gsq-rco-iq3_xxs.json) tem ctx 262144
-#     vram-reserve 2400 (13/12 a noite: com 1800 o turno grande do dsh
-#     morria em "no VRAM for a prompt's buffers (566 MiB more)" - o
-#     pressure guard zera o cache mas NAO devolve a VRAM (released=0).
-#     INCIDENTE 2 (dsh+imagem): a KV densa CRESCE com a conversa (1,4 GB
-#     @93k tok) e come a folga; cura definitiva: --basinkv (KV de GPU
-#     FIXA ~168 MiB, host int8 pinada, index quest; NIAH 10/10 ate 256k
-#     na doc deles, validado em laptop 8GB @6,1GB pico). Reproducao da
-#     falha curada: 93k prefill + IMAGEM no turno seguinte = 3,5s OK,
-#     engine 2.592 MiB. Custo: prefill de 93k a ~411 t/s (index build);
-#     turnos seguintes em segundos. INCOMPATIVEL com --kv (nao usar).
-#     Efeito colateral medido: cache de experts VRAM baixo (43-119
-#     experts) com desktop carregado - decode INALTERADO (~37 t/s, os
-#     experts pinados na RAM carregam o pool),
-#     conversation-cache-mib 2048 (1,16 GB por conversa de 27k;
-#     multi-agente), vision na CPU (sidecar strata-vision).
-#   --port FUNCIONA como override (provado 13/12, bind na porta dada mesmo
-#     chamado de fora do cwd; a config interna diz 8080 mas o flag vence).
-#   - PAINEL: excecao do dono 13/12 - lane sobe COM o painel/monitor na
-#     raiz da porta (nao existe --no-webui; documentado aqui).
-#   - TROCAR CONFIG: matar so o strata-poly NAO reinicia a config (o
-#     supervisor reergue o engine com args antigos); derrubar server.py +
-#     engine juntos (pkill serve/server.py + pkill strata-poly).
-#   - TTL 0 (regra da casa: card 6GB + renders): recarga custa load 6-10s
-#     + releitura a 966 t/s; o conversation-cache MORRE com o processo.
-#   - reasoning_effort passa direto pelo swap (corpo OpenAI); escada do
-#     template: none/low/medium/high/xhigh (do /v1/models do engine).
-#   - TOPICO PENDENTE (dono 13/12): revisar TODAS as lanes com effort para
-#     expor reasoningEfforts via meta.llamaswap - o swap JA exporta a
-#     chave (ver esta lane no /v1/models).
-#   - ROLLBACK ik: models/_retired/qwen4-35b-a3b-ik.yaml + GGUF no HD.
-# ----------------------------------------------------------
 qwen4-35b-a3b:
-  name: Qwen4 35B-A3B
-  description: "Qwen's open flagship MoE from the Qwen4 series — uncensored GSQ-RCO quant on the PolyStrata engine (strata-poly): resident experts, MTP draft, conversation cache and its monitor panel on the lane port"
-  tags:
-    - think
-    - tools
-  cmd: |
-    ${polystrata_py} ${polystrata_dir}/serve/server.py
-    --engine strata
-    --config ${polystrata_dir}/strata-qwen4-qwen4-35b-a3b-uncensored-gsq-rco-iq3_xxs.json
-    --port ${PORT}
-  # SAMPLERS (13/12): vendor pinados no config json do engine (temp 1.0,
-  # top_p 0.95, top_k 20, min_p 0) + reasoning_loop_recovery: recover
-  # (guarda nativo anti-loop de raciocinio; default dele era OFF).
-  ttl: 0
-  health_check_timeout: 180
   capabilities:
-    in:
-      - text
-      - image
-    out:
-      - text
-    tools: true
-    reranker: false
     context: 262144
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${polystrata_dir}/strata-qwen4-qwen4-35b-a3b-uncensored-gsq-rco-iq3_xxs.json
+
+    --port ${PORT}
+
+    '
+  description: 'Qwen''s open flagship MoE from the Qwen4 series — uncensored GSQ-RCO
+    quant on the PolyStrata engine (strata-poly): resident experts, MTP draft, conversation
+    cache and its monitor panel on the lane port'
+  health_check_timeout: 180
   metadata:
     architecture: qwen4exp
-    parameters: 35000000000
-    context_length: 262144
-    native_context: 1048576
-    embedding_length: 2048
-    quantization: "GSQ-RCO IQ3_XXS"
-    size: "~28.8 GB (modelo 16,3 + ngram IQ4_NL 11,5 + mmproj BF16 0,9)"
     context: 262144
-    vram_usage: "~3,4 GiB do engine em servico (67-73% do card com desktop; vram-reserve 2400 desde o incidente dos buffers)"
-    source: "Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF (sha 1a9630e0 == tree API 13/12; base ISTA-DASLab GSQ-RCO + OpenUncensored, alpha 0.40/0.85; MTP blk.40 Q4_K 07/dez embutido; backup HD models/llama-models/Qwen4-35B-A3B-Abiray-UncGSQ)"
-    kv_cache: "basinkv"
-    spec_decode: "MTP janela 8 (cumulative confidence 0,52) embutido no GGUF; ~78% de aceitacao medido 13/12"
-    reasoningEfforts:
-      'off': 'none'
-      'low': 'low'
-      'medium': 'medium'
-      'high': 'high'
-      'xhigh': 'xhigh'
+    context_length: 262144
+    embedding_length: 2048
+    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
+      na raiz da porta - excecao do dono 13/12)
     features:
-      completion: false
-      tools: true
-      thinking: true
-      vision: true
-      embedding: false
-      insert: false
       audio: false
+      completion: false
+      embedding: false
       image: false
-    engine: "PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta - excecao do dono 13/12)"
-    note: |
-      PROMOVIDA 13/12/2026 apos bake-off completo (ESE descartado, Basalt
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    kv_cache: basinkv
+    native_context: 1048576
+    note: 'PROMOVIDA 13/12/2026 apos bake-off completo (ESE descartado, Basalt
+
       descartado, ik empate com binario novo 5421; numeros no header e na
+
       skill engine-bakeoff). Armadilhas: --port vence a config interna;
+
       trocar config exige matar supervisor+engine; conversation-cache morre
+
       com ttl 0. Piso de RAM com desktop carregado: ~2,5-3 GB livres em
+
       prefill pesado (12 GB pinados por design - e o que da imunidade ao
+
       thrash). Rollback: _retired/qwen4-35b-a3b-ik.yaml + GGUF APEX no HD.
+
+      '
+    parameters: 35000000000
+    quantization: GSQ-RCO IQ3_XXS
+    reasoningEfforts:
+      high: high
+      low: low
+      medium: medium
+      'off': none
+      xhigh: xhigh
+    size: ~28.8 GB (modelo 16,3 + ngram IQ4_NL 11,5 + mmproj BF16 0,9)
+    source: Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF
+    spec_decode: MTP janela 8 (cumulative confidence 0,52) embutido no GGUF; ~78%
+      de aceitacao medido 13/12
+    vram_usage: ~3,4 GiB do engine em servico (67-73% do card com desktop
+  name: Qwen4 35B-A3B
+  tags:
+  - think
+  - tools
+  ttl: 0
