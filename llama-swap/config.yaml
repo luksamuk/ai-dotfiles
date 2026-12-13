@@ -117,74 +117,21 @@ models:
       note: 'Arch raon1nano (KRAFTON Raon-1): dense "MoE-to-dense" — 3.1B total (1.5B efetivo; a diferença é a tabela de per-layer embedding 256d do vocab 259.840). Hibrido: 18 layers Raon Delta Attention (gated delta-rule, estado fixo — família DeltaNet) + 6 Gated MLA layers (kv_lora_rank 512, ~7 KiB/token total). Raon-mHC 4 streams, NoPE, tied embeddings. Backend ik_llama.cpp main 894f64ed (24/nov, com #2977/#2979/#2982/#2984) (arch raon1nano nativa: PR #2903, fix CUDA/MTP #2962, MLA opts #2799/#2804, SiTU fundido #2763). mainline e café NÃO têm o arch (PR comunitário #31107 fechado sem merge). MTP suportado pelo ik — house decision segue: non-MTP primeiro, A/B de MTP (GGUF _MTP) pendente de go do dono. Migrado do fork krafton (raon-1-nano-preview b1-4d72ff0) em 24/nov/2026. Smoke ik 24/nov: load OK @262144 ctx, VRAM 4453 MiB; prefill 1888 t/s @4434 tok; decode 78.1 t/s; TTFT 0.15s warm; tool calling OK via swap (get_weather, finish=tool_calls); VRAM +~500MiB vs fork (3937→4453). _sampling vendor (card "Sampling parameters"): thinking é DEFAULT e desabilitar não é recomendado — plain handle pins enable_thinking true, [handle-think-EXTINTO 12/nov/2026] fica como alias compatível com os mesmos pins. General: temp 0.1 + presence_penalty 1.5; Agentic/code: temp 1.0 + pp 0 (não há terceiro handle por política da frota — quem usa agentic sobrescreve no cliente). _Smoke 11/nov/2026 (swap, fork krafton-llama.cpp b1-4d72ff0, shallow clone raon-1-nano-preview): 77.5 t/s decode (swap timings @ctx 262144, Q4_K_M ngl 99), prompt 674 t/s; VRAM 3937/6144 MiB (64%) com o residido carregado no ctx total — sobra ~2.2GB. Tool calling OK no 1º request (finish=tool_calls, get_weather com city correto). Reasoning: template emite thinking por default; reasoning_content presente nos 3 smokes. CLI CPU-only: 29.6 t/s. GGUF header: arch raon1nano, ctx 262144, pre=raon, NFC. MTP vendor existe (variante _MTP dos GGUF, nextn fork commit 11/nov) —      Snake 1-shot via Pi (11/nov/2026, prompt idêntico pro spark, sem ciclo externo de bugfix): entregou 2 arquivos em ~50s (effort medium), mas o HTML quebra no PARSE (ternário do keydown sem valor final) e o draw multiplica cell 2x (snake em pixels xcell) → tela preta, jogo inoperante. Autorevisão: zero — velocidade sem verificação. A/B de speedup pendente de go do dono. V2 (bug report externo): consertou o parse (if/else) + as unidades do draw (part.x direto); Parse OK — MAS o jogo ficou turn-based: move() só roda em keydown/click, sem setInterval/rAF, speed decorativo. Gameplay v2 pendente do dono.'
   cyber-tiel-coder:
     name: Cyber-Tiel-Coder
-    description: The same Cyber-Tiel-Coder lane served intentionally by ik_llama.cpp — less context, faster path with MTP draft.
-    cmd: '${ik_llama_server} --port ${PORT}
+    description: 'The same Cyber-Tiel-Coder lane served by the PolyStrata engine (strata-poly): resident experts, conversation cache, monitor panel and vendor coder samplers on the lane port'
+    tags:
+    - think
+    - tools
+    cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
 
-      --model ${models_dir}/cyber-tiel-coder/Cyber-Tiel-Coder-35B-A3B.APEX-I-MiniPlus-V2.1.gguf
+      --engine strata
 
-      --mmproj ${models_dir}/cyber-tiel-coder/mmproj-Q8_0.gguf
+      --config ${polystrata_dir}/strata-qwen36-cyber-tiel-coder-35b-a3b.apex-i-miniplus-v2.1.json
 
-      --no-mmproj-offload
-
-      --jinja
-
-      -ngl 99
-
-      -cmoe
-
-      --ctx-size 262144
-
-      --temp 0.6
-
-      --top-p 0.95
-
-      --top-k 20
-
-      --min-p 0.05
-
-      --repeat-penalty 1.0
-
-      --reasoning-budget 8192
-
-      --parallel 1
-
-      --parallel-tool-calls
-
-      --cache-type-k ${large_cache_k}
-
-      --cache-type-v ${large_cache_v}
-
-      --k-cache-hadamard
-
-      --v-cache-hadamard
-
-      --flash-attn auto
-
-      -b 512
-
-      -ub 128
-
-      --defer-experts
-
-      --prefetch-experts
-
-      -md ${models_dir}/cyber-tiel-coder/mtp-Cyber-Tiel-Coder-35B-A3B.gguf
-
-      -ngld 0
-
-      --spec-type mtp:n_max=1,p_min=0.0
-
-      --metrics -ctx-ckpt-i 0
+      --port ${PORT}
 
       '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          chat_template_kwargs:
-            enable_thinking: true
     ttl: 0
-    health_check_timeout: 900
+    health_check_timeout: 180
     capabilities:
       in:
       - text
@@ -195,13 +142,24 @@ models:
       reranker: false
       context: 262144
     metadata:
-      size: ~15.7 GB
+      architecture: qwen35moe
+      parameters: 35000000000
+      context_length: 262144
+      embedding_length: 2048
+      quantization: APEX-I-MiniPlus
+      size: ~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)
       context: 262144
-      vram_usage: ~4.26 GB VRAM @262K (medido) — dense menor, sobra ~1.9 GB na regua
-      source: IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (sha256 56d755b3 mtp 34f22d95; base peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP; base do finetune huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated)
-      kv_cache: q4_0/q4_0 + hadamard
+      vram_usage: ~3,4 GiB do engine em servico (55% do card; vram-reserve 2400)
+      source: IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (instalado via --custom-gguf no PolyStrata; mmproj Q8_0 do mudler; backup HD models/llama-models/cyber-tiel-coder/)
+      kv_cache: engine-managed (elastic)
+      spec_decode: MTP draft externo (mtp-Cyber-Tiel-Coder-35B-A3B.gguf, -ngld 0); ~42% aceitacao visto nos tests
+      reasoningEfforts:
+        'off': 'off'
+        low: low
+        medium: medium
+        xhigh: xhigh
       features:
-        completion: true
+        completion: false
         tools: true
         thinking: true
         vision: true
@@ -209,17 +167,16 @@ models:
         insert: false
         audio: false
         image: false
-      architecture: qwen35moe
-      parameters: 35000000000
-      context_length: 262144
-      embedding_length: 2048
-      quantization: APEX-I-MiniPlus
-      reasoningEfforts:
-        'off': 'off'
-        low: low
-        medium: medium
-        xhigh: xhigh
-      note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
+      engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta)
+      note: 'PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
+
+        55% vs 73% - mesmos numeros na skill engine-bakeoff). A lane ik
+
+        falhou 502 no mesmo prompt (VRAM pressure) - prova adicional da
+
+        promocao. Rollback: _retired/cyber-tiel-coder-ik.yaml.
+
+        '
   inkling-2-mini:
     name: Inkling-2-Mini
     description: 'Thinking Machines'' small open-weights model — 26B parameters, 5.4B active, with looped layers for more compute per parameter. Uncensored AD-Q4_K on the PolyStrata engine: resident experts, DSpark drafting, conversation cache and its monitor panel on the lane port'

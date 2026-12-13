@@ -1,100 +1,73 @@
-# -------------------------------------------
-# CYBER-TIEL-CODER (fast) - ik_llama.cpp (mesmo modelo, menos contexto, mais rapido)
-# Espelho do orn35-fast: --fit (exclusivo! -cmoe/-ncmoe + fit = abort; fit faz o override
-# de experts pra CPU sozinho), defer/prefetch-experts (estrategia de mmap), KV q4_0 + hadamard
-# (proven na familia qwen35moe), parallel-tool-calls.
-# MTP draft externo: -md companion + --spec-type mtp:n_max=1,p_min=0.0 (spelling canônico do ik).
-# Template embedded do finetuner via --jinja; SHARP v22.5 e o fallback provado da familia.
-# ctx 131072 = padrao qwen-fast da orn35 (fit decide; escada sobe/desce conforme free VRAM).
-# -------------------------------------------
+# ----------------------------------------------------------
+# CYBER-TIEL-CODER - POLYSTRATA (engine strata-poly) - PROMOVIDA 13/12/2026
+# Substitui a lane ik_llama.cpp (aposentada com honras: models/_retired/
+# cyber-tiel-coder-ik.yaml; GGUF APEX unc no HD models/llama-models/
+# cyber-tiel-coder/, sha 5c6f77af/29921da0).
+#
+# BAKE-OFF 13/12 (regua da casa, mesmo modelo, mesmo GGUF APEX-I-MiniPlus):
+#   prefill 27k: 1199 t/s / 25,8s (ik: 174 t/s, 147,5s ou falha 502) = 6,5x
+#   decode: 41,5 t/s (ik: ~25,8 t/s do fragment) | tool: OK
+#   boot 5,3s (load do pack) | VRAM: 3,4 GiB engine (55% do card)
+#   RAM: ~9 GB livres com experts residentes (piso da casa OK)
+#   A lane ik FALHOU no mesmo promoto (502 Bad Gateway - VRAM/pressure).
+#
+# SETUP: --custom-gguf com contexto 262144 (igual lane ik), vram-reserve
+#   2400 (a lição do q4: os buffers de prefill precisam de folga), visao
+#   na CPU (mmproj Q8_0 do mudler), samplers da casa (0.6/0.95/20/0.05 -
+#   receita coder) + reasoning_loop_recovery=recover.
+#   Modo small-card do Q4_K: --attn-requant q5_k --loop-bf16 --tail-skip 4
+#   ("move um pouco as respostas"; o modo alta precisao e
+#   --inkling-small-card off - candidato a A/B se a qualidade incomodar).
+#   conversation-cache-mib 2048 (padrao da casa; multi-agente dsh).
+#
+# OPERACAO (herdada do q435-poly e inkling-poly, detalhes na skill
+#   engine-bakeoff): --port ${PORT} vence a porta da config interna; painel
+#   na raiz da porta (excecao do dono); matar so o strata-poly nao
+#   reinicia config (supervisor reergue com args antigos); ttl 0 neste
+#   swap = nunca descarregar (evicao manual/render ou restart).
+#   ROLLBACK ik: _retired/cyber-tiel-coder-ik.yaml + GGUF no HD.
+# ----------------------------------------------------------
 cyber-tiel-coder:
   name: Cyber-Tiel-Coder
-  description: The same Cyber-Tiel-Coder lane served intentionally by ik_llama.cpp — less context, faster path with MTP draft.
-  cmd: '${ik_llama_server} --port ${PORT}
-
-    --model ${models_dir}/cyber-tiel-coder/Cyber-Tiel-Coder-35B-A3B.APEX-I-MiniPlus-V2.1.gguf
-
-    --mmproj ${models_dir}/cyber-tiel-coder/mmproj-Q8_0.gguf
-
-    --no-mmproj-offload
-
-    --jinja
-
-    -ngl 99
-
-    -cmoe
-
-    --ctx-size 262144
-
-    --temp 0.6
-
-    --top-p 0.95
-
-    --top-k 20
-
-    --min-p 0.05
-
-    --repeat-penalty 1.0
-
-    --reasoning-budget 8192
-
-    --parallel 1
-
-    --parallel-tool-calls
-
-    --cache-type-k ${large_cache_k}
-
-    --cache-type-v ${large_cache_v}
-
-    --k-cache-hadamard
-
-    --v-cache-hadamard
-
-    --flash-attn auto
-
-    -b 512
-
-    -ub 128
-
-    --defer-experts
-
-    --prefetch-experts
-
-    -md ${models_dir}/cyber-tiel-coder/mtp-Cyber-Tiel-Coder-35B-A3B.gguf
-
-    -ngld 0
-
-    --spec-type mtp:n_max=1,p_min=0.0
-
-    --metrics
-    -ctx-ckpt-i 0
-
-    '
-  filters:
-    stripParams: temperature, top_p
-    setParamsByID:
-      ${MODEL_ID}:
-        chat_template_kwargs:
-          enable_thinking: true
+  description: "The same Cyber-Tiel-Coder lane served by the PolyStrata engine (strata-poly): resident experts, conversation cache, monitor panel and vendor coder samplers on the lane port"
+  tags:
+    - think
+    - tools
+  cmd: |
+    ${polystrata_py} ${polystrata_dir}/serve/server.py
+    --engine strata
+    --config ${polystrata_dir}/strata-qwen36-cyber-tiel-coder-35b-a3b.apex-i-miniplus-v2.1.json
+    --port ${PORT}
   ttl: 0
-  health_check_timeout: 900
+  health_check_timeout: 180
   capabilities:
     in:
-    - text
-    - image
+      - text
+      - image
     out:
-    - text
+      - text
     tools: true
     reranker: false
     context: 262144
   metadata:
-    size: '~15.7 GB'  # 13.74 weights + 0.61 mmproj + 1.38 mtp draft
+    architecture: qwen35moe
+    parameters: 35000000000
+    context_length: 262144
+    embedding_length: 2048
+    quantization: APEX-I-MiniPlus
+    size: "~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)"
     context: 262144
-    vram_usage: ~4.26 GB VRAM @262K (medido) — dense menor, sobra ~1.9 GB na regua
-    source: IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (sha256 56d755b3 mtp 34f22d95; base peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP; base do finetune huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated)
-    kv_cache: q4_0/q4_0 + hadamard
+    vram_usage: "~3,4 GiB do engine em servico (55% do card; vram-reserve 2400)"
+    source: "IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (instalado via --custom-gguf no PolyStrata; mmproj Q8_0 do mudler; backup HD models/llama-models/cyber-tiel-coder/)"
+    kv_cache: "engine-managed (elastic)"
+    spec_decode: "MTP draft externo (mtp-Cyber-Tiel-Coder-35B-A3B.gguf, -ngld 0); ~42% aceitacao visto nos tests"
+    reasoningEfforts:
+      'off': 'off'
+      'low': 'low'
+      'medium': 'medium'
+      'xhigh': 'xhigh'
     features:
-      completion: true
+      completion: false
       tools: true
       thinking: true
       vision: true
@@ -102,14 +75,9 @@ cyber-tiel-coder:
       insert: false
       audio: false
       image: false
-    architecture: qwen35moe
-    parameters: 35000000000
-    context_length: 262144
-    embedding_length: 2048
-    quantization: APEX-I-MiniPlus
-    reasoningEfforts:
-      'off': 'off'
-      low: low
-      medium: medium
-      xhigh: xhigh
-    note: 'RECEITA FINAL ik (smoke 15/nov): SEM --fit — o fit do ik morre no DRAFT (1840 MiB no device que nao cabe pos-main; e ignora -ngld 0). Receita: -ngl 99 + -cmoe + -ngld 0 (draft inteiro na CPU; aceitacao 90-75%). Escada ik FECHADA: 131K (3.48GB) -> 200K (3.87GB) -> 262K NATIVO (4.26GB; 25.8 t/s decode, prefill 144 t/s, MTP 75%). Fast vence o teto de ctx do cafe (262144 = KV buffer OOM no cafe). Hadamard provado. 17x23=391 CORRETO e zero typos de path nos probes. Lane fora dos sets (padrao qwen-fast, evict 9). 16/nov: escada do TEMPLATE auditada por header (default medium; none/off desliga thinking; minimal/low=low; high/xhigh/max/ultracode/extreme=xhigh) e DECLARACAO PODADA pela doutrina 1 fio = 1 alias (dono, 16/nov): menu mostra SO os nomes de fio com comportamento DISTINTO (off/low/medium/xhigh) — high, minimal e max foram removidos do mapping porque colapsam em low/xhigh; o template segue aceitando esses kwarg no fio (inofensivo por API direta).'
+    engine: "PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta)"
+    note: |
+      PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
+      55% vs 73% - mesmos numeros na skill engine-bakeoff). A lane ik
+      falhou 502 no mesmo prompt (VRAM pressure) - prova adicional da
+      promocao. Rollback: _retired/cyber-tiel-coder-ik.yaml.
