@@ -27,8 +27,21 @@
 # OPERACAO (armadilhas aprendidas, detalhes na skill engine-bakeoff):
 #   - O cmd sobe o server python (supervisor) + engine; a config json
 #     (terminal/strata-qwen4-qwen4-...-iq3_xxs.json) tem ctx 180224,
-#     vram-reserve 1800, conversation-cache-mib 2048 (1,16 GB por conversa
-#     de 27k; multi-agente), vision na CPU (sidecar strata-vision).
+#     vram-reserve 2400 (13/12 a noite: com 1800 o turno grande do dsh
+#     morria em "no VRAM for a prompt's buffers (566 MiB more)" - o
+#     pressure guard zera o cache mas NAO devolve a VRAM (released=0).
+#     INCIDENTE 2 (dsh+imagem): a KV densa CRESCE com a conversa (1,4 GB
+#     @93k tok) e come a folga; cura definitiva: --basinkv (KV de GPU
+#     FIXA ~168 MiB, host int8 pinada, index quest; NIAH 10/10 ate 256k
+#     na doc deles, validado em laptop 8GB @6,1GB pico). Reproducao da
+#     falha curada: 93k prefill + IMAGEM no turno seguinte = 3,5s OK,
+#     engine 2.592 MiB. Custo: prefill de 93k a ~411 t/s (index build);
+#     turnos seguintes em segundos. INCOMPATIVEL com --kv (nao usar).
+#     Efeito colateral medido: cache de experts VRAM baixo (43-119
+#     experts) com desktop carregado - decode INALTERADO (~37 t/s, os
+#     experts pinados na RAM carregam o pool),
+#     conversation-cache-mib 2048 (1,16 GB por conversa de 27k;
+#     multi-agente), vision na CPU (sidecar strata-vision).
 #   --port FUNCIONA como override (provado 13/12, bind na porta dada mesmo
 #     chamado de fora do cwd; a config interna diz 8080 mas o flag vence).
 #   - PAINEL: excecao do dono 13/12 - lane sobe COM o painel/monitor na
@@ -76,9 +89,9 @@ qwen4-35b-a3b:
     quantization: "GSQ-RCO IQ3_XXS (Abiray unc-abliterated: 78/911 tensores editados sobre os grids do Das Lab)"
     size: "~28.8 GB (modelo 16,3 + ngram IQ4_NL 11,5 + mmproj BF16 0,9)"
     context: 180224
-    vram_usage: "~3,4 GiB do engine em servico (67-73% do card com desktop; vram-reserve 1800)"
+    vram_usage: "~3,4 GiB do engine em servico (67-73% do card com desktop; vram-reserve 2400 desde o incidente dos buffers)"
     source: "Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF (sha 1a9630e0 == tree API 13/12; base ISTA-DASLab GSQ-RCO + OpenUncensored, alpha 0.40/0.85; MTP blk.40 Q4_K 07/dez embutido; backup HD models/llama-models/Qwen4-35B-A3B-Abiray-UncGSQ)"
-    kv_cache: "engine-managed (elastic)"
+    kv_cache: "BasinKV (sparse: GPU fixo ~168 MiB, host int8 pinada, index quest; NIAH 10/10 ate 256k na doc; incompativel com --kv)"
     spec_decode: "MTP janela 8 (cumulative confidence 0,52) embutido no GGUF; ~78% de aceitacao medido 13/12"
     reasoningEfforts:
       'off': 'none'
