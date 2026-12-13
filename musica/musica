@@ -303,6 +303,10 @@ case "$FAMILIA" in
     # (pico ~4,6 GiB) ao custo de ~2,4x o tempo (15 s de audio: 45 s -> 1 min 47).
     # FLASH_TILE=64 devolve o modo rapido quando a GPU estiver totalmente livre.
     CMD+=(--session-option "decoder_tile_frames=${FLASH_TILE:-48}")
+    # Profundidade de planejamento do motor (loop_depth, 1 a 3). Padrao da casa: 3 —
+    # dono aprovou em 12/12 apos comparar takes de 40 s (melhorou o resultado; custo de
+    # tempo praticamente nulo). FLASH_DEPTH=N muda; o genmusic --depth N usa essa via.
+    CMD+=(--request-option "loop_depth=${FLASH_DEPTH:-3}")
     CMD+=(--seed "$SEED")
     ;;
   stable_audio)
