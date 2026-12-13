@@ -1,112 +1,63 @@
 # ----------------------------------------------------------
-# Qwen4-35B-A3B - ik_llama.cpp (build 5386 = 300752d4: PR ik #3083
-# "model: Qwen4 and Qwen4-MoE (qwen4exp arch)" MERGEADO 04/dez/2026 09:13Z;
-# patch house tq2_t/tqk6/tqk7 intacto em common/common.cpp:4690)
+# Qwen4-35B-A3B - POLYSTRATA (engine strata-poly) - PROMOVIDA A LANE 13/12/2026
+# Substitui a lane ik_llama.cpp (aposentada com honras: models/_retired/
+# qwen4-35b-a3b-ik.yaml; GGUF APEX unc no HD models/llama-models/Qwen4-35B-A3B/
+# Uncensored-APEX-I-Compact/, sha 5c6f77af == LFS oid, byte provado).
 #
-# LANE EM PREPARACAO (editada 04/dez, aguardando sinal do dono):
-# NAO buildar config nem reloadar ate a janela - dono rodando vanilla ao vivo.
-# Janela fechada: sha256 check -> boot-fit standalone -> smoke (chat/tools/
-# visao/MTP) -> build-config -> escada ctx -> A/B regua N=5 vs vanilla.
+# BAKE-OFF 12-13/12 (regua completa na skill engine-bakeoff, mesmo prompt):
+#   leitura 27k tok: 966 t/s TTFT 28s (ik: 248-259 t/s, TTFT 112-117s) = 4x
+#   leitura 55k tok: 945 t/s TTFT 58s | decode: 34,3 t/s engine-exato
+#   (client 30,6-36,9; rascunho MTP 78% aceito) vs ik 31-33 | cont conversa
+#   0,5s | boot 6-10s (load do pack, page cache frio incluido).
+#   QUALIDADE: perplexidade do GSQ-RCO no corpus da casa empatou com o APEX
+#   (6,63 vs 6,69, ruido ±0,22, mesmo texto pt-BR+codigo) 13/12; recusa
+#   REMOVIDA (sondas de ficcao adulta respondidas sem rodeio); tools OK
+#   (loop completo ~2s). RAM: ~12 GB de experts PINADOS (imune ao thrash de
+#   page cache que derrubava o ik para 24-60 t/s) + tabela PLE 20,7 GiB
+#   mapeada MADV_RANDOM; piso medido com desktop: ~2,5-3 GB livres em prefill
+#   pesado. VRAM: ~3,4 GiB engine (67-73% do card) - MELHOR que a lane ik
+#   (80,6% de pico).
 #
-# ----------------------------------------------------------
-# QUANT: mudler APEX-I-Compact (29.28 GB, base model PURO, imatrix-guided)
-# Gradiente lido do HEADER GGUF via HTTP Range (04/dez, sem baixar):
-#   routed experts: 0-4 Q4_K | 5-35 Q3_K | 36-39 Q4_K | blk.40(MTP) Q8_0
-#   ssm/attn sobem um degrau nas bordas; router F32, output Q6_K,
-#   token_embd Q3_K, PLE (per_layer_token_embd) IQ4_NL, hc* Q8_0.
-# Header: qwen4exp, pre=qwen4, chat template upstream 11.6k chars embutido.
-# mmproj F16 companheiro (0.90 GB) do proprio mudler.
-# Fonte BF16: conversao prithivMLmods com inventario de tensors conferido
-# (card mudler); card DECLARA "unevaluated preview" - sem PPL/KL publicada.
-# Alternativa com metrica: synthetic0x SMX3_XL Heretic KLD 0.146 (mas eh
-# abliterated - GPQA -9; dono preferiu base puro com bateria da casa).
-# ----------------------------------------------------------
-# RECEITA ik v1 (template cyber-tiel 35B-A3B provado na casa 15/nov, + deltas qwen4):
-#   -ngl 99 + -cmoe: experts host (regime ik; cyber-tiel SEM --fit - o fit do
-#     ik morre no draft e ignora -ngld 0, dossie casa).
-#   -dple (PR ik #2389): engram PLE ~11.5 GB file-backed FORA da RAM residente
-#     substitui o -ot "per_layer_token_embd=CPU" do vanilla. PR #3083: leitura
-#     do arquivo = memoria com KLD 0.000001 (tabela pode ficar no SSD).
-#   --defer-experts --prefetch-experts: streaming de experts da NVMe (receita
-#     cyber-tiel provada; 1o request paga pedagio de page cache frio).
-#   MTP NATIVO: mudler bundla blk.40 (nextn 6 tensors, proj Q8_0 pinados) -
-#     SEM -md companion; --spec-type mtp:n_max=1,p_min=0.0 (spelling canônico
-#     ik, doc parameters.md). PR: +8-15% TG, 66-68% aceitacao em 4070/experts
-#     CPU; cyber-tiel casa: 75-90% aceitacao com draft ate na CPU (-ngld 0).
-#     DOCTRINA casa (note vanilla): MoE IO-bound costuma dar negativo - v1
-#     inclui p/ A/B isolado na regua; remocao na janela se perder.
-#   --parallel 1 OBRIGATORIO: multi-sequence QSA NOT suportado no ik (cache
-#     erra alem do budget 2048; follow-up PR previsto). Casa jah roda 1.
-#   KV q4_0/q4_0 SEM hadamard v1: hadamard provado so em qwen35moe; qwen4exp
-#     tem linear-attn + indexer (mask/QSA path) - flag-candidata A/B separada.
-#   -b 512 -ub 128: OOM medido no ik com -b 2048 -ub 256 (compute buffer 291MB
-#     curto na init; trunk do I-Compact eh MAIOR que o do UD-IQ2_M - shexp/hc
-#     subiram de degrau). Receita de buffers do cyber-tiel = boot verde.
-#     Re-provar -ub 256 no ik em janela futura se prefill ficar ruim.
-#   COLD-PRELOAD A/B 05/dez (dono pediu): B = tirar -dexp + -prexp-t 4.
-#     Resultado: boot com populate = 12.5s (streama no modo seq do NVMe!),
-#     MAS populate estabiliza em ~8-10GB residenciais (teto 30GB-modelo em
-#     31GB-RAM + video/churn = equilibrio de pressao) e o 1o request grande
-#     roda COMPETINDO com o proprio populate (~40 t/s, 15min+). Sob a pressao
-#     de RAM real deste setup, preload nao cola - A (dexp) mantido como
-#     vencedor; custo de cold-start ~60 t/s segue sendo o preco conhecido.
-#     Fix estrutural futuro se cold-start incomodar: tier I-Mini (23.6GB -
-#     preload caberia com ~7GB de folga).
-#   Samplers vendor: temp 1.0 / top_p 0.95 / top_k 20 / min_p 0 / rep 1.0.
-# Escada ctx (cyber-tiel): 131K -> 200K -> 262K NATIVO; KV q4_0 @262144 =
-# 1.3 GB VRAM no vanilla. --parallel-tool-calls ficam como candidatos A/B
-# (lane vanilla prova tools sem eles; trocar um flag por vez).
-# ----------------------------------------------------------
-# HISTORICO VANILLA (fallback provado, build 4333/merge #33626) - RESTORE:
-#   cmd vanilla: ${llama_server} + UD-IQ2_M 2 shards
-#   (${models_dir}/Qwen4-35B-A3B/UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-
-#    00002.gguf) + mmproj-F16 + --no-mmproj-offload + --jinja + -ngl 999 +
-#    -ot "ffn_(gate|up|down)_exps=CPU" + -ot "per_layer_token_embd=CPU" +
-#    --ctx-size 262144 + -b 2048 -ub 256 + -t 10 -tb 16 + temp 1.0/0.95/20/0
-#    + KV q4_0/q4_0 + --flash-attn on + --parallel 1 + --metrics.
-#   Medido 03/dez: prefill 312 t/s (49.1k tok gate), VRAM 4652 MiB em
-#   servico, decode 5-9 t/s CONTAMINADO por build -j12 co-residente
-#   (re-medir limpo); tools 3.6s pt-BR, visao 5 candies /183s. Score 0.868
-#   vs UD-Q8_K_XL. ub 512 = OOM pool_vmm; ub acima sem reconfigure idem.
-#   mmproj em RAM: em VRAM OOMa (main 4.4/6 GB, mmproj pede 857 MiB de 980).
-#   Security scan house: head probe + byte-exact size vs HF tree API.
+# MODELO: Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF (IQ3_XXS):
+#   78/911 tensores editados (QSA attn_output alpha 0,40; GDN ssm_out e
+#   ffn_down alpha 0,85) sobre os grids GSQ-RCO do Das Lab; MTP blk.40 Q4_K
+#   do checkpoint 07/dez EMBUTIDO no GGUF; sha 1a9630e0 == tree API (13/12);
+#   backup HD: models/llama-models/Qwen4-35B-A3B-Abiray-UncGSQ/.
+#
+# OPERACAO (armadilhas aprendidas, detalhes na skill engine-bakeoff):
+#   - O cmd sobe o server python (supervisor) + engine; a config json
+#     (terminal/strata-qwen4-qwen4-...-iq3_xxs.json) tem ctx 180224,
+#     vram-reserve 1800, conversation-cache-mib 2048 (1,16 GB por conversa
+#     de 27k; multi-agente), vision na CPU (sidecar strata-vision).
+#   --port FUNCIONA como override (provado 13/12, bind na porta dada mesmo
+#     chamado de fora do cwd; a config interna diz 8080 mas o flag vence).
+#   - PAINEL: excecao do dono 13/12 - lane sobe COM o painel/monitor na
+#     raiz da porta (nao existe --no-webui; documentado aqui).
+#   - TROCAR CONFIG: matar so o strata-poly NAO reinicia a config (o
+#     supervisor reergue o engine com args antigos); derrubar server.py +
+#     engine juntos (pkill serve/server.py + pkill strata-poly).
+#   - TTL 0 (regra da casa: card 6GB + renders): recarga custa load 6-10s
+#     + releitura a 966 t/s; o conversation-cache MORRE com o processo.
+#   - reasoning_effort passa direto pelo swap (corpo OpenAI); escada do
+#     template: none/low/medium/high/xhigh (do /v1/models do engine).
+#   - TOPICO PENDENTE (dono 13/12): revisar TODAS as lanes com effort para
+#     expor reasoningEfforts via meta.llamaswap - o swap JA exporta a
+#     chave (ver esta lane no /v1/models).
+#   - ROLLBACK ik: models/_retired/qwen4-35b-a3b-ik.yaml + GGUF no HD.
 # ----------------------------------------------------------
 qwen4-35b-a3b:
   name: Qwen4 35B-A3B
-  description: "Qwen's open flagship MoE from the Qwen4 series — image-text input, hybrid linear and sparse attention, long-horizon agentic with concise thinking and strong tool calling"
+  description: "Qwen's open flagship MoE from the Qwen4 series — uncensored GSQ-RCO quant on the PolyStrata engine (strata-poly): resident experts, MTP draft, conversation cache and its monitor panel on the lane port"
   tags:
     - think
     - tools
-  # MTP re-armado 07/dez (ik d06e86fd): spec-init passou (fix borrow upstream chegou); prefill
-  # ~28K +40% (~360 t/s); decode -11/13% (25.6/26.6 vs 29.4/30); aceitacao 93% code/46% story.
-  # Net agentic (TTFT domina celular). Desligar aqui = remover a linha --spec-type do cmd.
   cmd: |
-    ${ik_llama_server} --port ${PORT}
-    --model ${models_dir}/Qwen4-35B-A3B/Uncensored-APEX-I-Compact/Qwen4-35B-A3B-Uncensored-APEX-I-Compact.gguf
-    --mmproj ${models_dir}/Qwen4-35B-A3B/Uncensored-APEX-I-Compact/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf
-    --no-mmproj-offload
-    --jinja
-    -ngl 99
-    -cmoe
-    -dple
-    --defer-experts
-    --prefetch-experts
-    --ctx-size 180224
-    -b 512 -ub 128
-    -t 10 -tb 16
-    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
-    --repeat-penalty 1.0
-    --cache-type-k q4_0 --cache-type-v q4_0
-    --flash-attn auto
-    --parallel 1
-    --spec-type mtp:n_max=1,p_min=0.0
-    -ngld 0
-    -ctx-ckpt-i 0
-    --metrics
-  filters:
-    stripParams: temperature, top_p
+    ${polystrata_py} ${polystrata_dir}/serve/server.py
+    --engine strata
+    --config ${polystrata_dir}/strata-qwen4-qwen4-35b-a3b-uncensored-gsq-rco-iq3_xxs.json
+    --port ${PORT}
   ttl: 0
-  health_check_timeout: 900
+  health_check_timeout: 180
   capabilities:
     in:
       - text
@@ -122,20 +73,21 @@ qwen4-35b-a3b:
     context_length: 180224
     native_context: 1048576
     embedding_length: 2048
-    quantization: APEX-I-Compact
-    size: "~30.2 GB"
+    quantization: "GSQ-RCO IQ3_XXS (Abiray unc-abliterated: 78/911 tensores editados sobre os grids do Das Lab)"
+    size: "~28.8 GB (modelo 16,3 + ngram IQ4_NL 11,5 + mmproj BF16 0,9)"
     context: 180224
-    vram_usage: "~4.0 GB em servico @180224"
-    source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF (I-Compact 05/dez, byte-exato vs tree API; checkpoint do publicador terceiro; base APEX 3f0b6017... e unsloth UD-IQ2_M preservados no disco)"
-    kv_cache: q4_0/q4_0  # hadamard: queda p/ A/B (o detalhe no header, linha 40)
-    spec_decode: "ATIVO desde 07/dez (-ngld 0, draft blk.40 na CPU): +6.7% decode (32.9->35.1 t/s N=1 warm), aceitacao 93% code / 85% 1-liner. REMOVIDO 04/dez por OOM (pool_vmm draft path, margem 430MB) e MORREU 4x in-flight 08/dez na dupla ctx 204800+MTP (NVRM OOM kernel). Estado: MTP ON + ctx 180224 (folga ~1.1GB). Re-teste 200K+MTP em janela futura ou apos fix ik"
+    vram_usage: "~3,4 GiB do engine em servico (67-73% do card com desktop; vram-reserve 1800)"
+    source: "Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF (sha 1a9630e0 == tree API 13/12; base ISTA-DASLab GSQ-RCO + OpenUncensored, alpha 0.40/0.85; MTP blk.40 Q4_K 07/dez embutido; backup HD models/llama-models/Qwen4-35B-A3B-Abiray-UncGSQ)"
+    kv_cache: "engine-managed (elastic)"
+    spec_decode: "MTP janela 8 (cumulative confidence 0,52) embutido no GGUF; ~78% de aceitacao medido 13/12"
     reasoningEfforts:
       'off': 'none'
       'low': 'low'
+      'medium': 'medium'
       'high': 'high'
       'xhigh': 'xhigh'
     features:
-      completion: true
+      completion: false
       tools: true
       thinking: true
       vision: true
@@ -143,28 +95,12 @@ qwen4-35b-a3b:
       insert: false
       audio: false
       image: false
-    build: "ik 5386 (300752d4) - PR #3083 qwen4/qwen4-moe; house tq patch intacto"
+    engine: "PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta - excecao do dono 13/12)"
     note: |
-      LANE EM PREPARACAO 04/dez/2026 (nao promocao ainda - vanilla vivo ao vivo).
-      Bloqueios dono: NAO rodar build-config.py, NAO reloadar llama-swap ate sinal.
-      Janela: 1) sha256 vs HF LFS oid (mudler repo NAO tem SHA256SUMS; blobs API tem
-      o oid canônico) + byte-size check; 2) probe header local (qwen4exp/pre/qwen4/
-      template markers: tool_calls, think, enable_thinking, reasoning_effort);
-      3) boot-fit standalone com os args EXATOS do cmd (sem llama-swap); 4) smoke:
-      chat pt-BR + tool_calls + visao (mmproj RAM) + MTP acceptance log; 5) build-config
-      (env -u PYTHONPATH uv run --with pyyaml python3 build-config.py) - so entao reload;
-      6) escada ctx; 7) A/B regua N=5 vanilla vs ik (mesma assinatura -b/-ub,
-      prefill/decode/MTP on-off), stats media+piso+CV. FLAGS-CANDIDATAS p/ A/B
-      depois: --k-cache-hadamard/--v-cache-hadamard (provado so qwen35moe),
-      --parallel-tool-calls, -ub maior, --spec-type mtp:n_max=2, -ot blk.40 fora
-      do -cmoe (draft Q8_0 na GPU; cyber-tiel rodou draft INTEIRO na CPU com
-      75-90% aceitacao, entao v1 CPU draft eh toleravel). EVIDENCIA MTP na casa:
-      flash-next (experts STREAMADOS do SSD, IO-bound) teve MTP NEGATIVO 2x
-      (L3MTP 0.72 vs 1.19-1.55 t/s); q435 ik tem experts RAM-RESIDENTES (regime
-      do PR #3083: +8-15%), cyber-tiel (mesma classe MoE, ik) roda MTP com 75%
-      - A/B decide, remocao na janela se perder. Rollback vanilla: bloco
-      HISTORICO acima (receita completa byte-fiel; shards UD-IQ2_M REMOVIDOS do
-      disco 04/dez - restore via ./download-models.sh qwen4-35b-a3b [+shard2+mmproj]). SMOKE 04/dez (ik v5386, I-Compact @262k): chat pt-BR PASS (finish stop, thinking separado); tools PASS (tool_calls, args corretos); visao PASS 4/4 cores e2e (mmproj F16 mudler, 11.6s); 30k prefill sem MTP PASS (slot sobrevive, warm 276-289 t/s, frio primeiro request paga pedagio de page cache ~60 t/s); decode N=3 = 29.2/10.4/27.0 t/s (piso 10.4 = thrash de page cache entre runs, 29GB mapeado em 31GB RAM; warm ~28 t/s). VS VANILLA: decode +22% (23->28 warm), prefill -9% (312 ub256 -> 276-289 ub128), ub 256 no ik = OOM (1.66GB buffer, 429MB margem). VRAM em servico 4712 MiB (lane) = 88% card com desktop. Obs reasoningEfforts: mapa igual ao da lane VANILLA provada
-      ('off':'none'); pitfall testchat 'off' como pick invalido - se aparecer
-      row duplicada de Off no menu, trocar p/ padrao cyber-tiel ('off':'off').
-      ASSINATURAS 06/dez (fio ik binario 13:27 = merge c5d090e4: d6960b3b rung-off fix, 3073eeff MoE prefill MMQ, 4c44dea7 MoE cache GPU/CPU overlap): reasoning_effort 'off' = HTTP 200 com reasoning vazio (FIX #3098 PROVADO no fio; rung OFF no control webui migrou junto); effort off 27.4 t/s vs padrao-high 23.1 com cold 13.1 warm 27.8/28.4 (teto da casa); 30K prefill 253 t/s cache frio.; mmproj BF16 do publicador = request de imagem PENDURA >=290 s (mtmd do ik, slot preso); mmproj F16 do base + LLM unc = HTTP 500 em 2 s (projector do base nao matcha o checkpoint unc) => vision INOPERANTE no unc, caps degradadas p/ text-only ate lane vanilla do unc (vanilla 59b716523 roda o BF16 no card do mudler) ou fix do mtmd do ik. Drop-in unc 05/dez: byte-exato, receita ik A (dexp) vencedora do A/B de preload; variantes preservadas no disco+HD (base APEX 3f0b6017, unsloth restore HF). VISAO MANTIDA no unc (dono 05/dez: tempo longo nao denota impossibilidade): caps text+image reativadas; probe dedicado de tempo real (cap 900 s) mede o completar antes de fechar o caso. DEGRAU VRAM 07/dez noite (dono: card a 91% matava o uso do PC): ctx 262144->180224 = KV alocado no boot 1330->915MB; card REAL provado 4586 MiB c/ desktop = 74.9% (meta <85 batida c/ sobra). Espremidinha MTP do dono: -ngld 0 (draft blk.40 forward na CPU) no cmd POR MERITO: CODE 262K/draft-GPU 25.6 -> 180224/draft-GPU 32.9 (+28%, buffers de decode escalam c/ ctx) -> +ngld0 35.1 (+6.7%, N=1 warm; aceitacao IDENTICA 93% code / 85% 1-liner; card neutro 4586 nas 3 config). Meio termo ctx pedido pelo dono entre 160K/192K. RE-DEGRAU 08/dez (dono: 200K): ctx 180224->204800; valor exato OpenCode 204800. Pós-descarte do ckpt spill (TTFT real desgraçado - erro do guardiao): checkpointing NO DEFAULT do ik (32 residentes); a estaca a49eeca + 200K é o estado auditado. DEGRAU 2 08/dez manha (dono aprovou): 204800->180224, MTP MANTIDO. 4 mortes in-flight na dupla 204800+MTP: NVRM NO_MEMORY no kernel 05:10 + EOF 502 05:11/05:42/06:16/10:40 (folga card 459 MiB = mesmo patamar da margem 430 MB que morreu 04/12); config reloadada 01:57 confirmou que todas as mortes de hoje rodaram 204800+MTP. 180224+MTP verde a noite de 07/dez inteira (card 4586 = 74.9%, folga ~1.1 GB). Custo -12% de janela; buffers de decode escalam c/ ctx (escada: 25.6 @262K -> 32.9 @180224). kv_cache_usage da sessao do OpenCode 08/dez = 76.9% @204800 (157k tokens, caberia em 180224). Clientes: opencode.json NAO tem entry da lane (descoberta via /v1/models) - re-descoberta exige restart de sessao; crush/open-webui sem entry da lane (204800 ali e de MiniMax). Contexto do client maior que a lane = classe deadlock ik.
+      PROMOVIDA 13/12/2026 apos bake-off completo (ESE descartado, Basalt
+      descartado, ik empate com binario novo 5421; numeros no header e na
+      skill engine-bakeoff). Armadilhas: --port vence a config interna;
+      trocar config exige matar supervisor+engine; conversation-cache morre
+      com ttl 0. Piso de RAM com desktop carregado: ~2,5-3 GB livres em
+      prefill pesado (12 GB pinados por design - e o que da imunidade ao
+      thrash). Rollback: _retired/qwen4-35b-a3b-ik.yaml + GGUF APEX no HD.
