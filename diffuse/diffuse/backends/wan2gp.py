@@ -146,6 +146,21 @@ def load_pipeline_wan2gp(model_name: str, model_root: Path | None = None) -> tup
             raise FileNotFoundError(
                 f"WanGP moss processor files missing in ckpts/Qwen3.5-9B/: {missing_processor}"
             )
+    elif model_name == "ideogram4-6":
+        checks = {
+            "transformer v4.6 Dev int8_convrot": wgp_dir / "ckpts" / "Ideogram4_6_Transformer_int8_convrot.safetensors",
+            "TE Qwen3-VL-8B int8_convrot": wgp_dir / "ckpts" / "Qwen3-VL-8B-Instruct_int8_convrot.safetensors",
+            "VAE flux2_vae": wgp_dir / "ckpts" / "flux2_vae.safetensors",
+        }
+        missing_processor = [
+            name for name in ("config.json", "tokenizer.json",
+                              "tokenizer_config.json", "chat_template.jinja")
+            if not (wgp_dir / "ckpts" / "Qwen3-VL-8B-Instruct" / name).exists()
+        ]
+        if missing_processor:
+            raise FileNotFoundError(
+                f"WanGP ideogram4-6 processor files missing in ckpts/Qwen3-VL-8B-Instruct/: {missing_processor}"
+            )
     elif model_name == "p-h3-image":
         checks = {
             "transformer FL2VA pruned int8_convrot (compartilhado com a lane de vídeo)":
@@ -164,6 +179,24 @@ def load_pipeline_wan2gp(model_name: str, model_root: Path | None = None) -> tup
             "LoRA pDMD 2-step (acelerador oficial)":
                 wgp_dir / "loras" / "minimax_h3" / "minimax_h3_pdmd_2nfe_bf16.safetensors",
         }
+    elif model_name == "krea2":
+        # Krea 2 (GonzaLomo v5.0): def WanGP nativo (defaults/krea2_gonzalomo_v5.json,
+        # model_type krea2_gonzalomo_v5, architecture krea2_raw). TE Qwen3-VL-4B
+        # (espelho Fibo2) + VAE qwen_image; o wgp auto-baixa o que faltar.
+        checks = {
+            "transformer GonzaLomo v5 int8_convrot": wgp_dir / "ckpts" / "gonzalomo_krea2_v5_int8_convrot.safetensors",
+            "TE Qwen3-VL-4B int8_convrot": wgp_dir / "ckpts" / "Qwen3-VL-4B-Instruct" / "Qwen3-VL-4B-Instruct_int8_convrot.safetensors",
+            "VAE qwen": wgp_dir / "ckpts" / "qwen_vae.safetensors",
+        }
+        missing_processor = [
+            name for name in ("chat_template.jinja", "fibo2_encoder_config.json",
+                              "fibo2_processor_config.json", "tokenizer.json", "tokenizer_config.json")
+            if not (wgp_dir / "ckpts" / "Qwen3-VL-4B-Instruct" / name).exists()
+        ]
+        if missing_processor:
+            raise FileNotFoundError(
+                f"WanGP krea2 processor files missing in ckpts/Qwen3-VL-4B-Instruct/: {missing_processor}"
+            )
     else:
         raise ValueError(f"load_pipeline_wan2gp: unsupported model {model_name}")
 

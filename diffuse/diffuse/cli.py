@@ -24,6 +24,7 @@ from diffuse.llm import evict_llm, llama_swap_running_models
 from diffuse.enhance import (
     enhance_prompt,
     enhance_vision_prompt,
+    enhance_krea2_prompt,
     enhance_qwen21_prompt,
     enhance_agate_prompt,
     enhance_moss_prompt,
@@ -165,6 +166,11 @@ def print_list() -> None:
             # Weights live in the WanGP ckpts/ tree, not in diffuse models/
             wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
             return (wgp / "flux3_image_klein_sd_int8_convrot.safetensors").exists()
+        elif backend == "krea2_wan2gp":
+            # Weights live in the WanGP ckpts/ tree (GonzaLomo DiT baixado à mão
+            # do Civitai)
+            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+            return (wgp / "gonzalomo_krea2_v5_int8_convrot.safetensors").exists()
         elif backend == "h3img_wan2gp":
             # H3-Image oficial: distingue a instalação a LoRA pDMD 2-step +
             # o DiT pruned_rank8 no ckpt (VAE e TE compartilhados)
@@ -614,6 +620,10 @@ def main() -> None:
         # preservar a distinção explicit-vs-default do runner.
         elif backend_type == "qwen21_wan2gp":
             args.steps = 40          # base 2.1 recipe (cfg 4.0; --turbo remaps para 8 no runner)
+        elif backend_type == "ideogram46_wan2gp":
+            args.steps = 12          # receita oficial 4.6 Dev (V4_6_TURBO_12, sem CFG)
+        elif backend_type == "krea2_wan2gp":
+            args.steps = 6           # receita empirica do dono (11/dez: CFG 1 + 6 steps; def upstream RAW = 52/cfg 3.5)
         elif backend_type == "agate":
             args.steps = 50
         elif backend_type == "tessera":
@@ -654,7 +664,7 @@ def main() -> None:
     original_prompt = prompt
 
     # Pre-flight
-    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "h3img_wan2gp"):
+    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "h3img_wan2gp", "ideogram46_wan2gp", "krea2_wan2gp"):
         # Weights live in the WanGP ckpts/ tree; backends/wan2gp verifies per-file
         pass
     else:
@@ -663,7 +673,7 @@ def main() -> None:
     # ── Validate --edit (qwen21, flux-3 e fibo suportam) ──
     ref_image_paths = None
     if args.edit:
-        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "h3img_wan2gp"):
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "h3img_wan2gp", "ideogram46_wan2gp"):
             print(f"  ⚠️  --edit is only supported with qwen-image-2.1, flux-3, fibo or h3-image (got {backend_type})")
             print(f"     Use: diffuse -m qwen-image-2.1 --edit {args.edit} -p 'instruction'")
             sys.exit(1)
@@ -691,7 +701,7 @@ def main() -> None:
         if args.edit:
             print("  ✗ --ref and --edit are mutually exclusive — use one of the two")
             sys.exit(1)
-        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "h3img_wan2gp"):
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "h3img_wan2gp", "ideogram46_wan2gp"):
             print(f"  ⚠️  --ref is only supported with the WanGP image models "
                   f"(qwen-image-2.1[-turbo], flux-3, h3-image; got {backend_type})")
             sys.exit(1)
@@ -737,9 +747,19 @@ def main() -> None:
         _run_qwen21_turbo_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
         return
 
+    # ── Ideogram 4.6 Dev early path (T2I + edição multi-ref via WanGP; 12 steps sem CFG) ──
+    if backend_type == "ideogram46_wan2gp":
+        _run_ideogram46_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths, ref_mode=ref_mode)
+        return
+
     # ── MOSS-Image early path (T2I via WanGP; layout-JSON nativo) ──
     if backend_type == "moss_wan2gp":
         _run_moss_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        return
+
+    # ── Krea 2 (GonzaLomo v5.0) early path — T2I RAW via WanGP def nativo ──
+    if backend_type == "krea2_wan2gp":
+        _run_krea2_wan2gp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height)
         return
 
     # ── H3-Image oficial (T2I + editing por WanGP) — receita: entry "h3-image" no models.py ──
@@ -1444,6 +1464,91 @@ def _run_flux3_wan2gp_image(
     )
 
 
+def _run_krea2_wan2gp_image(
+    args,
+    model_name: str,
+    model_info: dict,
+    prompt: str,
+    original_prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+) -> None:
+    """Krea 2 (GonzaLomo v5.0) T2I RAW via WanGP def nativo (`defaults/krea2_gonzalomo_v5.json`).
+
+    Repack int8_convrot clean + TE Qwen3-VL-4B (espelho Fibo2) + VAE qwen_image,
+    receita RAW do def upstream (52 steps, CFG 3.5). T2I only: os modos
+    turbo/edit do handler pertencem as variantes oficiais Krea2 (Identity Edit
+    LoRA) — o fine-tune não declara essa destilação.
+    """
+    from diffuse.backends.wan2gp import (
+        load_pipeline_wan2gp,
+        generate_image_wan2gp,
+    )
+
+    steps = args.steps if args.steps is not None else 6
+    guidance = args.cfg if args.cfg is not None else 1.0
+
+    print(f"  \U0001f3a8 Krea 2 (GonzaLomo v5.0) T2I")
+    print(f"     {width}x{height}, {steps} steps, cfg={guidance}, seed={seed}")
+
+    enhanced = None
+    if args.enhance or args.enhance_with:
+        enhance_model = args.enhance_with or _load_enhance_config(model_info)
+        mode_label_enhance = "NSFW" if args.nsfw else "normal"
+        print(f"\n  ✨ Enhancing prompt via {enhance_model} (krea2 {mode_label_enhance})...")
+        enhanced, raw_response = enhance_krea2_prompt(prompt, enhance_model, nsfw=args.nsfw)
+        if enhanced and enhanced != prompt:
+            print(f"     Expanded to ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
+            prompt = enhanced
+        else:
+            print(f"     ⚠️  Enhancement failed - using raw prompt")
+
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
+    # Evict LLMs (TE runs on CPU, but nothing else should hold VRAM)
+    running = llama_swap_running_models()
+    if running:
+        print(f"  🔄 Evicting LLM models: {', '.join(running)}")
+        evict_llm()
+        print(f"     VRAM freed for image generation")
+
+    print(f"  [1/3] Loading Krea 2 pipeline ({model_info['bits']})...")
+    config, load_time = load_pipeline_wan2gp(model_name)
+    print(f"        WanGP config ready")
+
+    orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
+    output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
+
+    print(f"  [2/3] Generating (WanGP profile 5, GPU offload)...")
+    wall_t0 = time.perf_counter()
+    output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
+        config, prompt, seed, width, height, output_path,
+        steps=steps, cfg_scale=guidance,
+        model_type="krea2_gonzalomo_v5",
+        unit_name="diffuse-krea2", lora_root_name="krea2",
+    )
+    wall_time = time.perf_counter() - wall_t0
+
+    print(f"  [3/3] Done - unloading...")
+
+    save_metadata(
+        model_name, prompt, seed, width, height, steps,
+        0.0, diffusion_time, wall_time, peak_hbm, output_path,
+        enhanced_prompt=enhanced,
+    )
+    print_debrief(
+        model_name, model_info, prompt, seed,
+        width, height, steps, 0.0,
+        diffusion_time, wall_time, peak_hbm, output_path,
+        enhanced_prompt=enhanced,
+        original_prompt=original_prompt,
+    )
+
+
 def _run_h3img_wan2gp_image(
     args,
     model_name: str,
@@ -1627,6 +1732,151 @@ def _run_h3img_wan2gp_image(
         original_prompt=original_prompt,
     )
 
+
+
+def _run_ideogram46_wan2gp_image(
+    args,
+    model_name: str,
+    model_info: dict,
+    prompt: str,
+    original_prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    ref_image_paths: list[str] | None,
+    ref_mode: str | None = None,
+) -> None:
+    """Ideogram 4.6 Dev via WanGP — T2I e edição multi-ref (12 steps, guidance 0).
+
+    Receita oficial: preset V4_6_TURBO_12, um transformer pass por step (sem
+    CFG), snapback nativo preserva pixels não editados na rota KI. O def do
+    wgp força as phases/scales ("always the model's"); o CLI só repassa
+    steps/cfg como valores de usuário. Magic Prompt (JSON captions) entra
+    como enhancer na fase 2; natural language direta é suportada upstream.
+    Sem negative prompt (no_negative_prompt no def; negative é no-op a cfg 0).
+    """
+    from diffuse.backends.wan2gp import (
+        load_pipeline_wan2gp,
+        generate_image_wan2gp,
+    )
+    from diffuse.enhance import (
+        _check_model_vision,
+        enhance_ideogram_caption,
+        enhance_ideogram_edit,
+        reduced_aspect_ratio,
+    )
+    from diffuse.llm import evict_llm, llama_swap_running_models
+
+    is_edit = bool(ref_image_paths)
+    mode_label = "Editing" if is_edit and ref_mode != "I" else ("Ref-guided" if is_edit else "Generating")
+    steps = args.steps if args.steps is not None else 12
+    guidance = args.cfg if args.cfg is not None else 0.0
+
+    if is_edit:
+        print(f"  Ideogram 4.6 Dev editing: {Path(ref_image_paths[0]).name}")
+        print(f"     Instruction: {prompt[:80] if len(prompt) > 80 else '...' if not prompt else prompt[:80]}")
+    else:
+        print(f"  Ideogram 4.6 Dev T2I")
+    print(f"     {width}x{height}, {steps} steps, guidance={guidance}, seed={seed}")
+
+    # -- LoRA tags manuais: extraem ANTES do enhance e voltam depois (bug do moss
+    # 20/out: sem --enhance, tags extraídas não retornavam e a LoRA era ignorada) --
+    lora_tags = ""
+    if "<lora:" in prompt:
+        prompt, lora_tags = _extract_lora_tags(prompt)
+
+    # -- Prompt enhancement (system prompts OFICIAIS do magic prompt, Apache 2.0) --
+    # T2I: caption JSON oficial (text_to_image v4.6) dirigindo o LLM da casa.
+    # Edit: one-shot VLM (official image_to_image) — o prompt oficial já embute
+    # a doutrina anti-iany (só a instrução, keep-the-same protege a ref).
+    enhanced = None
+    if args.enhance or args.enhance_with:
+        # Fleet config first (mesma doutrina do flux3: _load_enhance_config(model_info)
+        # preserva sufixos [handle-think-...] que re-resolver do models.py perderia)
+        enhance_model = args.enhance_with or _load_enhance_config(model_info)
+        if is_edit:
+            if _check_model_vision(enhance_model):
+                print(f"\n  {enhance_model} reads the reference(s) and writes the instruction caption...")
+                enhanced, raw_response = enhance_ideogram_edit(ref_image_paths, prompt, enhance_model, nsfw=args.nsfw)
+            else:
+                print(f"\n  Enhance model {enhance_model} lacks vision — official edit caption skipped")
+        else:
+            ar = reduced_aspect_ratio(width, height)
+            print(f"\n  Enhancing via {enhance_model} (official magic-prompt caption, AR {ar})...")
+            enhanced, raw_response = enhance_ideogram_caption(prompt, enhance_model, nsfw=args.nsfw, aspect_ratio=ar)
+        if enhanced and enhanced != prompt:
+            print(f"     Caption ready ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
+            prompt = enhanced
+        else:
+            print(f"\n  Enhancement failed - using raw prompt")
+
+    # tags manuais vencem — reapply FORA do bloco enhance (regra do moss, 20/out)
+    if lora_tags:
+        prompt = _reapply_lora_tags(prompt, lora_tags)
+
+    # -- Pin NSFW determinístico (decreto do dono, 11/dez): --nsfw injeta a
+    # Realism Engine @0.8 direto, sem seletor (fleet selector=none). Tag manual
+    # <lora:...> vence o pin; seletor (quando habilitado) também é contornado
+    # pelo tag presente. O mult 0.8 é o strength_autor da LoRA.
+    if bool(args.nsfw) and "<lora:" not in prompt:
+        prompt = prompt + " <lora:Realism_Engine_Ideogram_4_6_V1:0.8>"
+        print(f"  \U0001f3af NSFW: pinando Realism Engine Ideogram 4.6 @0.8")
+
+    # -- Seleção de LoRA NSFW (catálogo loras_ideogram4_6.json, 11/dez) --
+    # Chaveada ao --nsfw por decreto do dono: o eligible() esconde a entrada
+    # (nsfw:true) em run SFW, então o catálogo só abre nesse modo. Decision/llm
+    # via fleet config; fail-open do módulo; guard anti-degenerado (anima).
+    if bool(args.nsfw) and "<lora:" not in prompt and len(prompt.split()) >= 3:
+        from diffuse.lora_selector import select_loras, load_selector_cfg
+        _cfg = load_selector_cfg(args)
+        _pre_ido = prompt
+        prompt, _res, _ido_info = select_loras(prompt, root="ideogram4_6", nsfw=True, variant="*", cfg=_cfg)
+        if prompt != _pre_ido and enhanced is None:
+            enhanced = prompt
+
+    # --enhance-only: persist the final prompt and stop (no evict, no pipeline load)
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
+    # Evict LLMs before the pipeline load (REGRA GPU: nada paralelo em render)
+    running = llama_swap_running_models()
+    if running:
+        print(f"  Evicting LLM models: {', '.join(running)}")
+        evict_llm()
+        print(f"     VRAM freed for image generation")
+
+    config, load_time = load_pipeline_wan2gp(model_name)
+    print(f"        WanGP config ready")
+
+    orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
+    output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
+
+    print(f"  [2/3] {mode_label} (WanGP profile 5, GPU offload)...")
+    wall_t0 = time.perf_counter()
+    output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
+        config, prompt, seed, width, height, output_path,
+        ref_images=ref_image_paths, steps=steps, cfg_scale=guidance,
+        model_type="ideogram4_6", ref_mode=ref_mode,
+        unit_name="diffuse-ideogram46", lora_root_name="ideogram4_6",
+    )
+    wall_time = time.perf_counter() - wall_t0
+
+    print(f"  [3/3] Done - unloading...")
+
+    save_metadata(
+        model_name, prompt, seed, width, height, steps,
+        0.0, diffusion_time, wall_time, peak_hbm, output_path,
+        enhanced_prompt=enhanced,
+    )
+    print_debrief(
+        model_name, model_info, prompt, seed,
+        width, height, steps, 0.0,
+        diffusion_time, wall_time, peak_hbm, output_path,
+        enhanced_prompt=enhanced,
+        original_prompt=original_prompt,
+    )
 
 
 def _run_moss_wan2gp_image(

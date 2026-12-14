@@ -12,6 +12,8 @@ _PROMPT_FILES: dict[str, str] = {
     "ideogram_enhance": "ideogram_enhance.yaml",
     "vision_enhance": "vision_enhance.yaml",
     "qwen21_enhance": "qwen21_enhance.yaml",
+    "krea2_enhance": "krea2_enhance.yaml",
+    "krea2_enhance_nsfw": "krea2_enhance_nsfw.yaml",
     "agate_enhance": "agate_enhance.yaml",
     "moss_enhance": "moss_enhance.yaml",
     "fibo_enhance": "fibo_enhance.yaml",
@@ -85,6 +87,14 @@ def get_qwen21_enhance_prompt(nsfw: bool = False) -> str:
     """Qwen-Image 2.1 has no content filter, so the Ideogram safety-rule rewrite
     does not apply — the prompt is used verbatim."""
     return _load_prompt("qwen21_enhance")
+
+
+def get_krea2_enhance_prompt(nsfw: bool = False) -> str:
+    """Krea 2 (GonzaLomo fine-tune) is uncensored: the SFW/NSFW switch swaps
+    between two DEDICATED system prompts instead of toggling #-marked safety
+    lines — the keep-people-clothed steering (normal mode) and the
+    explicit-vocabulary doctrine (nsfw mode) are whole sections, not one-liners."""
+    return _load_prompt("krea2_enhance_nsfw" if nsfw else "krea2_enhance")
 
 
 def get_agate_enhance_prompt(nsfw: bool = False) -> str:

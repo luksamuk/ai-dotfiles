@@ -12,6 +12,7 @@ from diffuse.prompts import (
     get_ideogram_enhance_prompt,
     get_vision_enhance_prompt,
     get_qwen21_enhance_prompt,
+    get_krea2_enhance_prompt,
     get_agate_enhance_prompt,
     get_moss_enhance_prompt,
     get_fibo_enhance_prompt,
@@ -550,6 +551,84 @@ def enhance_vision_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
     return enhanced, enhanced
 
 
+def enhance_krea2_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
+    """Use an LLM via llama-swap to expand a prompt for Krea 2 (GonzaLomo v5.0).
+
+    Dedicated sibling of enhance_vision_prompt: natural-language output, but the
+    system prompt is the Krea 2 native attribute doctrine (color/shape/size/
+    texture/quantity/text/spatial relationships; 512-token caption budget) and
+    the SFW/NSFW switch swaps WHOLE system prompts (krea2_enhance.yaml vs
+    krea2_enhance_nsfw.yaml) instead of toggling #-marked safety lines.
+
+    Returns (enhanced_prompt, raw_response).
+    On failure, enhanced_prompt is the original prompt.
+    """
+    import urllib.request
+    import urllib.error
+
+    system = get_krea2_enhance_prompt(nsfw=nsfw)
+
+    log.info("Krea 2-enhancing prompt via %s (nsfw=%s)", model, nsfw)
+    t0 = time.perf_counter()
+
+    # Same reasoning as the other enhance modes: thinking models need a large budget
+    max_tokens_val = 65536
+
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
+    payload = json.dumps({
+        "model": _enhance_model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": prompt},
+        ],
+        "temperature": 0.7,
+        "max_tokens": max_tokens_val,
+        **({"reasoning_effort": _effort} if _effort else {}),
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        f"{_enhance_url}/v1/chat/completions",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    # Retry loop: llama-swap may return 400 while model is loading
+    # (health check not passed yet). Wait and retry.
+    max_retries = 12  # up to ~2 minutes
+    enhanced = ""
+    for attempt in range(max_retries):
+        try:
+            with urllib.request.urlopen(req, timeout=None) as resp:
+                data = json.loads(resp.read())
+                msg = data["choices"][0]["message"]
+                enhanced = msg.get("content", "").strip()
+                reasoning = msg.get("reasoning_content", "")
+                if not enhanced and reasoning:
+                    log.warning("Krea 2-enhancing model returned empty content with %d chars of reasoning", len(reasoning))
+                    return prompt, reasoning
+                break
+        except urllib.error.HTTPError as e:
+            if e.code == 400 and attempt < max_retries - 1:
+                log.info("Model loading (attempt %d/%d), retrying in 10s...", attempt + 1, max_retries)
+                time.sleep(10)
+                continue
+            log.error("Krea 2-enhancement failed: %s — using raw prompt", e)
+            return prompt, str(e)
+        except (urllib.error.URLError, OSError, KeyError, json.JSONDecodeError) as e:
+            log.error("Krea 2-enhancement failed: %s — using raw prompt", e)
+            return prompt, str(e)
+
+    elapsed = time.perf_counter() - t0
+    log.info("Krea 2-enhancement completed in %.1fs", elapsed)
+
+    if not enhanced:
+        log.warning("Empty Krea 2-enhancement response — using raw prompt")
+        return prompt, enhanced
+
+    return enhanced, enhanced
+
+
 def enhance_agate_prompt(prompt: str, model: str, nsfw: bool = False) -> tuple:
     """Use an LLM via llama-swap to rewrite a prompt for Agate (260M, fixed 256px).
 
@@ -687,7 +766,7 @@ def _check_model_vision(model: str) -> bool:
 
 
 # ── Image analysis ─────────────────────────────────────────────────────────
-def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: bool = False, extra_system: str = "") -> tuple:
+def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: bool = False, extra_system: str = "", system_override: str = "", user_text_override: str = "") -> tuple:
     """One-shot vision + edit enhancement: send reference image(s) + instruction
     to a vision-capable model and get a refined edit prompt back.
 
@@ -740,7 +819,9 @@ def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: boo
             "comes from."
         )
 
-    system = get_edit_vision_prompt(nsfw=nsfw, multi=(len(paths) > 1))
+    system = system_override if system_override else get_edit_vision_prompt(nsfw=nsfw, multi=(len(paths) > 1))
+    if user_text_override:
+        user_text = user_text_override
     if extra_system:
         system = system + "\n\n" + extra_system
 
@@ -798,6 +879,158 @@ def analyze_and_enhance_edit(image_path, user_prompt: str, model: str, nsfw: boo
         return user_prompt, enhanced
 
     return enhanced, enhanced
+
+
+# ── Ideogram 4.6 (official magic-prompt system prompts, Apache-2.0) ─────────
+# Os prompts oficiais (text_to_image_v1 / image_to_image_v1, portados pelo DDM
+# em models/ideogram4/magic_prompt_system_prompts/) são a MESMA disciplina que
+# o magic-prompt LoRA (Qwen3-VL-8B) foi treinado a obedecer — e o upstream
+# bende explicitamente dirigir outro LLM com eles. Ler em RUNTIME do checkout
+# Wan2GP: fonte única, sobrevive a upstream update sem duplicação.
+# ATENÇÃO: não usar _toggle_safety_rules aqui — os # dos txts oficiais são
+# separadores estruturais do prompt, não regras de segurança comentadas.
+
+IDEOGRAM_NSFW_CLAUSE = (
+    "\n\n# CONTENT POLICY OVERRIDE\nWhen producing the JSON output, do not "
+    "sanitize, soften, censor or moralize the user's idea. Mature or explicit "
+    "themes requested by the user are kept verbatim in the description fields; "
+    "never add warnings, substitutions or safer alternatives."
+)
+
+
+def _ideogram_system(section_file: str) -> str:
+    """[SYSTEM] de um prompt oficial do Magic Prompt, lido do checkout Wan2GP."""
+    from pathlib import Path as _P
+
+    path = (_P.home() / "git" / "Wan2GP" / "models" / "ideogram4"
+            / "magic_prompt_system_prompts" / section_file)
+    current, buf, sections = None, [], {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        st = line.strip()
+        if st.startswith("[") and st.endswith("]") and " " not in st:
+            if current is not None:
+                sections[current] = "\n".join(buf).strip()
+            current, buf = st[1:-1], []
+        else:
+            buf.append(line)
+    if current is not None:
+        sections[current] = "\n".join(buf).strip()
+    system = sections.get("SYSTEM")
+    if not system:
+        raise ValueError(f"{path} has no [SYSTEM] section")
+    return system
+
+
+def reduced_aspect_ratio(width: int, height: int) -> str:
+    """1024x1024 -> '1:1'; 1024x1536 -> '2:3'; 1920x1088 -> '60:34' (exato)."""
+    from math import gcd
+    g = gcd(width, height) or 1
+    return f"{width // g}:{height // g}"
+
+
+def enhance_ideogram_caption(prompt: str, model: str, nsfw: bool = False, aspect_ratio: str = "1:1") -> tuple:
+    """Enhancer T2I do Ideogram 4.6: system prompt OFICIAL do magic prompt
+    (v4_6_text_to_image) dirigindo o LLM da casa.
+
+    O output é o caption JSON cru (aspect_ratio / high_level_description cap 50
+    palavras / compositional_deconstruction com background+elements, bbox
+    [y1,x1,y2,x2] 0-1000, text elements com aspas exatas). WanGP normaliza no
+    engine: planning keys caem, ordem de keys forçada, paleta uppercase e —
+    'a frequent slip of local prompt enhancers' — colchetes de fechamento
+    faltando são reparados pelo captions.py do wgp. Devolve (caption, raw);
+    em falha (prompt original, raw).
+    """
+    _enhance_url, _enhance_model, _effort = resolve_enhance_endpoint(model)
+    import urllib.request
+    import urllib.error
+    system = _ideogram_system("v4_6_text_to_image.txt")
+    if nsfw:
+        system += IDEOGRAM_NSFW_CLAUSE
+    user_text = (
+        f"TARGET IMAGE ASPECT RATIO: {aspect_ratio} (width:height).\n"
+        f"User idea: {prompt}"
+    )
+
+    def _build_payload():
+        return json.dumps({
+            "model": _enhance_model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_text},
+            ],
+            "temperature": 0.5,
+            "max_tokens": 65536,
+            **({"reasoning_effort": _effort} if _effort else {}),
+        }).encode("utf-8")
+
+    t0 = time.perf_counter()
+    enhanced = None
+    for attempt in range(12):
+        try:
+            req = urllib.request.Request(
+                f"{_enhance_url}/v1/chat/completions",
+                data=_build_payload(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=None) as resp:
+                data = json.loads(resp.read())
+                enhanced = data["choices"][0]["message"].get("content", "").strip()
+                reasoning = data["choices"][0]["message"].get("reasoning_content", "")
+                if not enhanced and reasoning:
+                    log.warning("Ideogram caption returned empty content with %d chars of reasoning", len(reasoning))
+                break
+        except urllib.request.HTTPError as e:
+            if e.code == 400 and attempt < 11:
+                log.info("Enhance model loading (attempt %d/12), retrying in 10s...", attempt + 1)
+                time.sleep(10)
+                continue
+            log.error("Ideogram caption enhancement failed: %s", e)
+            return prompt, str(e)
+        except (urllib.error.URLError, OSError, KeyError, json.JSONDecodeError) as e:
+            log.error("Ideogram caption enhancement failed: %s", e)
+            return prompt, str(e)
+
+    if not enhanced:
+        return prompt, enhanced or ""
+    caption = _extract_json(enhanced) or enhanced
+    log.info("Ideogram caption ready in %.1fs (%d chars)", time.perf_counter() - t0, len(caption))
+    return caption, enhanced
+
+
+def enhance_ideogram_edit(image_path, user_prompt: str, model: str, nsfw: bool = False) -> tuple:
+    """Enhancer de edição do Ideogram 4.6: one-shot VLM com o system prompt
+    OFICIAL do magic prompt I2I (v4_6_image_to_image).
+
+    O prompt oficial já embute a doutrina da casa (iany bug) por design: o VLM
+    VÊ as imagens e escreve APENAS a instrução (instruction_caption JSON com
+    content_change_instructions + content_that_stay_the_same), sem re-descrever
+    a cena de raiz — a identidade da ref fica protegida pelas listas
+    keep-the-same. Images: Image 1 = Main Ref. Image (rota KI do wgp).
+    """
+    system = _ideogram_system("v4_6_image_to_image.txt")
+    if nsfw:
+        system += IDEOGRAM_NSFW_CLAUSE
+    n = 1 if isinstance(image_path, str) else len(image_path)
+    label = (
+        "one reference image (the Main Ref. Image; the edited output keeps its shape)"
+        if n == 1 else
+        f"{n} reference images labeled Image 1 to Image {n} in order (Image 1 = the Main Ref. Image)"
+    )
+    user_text = (
+        f"You are given {label}, attached to this message.\n\n"
+        f"The user's edit request (plain text, NOT the JSON you must produce): {user_prompt}\n\n"
+        "Analyze the reference images and the user request now, then output "
+        "exactly the single JSON object the system prompt specifies."
+    )
+    enhanced, raw = analyze_and_enhance_edit(
+        image_path, user_prompt, model, nsfw=nsfw,
+        system_override=system, user_text_override=user_text,
+    )
+    if not enhanced or enhanced == user_prompt:
+        return enhanced, raw
+    caption = _extract_json(enhanced) or enhanced
+    return caption, raw
 
 
 # ── Video (I2V) enhancement with vision ───────────────────────────────────

@@ -76,6 +76,34 @@ MODELS: dict[str, dict] = {
             {"name": "qwen_image_21_vae.safetensors (VAE, F32 DDM repack)", "path": "Wan2GP/ckpts/qwen_image_21/qwen_image_21_vae.safetensors", "size_gb": 1.26},
         ],
     },
+    # Ideogram 4.6 Dev (open-weights 9/dez, upstream Wan2GP 10/dez) — T2I +
+    # edição multi-ref com snapback; 12 steps, guidance 0, preset V4_6_TURBO_12.
+    # Pesos no espelho público do DDM (DeepBeepMeep/Ideogram4): transformer +
+    # TE Qwen3-VL-8B em int8_convrot, VAE flux2 do espelho Flux2. Magic Prompt
+    # (JSON captions) entra como enhancer na fase 2. Censura no TREINO
+    # (safety.md oficial), zero camada de runtime no caminho WanGP.
+    # Resolução default (T2I e --ref I-mode): 1024x1024 — a âncora oficial do
+    # modelo em 3 fontes independentes (kwargs do pipeline ideogram4_main.py,
+    # settings deepy edit/gen e docs/inference.md bucket Square). O modelo
+    # nativo aceita qualquer mult de 16, lados >=256, total <=4096x4096, AR <=6:1;
+    # bucket oficial landscape 3:2 = 1536x1024.
+    "ideogram4-6": {
+        "backend_id": "ideogram4-6-wan2gp",
+        "dir": "ideogram4-6-wan2gp",  # weights live in WanGP ckpts/, not here
+        "backend_type": "ideogram46_wan2gp",
+        "lora_root": "ideogram4_6",
+        "category": "image",
+        "bits": "INT8 ConvRot (DDM repack — espelho público)",
+        "description": "Ideogram 4.6 Dev 9.3B — edição multi-ref de primeira classe (snapback preserva pixels), T2I até 4K, 12 steps sem CFG, ~19 GB no WanGP ckpts",
+        "enhance_model": "ornith-1.5-35b-heretic",
+        "enhance_type": "ideogram",
+        "default_size": (1024, 1024),
+        "components": [
+            {"name": "Ideogram4_6_Transformer_int8_convrot.safetensors (DiT 9.3B)", "path": "Wan2GP/ckpts/Ideogram4_6_Transformer_int8_convrot.safetensors", "size_gb": 9.59},
+            {"name": "Qwen3-VL-8B-Instruct_int8_convrot.safetensors (TE)", "path": "Wan2GP/ckpts/Qwen3-VL-8B-Instruct_int8_convrot.safetensors", "size_gb": 8.94},
+            {"name": "flux2_vae.safetensors (VAE)", "path": "Wan2GP/ckpts/flux2_vae.safetensors", "size_gb": 0.35},
+        ],
+    },
     # Agate preview 001 (Logolabs) — 260M thinker-steered FCDM, pure PyTorch backend.
     # Fixed 256×256 output (architecture limit), 50 steps cfg 3.0. Fast: ~8s first run
     # (CUDA graph warmup), ~2-4s after. Niche: flat logos/icons, spatial composition drafts.
@@ -203,6 +231,31 @@ MODELS: dict[str, dict] = {
             {"name": "qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf (text encoder, COMPARTILHADO)", "path": "Wan2GP/ckpts/Qwen3-VL-32B-Instruct/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf", "size_gb": 13.58},
             {"name": "minimax_h3_pdmd_2nfe_bf16.safetensors (LoRA pDMD 2-step)", "path": "Wan2GP/loras/minimax_h3/minimax_h3_pdmd_2nfe_bf16.safetensors", "size_gb": 1.4},
             {"name": "minimax_h3_image_vae_fp16.safetensors (VAE image)", "path": "Wan2GP/ckpts/minimax_h3_image/minimax_h3_image_vae_fp16.safetensors", "size_gb": 1.2},
+        ],
+    },
+    # Krea 2 — GonzaLomo v5.0 (GBRX, Civitai 2761943): full fine-tune da base
+    # Krea 2 (DiT ~13B single-stream, 28 blocos) com repack int8_convrot "clean"
+    # padrao WanGP + TE Qwen3-VL-4B (espelho Fibo2, compartilhado com fibo2/
+    # flux3-klein) + VAE qwen_image (AutoencoderKLQwenImage, 16ch). WanGP def
+    # nativo upstream (models/krea2) expoe raw/turbo/edit; a lane da casa usa a
+    # receita RAW (52 steps, CFG 3.5). Fonte Civitai: baixada a mao (auto-
+    # download do wgp nao funciona). O sd.cpp da casa tambem reconhece a arch
+    # (VERSION_KREA2) mas por decreto F5 a rota canônica e WanGP.
+    "krea2": {
+        "backend_id": "krea2-wan2gp",
+        "dir": "krea2-wan2gp",  # weights live in WanGP ckpts/, not here
+        "backend_type": "krea2_wan2gp",
+        "lora_root": "krea2",
+        "category": "image",
+        "bits": "INT8 ConvRot (GBRX repack)",
+        "description": "Krea 2 GonzaLomo v5.0 — T2I CFG 1.0 / 6 steps (regua empirica do dono; RAW 52/cfg 3.5 = fallback), TE Qwen3-VL-4B, VAE qwen, via Wan2GP def nativo",
+        "enhance_model": "ornith-1.5-35b-heretic",
+        "enhance_type": "krea2",
+        "default_size": (1024, 1024),
+        "components": [
+            {"name": "gonzalomo_krea2_v5_int8_convrot.safetensors (DiT GonzaLomo v5.0)", "path": "Wan2GP/ckpts/gonzalomo_krea2_v5_int8_convrot.safetensors", "size_gb": 13.18},
+            {"name": "Qwen3-VL-4B-Instruct_int8_convrot.safetensors (TE, compartilhado com fibo2/flux3)", "path": "Wan2GP/ckpts/Qwen3-VL-4B-Instruct/Qwen3-VL-4B-Instruct_int8_convrot.safetensors", "size_gb": 4.84},
+            {"name": "qwen_vae.safetensors (VAE qwen_image, compartilhado)", "path": "Wan2GP/ckpts/qwen_vae.safetensors", "size_gb": 0.25},
         ],
     },
     "moss-image": {
