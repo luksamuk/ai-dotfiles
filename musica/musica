@@ -25,6 +25,8 @@ set -o pipefail
 MUSICA_HOME="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 AUDIOCPP_HOME="${AUDIOCPP_HOME:-$HOME/git/audio.cpp}"
 BIN="$AUDIOCPP_HOME/build/linux-cuda-release/bin/audiocpp_cli"
+WANGP_HOME="${WANGP_HOME:-$HOME/git/Wan2GP}"
+WANGP_CONFIG_ACE="$MUSICA_HOME/wangp_config_ace"
 OUT_DIR="${MUSICA_OUT_DIR:-$PWD}"
 SPECS_OVERRIDE="${MUSICA_SPECS:-$MUSICA_HOME/specs}"
 
@@ -59,7 +61,7 @@ base|ace_step|models/Ace-Step1.5|50|sim|ACE-Step 1.5 (base, 50 steps) — mais q
 xl|ace_step|models/Ace-Step1.5-xl|8|sim|ACE-Step 1.5 XL (4B DiT) — exige ~12GB VRAM com offload; provavelmente não cabe em 6GB
 stable|stable_audio|models/Stable-Audio-3-Small-Music-GGUF|8|nao|Stable Audio 3 Small — instrumentais, loops, ambiência, SFX; SEM letra (não pede --letra)
 heart|heartmula|models/heartmula|8|sim|HeartMuLa OSS 3B — letra + tags, adesão à letra em nível de tag
-flash|ace_music|models/ACE-Music-V1-Flash-GGUF|15|sim|ACE-Music V1 Flash C++ (GGUF Q4_0, mem_saver) — letra via lyrics, cifra ABC automática, TTFA ~20s; C#/TimeDomain community license
+flash|ace_music|-|30|sim|ACE Music V1 Flash (WanGP int8) — letra via prompt, cifra ABC em side-file, ~4min por take de 40s; TimeDomain community license
 EOF
 }
 
@@ -82,7 +84,14 @@ musica_list() {
   echo "Famílias de música no audio.cpp (escolha com --modelo):"
   echo
   while IFS='|' read -r apelido _fam dir _steps _letra desc; do
-    if [ -d "$AUDIOCPP_HOME/$dir" ]; then
+    if [ "$_fam" = "ace_music" ]; then
+      # flash roda no WanGP: instalado = repo + venv + pesos int8
+      if [ -x "$WANGP_HOME/.venv/bin/python" ] && [ -f "$WANGP_HOME/ckpts/ACE_Music_Flash_DiT_int8_convrot.safetensors" ]; then
+        instalado="INSTALADO"; tam=$(du -sh "$WANGP_HOME/ckpts/ACE_Music_Flash_DiT_int8_convrot.safetensors" 2>/dev/null | cut -f1)
+      else
+        instalado="ausente"; tam="-"
+      fi
+    elif [ -d "$AUDIOCPP_HOME/$dir" ]; then
       instalado="INSTALADO"
       tam=$(du -sh "$AUDIOCPP_HOME/$dir" 2>/dev/null | cut -f1)
     else
@@ -117,6 +126,7 @@ Famílias (--modelo):
   xl       ACE-Step 1.5 XL 4B            — ~12GB VRAM, não cabe em 6GB
   stable   Stable Audio 3 Small          — instrumental/loops/SFX, SEM letra
   heart    HeartMuLa 3B                  — letra + tags
+  flash    ACE Music V1 Flash            — WanGP int8, letra + cifra ABC em side-file
   (estado real em disco: `musica list`)
 
 Flags:
@@ -148,7 +158,7 @@ Saída: WAV verificado com ffprobe ao final (o marcador de fim NÃO prova sucess
 
 Regras operacionais (não negociáveis):
   - rodar via `tu run`, NUNCA em terminal background puro (morte silenciosa)
-  - GGML_CUDA_ENABLE_UNIFIED_MEMORY=1 já exportado pelo wrapper (6GB VRAM)
+  - UMA exportado pelo wrapper para famílias audio.cpp (6GB VRAM); flash/WanGP não usa
   - antes de rodar, `llama-swap-cli unload` se houver LLM brigando pelos 6GB
 EOF
   exit 0
@@ -185,16 +195,24 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[ ! -x "$BIN" ] && {
-  echo "erro: binário ausente: $BIN" >&2
-  echo "compile: cd ~/git/audio.cpp && ./scripts/build_linux.sh --backend cuda --cuda-arch native --model-set custom --models ace_step --target audiocpp_cli -j 8" >&2
-  echo "ver README: ~/git/ai-dotfiles/musica/README.md (seção Recuperação)" >&2
-  exit 1
-}
-
 # ---------- resolver família ----------
 FAMILIA=""; MDIR_REL=""; VSTEPS=""; USA_LETRA="sim"
 resolver_familia "$MODELO"
+
+# ---------- backend check ----------
+# flash (ace_music) roda no WanGP (int8); as demais famílias no audio.cpp.
+if [ "$FAMILIA" = "ace_music" ]; then
+  [ -d "$WANGP_HOME" ] || { echo "erro: WanGP ausente: $WANGP_HOME" >&2; exit 1; }
+  [ -x "$WANGP_HOME/.venv/bin/python" ] || { echo "erro: venv do WanGP ausente: $WANGP_HOME/.venv/bin/python" >&2; exit 1; }
+  [ -f "$WANGP_HOME/ckpts/ACE_Music_Flash_DiT_int8_convrot.safetensors" ] || { echo "erro: pesos int8 do Flash ausentes em $WANGP_HOME/ckpts" >&2; exit 1; }
+else
+  [ ! -x "$BIN" ] && {
+    echo "erro: binário ausente: $BIN" >&2
+    echo "compile: cd ~/git/audio.cpp && ./scripts/build_linux.sh --backend cuda --cuda-arch native --model-set custom --models ace_step --target audiocpp_cli -j 8" >&2
+    echo "ver README: ~/git/ai-dotfiles/musica/README.md (seção Recuperação)" >&2
+    exit 1
+  }
+fi
 
 # ACE-Step 'base' exige troca de variante do DiT
 LOAD_OPT=()
@@ -286,28 +304,10 @@ case "$FAMILIA" in
     CMD+=("${LOAD_OPT[@]}")
     ;;
   ace_music)
-    CMD+=(--text "$LEGENDA")
-    # request-options deles: lyrics/duration_sec/num_inference_steps/language/generate_score; loop_depth padrão 2.
-    # No Flash, instrumental = OMITIR a chave lyrics. O CLI deles rejeita a chave
-    # vazia ("expected --request-option key=value, got: lyrics=") — sem a chave,
-    # o modelo gera instrumental por desenho.
-    [ "$INSTRUMENTAL" = "1" ] || CMD+=(--request-option "lyrics=$LETRA")
-    CMD+=(--request-option "duration_sec=$DUR")
-    CMD+=(--request-option "num_inference_steps=$VSTEPS")
-    CMD+=(--request-option "language=$IDIOMA")
-    CMD+=(--request-option "generate_score=true")
-    CMD+=(--session-option "mem_saver=true")
-    # Padrao do flash na casa: bloco do decoder em 48 (o mem_saver usa 64). MEDIDO
-    # 12/12 na 6 GB com ~1 GiB de ambiente: com 64 o take chega a ~4,8 GiB e a reserva
-    # seguinte estoura a GPU (falhou com letra e sem letra, GPU livre); com 48 passou
-    # (pico ~4,6 GiB) ao custo de ~2,4x o tempo (15 s de audio: 45 s -> 1 min 47).
-    # FLASH_TILE=64 devolve o modo rapido quando a GPU estiver totalmente livre.
-    CMD+=(--session-option "decoder_tile_frames=${FLASH_TILE:-48}")
-    # Profundidade de planejamento do motor (loop_depth, 1 a 3). Padrao da casa: 3 —
-    # dono aprovou em 12/12 apos comparar takes de 40 s (melhorou o resultado; custo de
-    # tempo praticamente nulo). FLASH_DEPTH=N muda; o genmusic --depth N usa essa via.
-    CMD+=(--request-option "loop_depth=${FLASH_DEPTH:-3}")
-    CMD+=(--seed "$SEED")
+    # Caminho WanGP (12/2026): o GGUF do audio.cpp foi aposentado; o Flash roda no
+    # WanGP com pesos int8 (config versionada em wangp_config_ace/). A execução é
+    # dedicada (run_ace_music): gera o settings JSON, chama o wgp.py e move o .wav.
+    # O $CMD não se aplica aqui; o dry-run mostra a chamada prevista.
     ;;
   stable_audio)
     CMD+=(--text "$LEGENDA")
@@ -333,19 +333,51 @@ echo "  dur   : ${DUR}s | seed: $SEED | steps: $VSTEPS"
 [ -n "$TOM" ] && echo "  tom   : $TOM"
 [ -n "$COMPASSO" ] && echo "  compasso: $COMPASSO"
 echo "  idioma: $IDIOMA | instrumental: $INSTRUMENTAL"
+[ "$FAMILIA" = "ace_music" ] && echo "  backend: WanGP int8"
+if [ "$FAMILIA" = "ace_music" ] && { [ -n "${FLASH_DEPTH:-}" ] || [ -n "${FLASH_TILE:-}" ]; }; then
+  echo "  aviso: FLASH_DEPTH/FLASH_TILE eram do caminho audio.cpp — sem efeito no WanGP"
+fi
 echo
+
+run_ace_music() {
+  # Caminho WanGP da família flash. Gera o settings, chama o wgp.py, move o .wav (e
+  # o .abc da cifra como bônus). $OUT já está resolvido pelo fluxo comum.
+  local SETTINGS GEN_ABC GEN_DIR
+  SETTINGS=$(mktemp --suffix=.json) || return 1
+  GEN_DIR=$(mktemp -d) || { rm -f "$SETTINGS"; return 1; }
+  env -u PYTHONPATH python3 "$MUSICA_HOME/gen_ace_settings.py" \
+      --settings "$SETTINGS" --letra "$LETRA" --alt "$LEGENDA" \
+      --dur "$DUR" --steps "$VSTEPS" --seed "$SEED" || { rm -rf "$GEN_DIR" "$SETTINGS"; return 1; }
+  ( cd "$WANGP_HOME" && env -u PYTHONPATH .venv/bin/python wgp.py \
+      --process "$SETTINGS" --config "$WANGP_CONFIG_ACE" --profile 4 \
+      --output-dir "$GEN_DIR" --verbose 2 )
+  local RC=$?
+  [ "$RC" -ne 0 ] && { rm -rf "$GEN_DIR" "$SETTINGS"; return "$RC"; }
+  # o WanGP grava <ts>_seed<N>_<letra...>.wav (+ .abc) no output-dir
+  local WAVGEN; WAVGEN=$(find "$GEN_DIR" -name "*.wav" | head -1)
+  [ -z "$WAVGEN" ] && { echo "!!! WAV ausente do WanGP — a run FALHOU !!!" >&2; rm -rf "$GEN_DIR" "$SETTINGS"; return 1; }
+  mv "$WAVGEN" "$OUT"
+  GEN_ABC=$(find "$GEN_DIR" -name "*.abc" | head -1)
+  [ -n "$GEN_ABC" ] && cp "$GEN_ABC" "${OUT%.wav}.abc" && echo "  cifra : ${OUT%.wav}.abc"
+  rm -rf "$GEN_DIR" "$SETTINGS"
+  return 0
+}
 
 if [ "$DRY_RUN" = "1" ]; then
   echo "--- comando (dry-run, nada executado) ---"
-  printf '%q ' "${CMD[@]}"; echo
+  if [ "$FAMILIA" = "ace_music" ]; then
+    printf 'cd %s && .venv/bin/python wgp.py --process <settings.json> --config %s --profile 4 --output-dir <tmp> --verbose 2\n' "$WANGP_HOME" "$WANGP_CONFIG_ACE"
+    printf '  settings: model_type=ace_music_v1_flash | prompt=<letra> | alt_prompt=<legenda> | dur=%s | steps=%s | seed=%s\n' "$DUR" "$VSTEPS" "$SEED"
+  else
+    printf '%q ' "${CMD[@]}"; echo
+  fi
   exit 0
 fi
 
-# Unified memory e' o que faz os modelos maiores caberem em 6GB.
+# Unified memory e' o que faz os modelos maiores caberem em 6GB (audio.cpp).
 # NAO remover sem testar: sem UMA, ACE-Step nao passa da alocacao do DiT.
-# EXCECAO ace_music (Flash): com UMA o grafo CUDA do DiT aborta no stage music
-# ("ADD failed / CUDA error: illegal memory access", exit 134). A/B provado 12/12:
-# MESMO comando sem UMA gera o WAV, com UMA aborta. O Flash tem mem_saver proprio.
+# ace_music roda no WanGP (sem ggml): a variavel e irrelevante, mas mantemos o
+# unset por higiene (nunca exportar UMA para o caminho do Flash).
 if [ "$FAMILIA" = "ace_music" ]; then
   unset GGML_CUDA_ENABLE_UNIFIED_MEMORY
 else
@@ -358,8 +390,13 @@ llama-swap-cli unload >/dev/null 2>&1 || true
 
 mkdir -p "$(dirname "$OUT")"
 START=$(date +%s)
-"${CMD[@]}"
-RC=$?
+if [ "$FAMILIA" = "ace_music" ]; then
+  run_ace_music
+  RC=$?
+else
+  "${CMD[@]}"
+  RC=$?
+fi
 EL=$(( $(date +%s) - START ))
 
 echo

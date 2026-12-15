@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# genmusic — fachada de `musica --modelo flash` (ACE Music V1 Flash nativo no audio.cpp).
+# genmusic — fachada de `musica --modelo flash` (ACE Music V1 Flash no WanGP, int8).
 #
 # Mesma interface de sempre (flags-first; o que faltar em TTY vira form gum), mas no
-# final invoca o wrapper da casa. A rota antiga (lane acemusic/vLLM) foi aposentada em
-# 12/12/2026; este comando é só tradução de flags + form + lote + conversão de formato.
+# final invoca o wrapper da casa. O caminho audio.cpp/Q4 foi aposentado em 12/2026
+# (GGUF no HD externo); o Flash roda no WanGP com pesos int8 e o fix da casa do
+# state pool. --depth e --tile eram controles do audio.cpp: aceitas e ignoradas
+# com aviso no caminho WanGP. Este comando é tradução de flags + form + lote +
+# conversão de formato.
 #
 #   llama-swap-cli genmusic --caption "..." --lyrics-file letra.txt --dur 30 --seed 42
 #   llama-swap-cli genmusic                     # TTY: pergunta legenda, duração e letra
@@ -23,18 +26,17 @@ Usage: llama-swap-cli genmusic [OPÇÕES]
       --lyrics TEXTO       letra inline
       --instrumental       sem voz (lyrics vazio = instrumental, por desenho do modelo)
       --dur N               duração alvo em segundos (default 30)
-      --steps N             passos de difusão do motor (default da família: 15;
+      --steps N             passos de difusão do motor (default da família: 30;
                             mais passos = mais tempo de geração)
-      --depth N             profundidade de planejamento do motor, de 1 a 3
-                            (o padrão do motor é 2)
+      --depth N             (audio.cpp aposentado) aceito e ignorado com aviso —
+                            o WanGP não tem esse controle
       --seed N              seed; default sorteada
       --batch N             N takes, seeds contíguas a partir de --seed
       --out CAMINHO         arquivo de saída (sem extensão final aplica --format)
       --format FMT          flac | wav | mp3 (default flac)
       --out-dir DIR         diretório (default: diretório atual)
       --dry-run             mostra o comando do musica e sai
-      --tile N              bloco do decoder, 33 a 128 (padrao do wrapper: 48,
-                           mais folga de VRAM; 64 = mais rapido)
+      --tile N              (audio.cpp aposentado) aceito e ignorado com aviso
   -h, --help               esta ajuda
 
 Flags da rota aposentada (--bpm --tom --compasso --abc --score-file --model
@@ -124,14 +126,14 @@ if [[ "$FORMAT" = wav ]]; then FINAL="$W"; else FINAL="${BASE}.${FORMAT}"; fi
 
 # ---------- montar e invocar o wrapper da casa ----------
 ARGS=(--modelo flash --legenda "$CAPTION" --dur "$DUR")
-# --steps N: passos de difusao do motor (default da familia: 15; a doc deles so pede
-# inteiro positivo, sem teto listado). Tempo cresce com o numero de passos.
+# --steps N: passos de difusao do motor (default da familia: 30 — o validado na
+# casa em 12/2026; a doc deles so pede inteiro positivo, sem teto listado).
 if [[ -n "$STEPS" ]]; then
   [[ "$STEPS" =~ ^[0-9]+$ ]] && (( STEPS >= 1 )) || { echo "genmusic: --steps invalido: $STEPS (inteiro >= 1)" >&2; exit 2; }
   ARGS+=(--steps "$STEPS")
 fi
-# --depth N: profundidade de planejamento do motor (loop_depth, 1 a 3; o padrao do motor e 2).
-# Mais profundidade = mais visitas ao nucleo do modelo antes da musica.
+# --depth N: controle do motor audio.cpp aposentado; WanGP nao tem. Aceito por
+# compat, o wrapper avisa que nao tem efeito.
 if [[ -n "$DEPTH" ]]; then
   [[ "$DEPTH" =~ ^[1-3]$ ]] || { echo "genmusic: --depth invalido: $DEPTH (1 a 3)" >&2; exit 2; }
   export FLASH_DEPTH="$DEPTH"
@@ -141,8 +143,8 @@ fi
 [[ "$INSTRUMENTAL" = 1 ]] && ARGS+=(--instrumental)
 [[ "$DRY" = 1 ]] && ARGS+=(--dry-run)
 
-# --tile N: tamanho do bloco do decoder (33-128). O wrapper usa 48 por padrao no flash
-# (mais folga de VRAM); 64 = mais rapido, menos folga. Repassado pelo FLASH_TILE.
+# --tile N: controle do decoder do audio.cpp aposentado; WanGP nao tem. Aceito
+# por compat, o wrapper avisa que nao tem efeito.
 if [[ -n "$TILE" ]]; then
   [[ "$TILE" =~ ^[0-9]+$ ]] && (( TILE >= 33 && TILE <= 128 )) || { echo "genmusic: --tile invalido: $TILE (33 a 128)" >&2; exit 2; }
   export FLASH_TILE="$TILE"
