@@ -334,8 +334,11 @@ echo "  dur   : ${DUR}s | seed: $SEED | steps: $VSTEPS"
 [ -n "$COMPASSO" ] && echo "  compasso: $COMPASSO"
 echo "  idioma: $IDIOMA | instrumental: $INSTRUMENTAL"
 [ "$FAMILIA" = "ace_music" ] && echo "  backend: WanGP int8"
-if [ "$FAMILIA" = "ace_music" ] && { [ -n "${FLASH_DEPTH:-}" ] || [ -n "${FLASH_TILE:-}" ]; }; then
-  echo "  aviso: FLASH_DEPTH/FLASH_TILE eram do caminho audio.cpp — sem efeito no WanGP"
+if [ "$FAMILIA" = "ace_music" ] && [ -n "${FLASH_TILE:-}" ]; then
+  echo "  aviso: FLASH_TILE era do caminho audio.cpp — sem efeito no WanGP"
+fi
+if [ "$FAMILIA" = "ace_music" ] && [ -n "${FLASH_DEPTH:-}" ]; then
+  echo "  depth : $FLASH_DEPTH (visitas do loop do LM — gambiarra da casa)"
 fi
 echo
 
@@ -348,7 +351,7 @@ run_ace_music() {
   env -u PYTHONPATH python3 "$MUSICA_HOME/gen_ace_settings.py" \
       --settings "$SETTINGS" --letra "$LETRA" --alt "$LEGENDA" \
       --dur "$DUR" --steps "$VSTEPS" --seed "$SEED" || { rm -rf "$GEN_DIR" "$SETTINGS"; return 1; }
-  ( cd "$WANGP_HOME" && env -u PYTHONPATH .venv/bin/python wgp.py \
+  ( cd "$WANGP_HOME" && env -u PYTHONPATH ${FLASH_DEPTH:+ACE_LOOP_DEPTH=$FLASH_DEPTH} .venv/bin/python wgp.py \
       --process "$SETTINGS" --config "$WANGP_CONFIG_ACE" --profile 4 \
       --output-dir "$GEN_DIR" --verbose 2 )
   local RC=$?

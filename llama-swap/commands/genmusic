@@ -28,8 +28,9 @@ Usage: llama-swap-cli genmusic [OPÇÕES]
       --dur N               duração alvo em segundos (default 30)
       --steps N             passos de difusão do motor (default da família: 30;
                             mais passos = mais tempo de geração)
-      --depth N             (audio.cpp aposentado) aceito e ignorado com aviso —
-                            o WanGP não tem esse controle
+      --depth N             profundidade do loop do LM, 1 a 3 (padrão do modelo: 2;
+                            3 = mais "pensamento" por token, LM ~50% mais lento)
+                            — gambiarra da casa no WanGP (ACE_LOOP_DEPTH)
       --seed N              seed; default sorteada
       --batch N             N takes, seeds contíguas a partir de --seed
       --out CAMINHO         arquivo de saída (sem extensão final aplica --format)
@@ -132,8 +133,9 @@ if [[ -n "$STEPS" ]]; then
   [[ "$STEPS" =~ ^[0-9]+$ ]] && (( STEPS >= 1 )) || { echo "genmusic: --steps invalido: $STEPS (inteiro >= 1)" >&2; exit 2; }
   ARGS+=(--steps "$STEPS")
 fi
-# --depth N: controle do motor audio.cpp aposentado; WanGP nao tem. Aceito por
-# compat, o wrapper avisa que nao tem efeito.
+# --depth N: profundidade do loop do LM (gambiarra da casa no WanGP: o pipeline
+# local le o ACE_LOOP_DEPTH e sobrescreve spec["loop"]["depth"], default 2 do
+# modelo). O wrapper repassa FLASH_DEPTH -> ACE_LOOP_DEPTH. 1 a 3.
 if [[ -n "$DEPTH" ]]; then
   [[ "$DEPTH" =~ ^[1-3]$ ]] || { echo "genmusic: --depth invalido: $DEPTH (1 a 3)" >&2; exit 2; }
   export FLASH_DEPTH="$DEPTH"
