@@ -1118,6 +1118,70 @@ models:
       embedding_length: 2560
       quantization: UD-IQ1_M
       note: 'RESULTADO E DESTINO. Pesos removidos do disco 04/nov de manha POR DECRETO do dono apos o veredito do teste noturno (lane segue na frota, unlisted). EDIT 03-04/nov pos-probe-19B: cache-experts 8 → set vencedor da escada --ssd-predict + --ssd-io-threads 4 + --ssd-cache-mb 4096 (19B mediu 14.6 → 33-34 t/s com esses knobs; configemprestada SEM re-teste neste modelo — probe pendente do reinstall). VEREDITO DO TESTE NOTURNO: INVIAVEL nesta maquina como lane de uso. MEDIDAS (llama-server standalone, greedy, ctx 16k, q8_0 KV, 6 threads): (1) L1NOMTP (-cmoe, experts mmap/page-cache): decode 0.15 t/s QUENTE, prefill 0.21-0.28 t/s. (2) L3C (-ssd cache-experts 8): decode 1.19-1.55 t/s steady, prefill 0.83-1.04 t/s — IO-bound (0.4 GiB de experts random 4K por token). (3) L3MTP: decode 0.72 t/s — MTP NEGATIVO em IO-bound (2a confirmacao: escada 19B pé F tb negativa). PREFILL de 2k tokens = 35-40 min — inviavel pra agente INDEPENDENTE de knobs. VRAM 1.3 GiB livre (regua passa). RAM ~75%, zero thrash. Tool calling FUNCIONA (finish_reason=tool_calls) mas exige enable_thinking false. Crash do -ssd c/ qwen4exp NAO reproduz no build atual. RESTORE: hf download unsloth/Qwen3.8-Flash-Next-GGUF --include "UD-IQ1_M/*" --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/ + hf download quimmedes/Qwen3.8-Flash-Next-MTP-GGUF mtp-Qwen3.8-Flash-Next-Q4_0.gguf --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/mtp/. Artefatos e reatorio: ~/.llama-models/qwen38-flash-next-lane/.'
+  swift-qwen4-35b-a3b:
+    capabilities:
+      context: 262144
+      in:
+      - text
+      - image
+      out:
+      - text
+      reranker: false
+      tools: true
+    cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+      --engine strata
+
+      --config ${polystrata_dir}/strata-qwen4-swift-qwen4-35b-a3b-q4_k_m.json
+
+      --port ${PORT}
+
+      '
+    description: 'Swift-Qwen4 35B A3B (ukisai): finetune reasoning-efficient do qwen4-35b-a3b (distillation que corta tokens de alta entropia ligados a overthinking). Pesos Swift em quant vendor Q4_K_M, template oficial mantido no pack (byte-igual a lane qwen4-35b-a3b) para o A/B medir so os pesos. Lane candidata do bake-off do loop de overthinking agentic (token por tarefa como criterio no 1)'
+    health_check_timeout: 180
+    metadata:
+      architecture: qwen4exp
+      context: 262144
+      context_length: 262144
+      embedding_length: 2048
+      engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta)
+      features:
+        audio: false
+        completion: false
+        embedding: false
+        image: false
+        insert: false
+        thinking: true
+        tools: true
+        vision: true
+      kv_cache: basinkv
+      native_context: 1048576
+      name: Swift-Qwen4 35B A3B
+      note: 'LANE CANDIDATA aberta 15/12/2026 (bake-off do overthinking).
+
+        RECEITA = lane principal (262144, vram-reserve 2400, basinkv, threads 9, conv-cache 2048, sampler vendor). Variaveis vs lane A: (1) pesos = finetune Swift (vendor Q4_K_M, ret. GPQA 83.94 vs Q8 85.96, 5 seeds, card do vendor); (2) template = oficial, byte-igual a lane A (o C-cruza-B/nail e outro teste).
+
+        expert-profile: NENHUM — engine aprende o dele (routing da finetune diverge do base; shipado e do base). MTP embutido presumido (padrao unsloth) — smoke confirma acceptance log. Swift e recomendado para xhigh (vendor): thinker continua thinker, tokens caem.
+
+        Vendor card (262K, 5 seeds): TB2.1 70.11->~77.12 (+7pp), mean tokens 64977->33687 (-48%), DeepSWE 52.21->53.39 (-25.5% tokens). Vendor e honesto: eval a 262K porque 1M nao e realidade local.
+
+        Rollback: fragmento fora + build-config + reload; GGUF p/ HD. '
+      parameters: 35000000000
+      quantization: UD-Q4_K_M (vendor)
+      reasoningEfforts:
+        high: high
+        low: low
+        medium: medium
+        'off': none
+        xhigh: xhigh
+      size: ~33.7 GB (shard1 22.04 + shard2 n-gram 10.73 + mmproj 0.84; residente ~22G)
+      source: ukisai/Swift-Qwen4-35B-A3B-GGUF :Q4_K_M (shard2 n-gram oid 419b93856e79 byte-igual a familia; mmproj-BF16 do proprio repo; repo-fonte gated, GGUF publico)
+      spec_decode: MTP embutido no GGUF (conferir acceptance log no smoke)
+      vram_usage: conferir no painel (residente menor que a lane principal)
+    tags:
+    - think
+    - tools
+    ttl: 0
   whittle-45b:
     unlisted: true
     name: Whittle Qwen3.8 45B-A3B
