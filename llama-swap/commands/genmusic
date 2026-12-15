@@ -28,9 +28,10 @@ Usage: llama-swap-cli genmusic [OPÇÕES]
       --dur N               duração alvo em segundos (default 30)
       --steps N             passos de difusão do motor (default da família: 30;
                             mais passos = mais tempo de geração)
-      --depth N             profundidade do loop do LM, 1 a 3 (padrão do modelo: 2;
-                            3 = mais "pensamento" por token, LM ~50% mais lento)
-                            — gambiarra da casa no WanGP (ACE_LOOP_DEPTH)
+      --depth N             profundidade do loop do LM, 1 a 8 (padrão do modelo: 2;
+                            3 = o validado pela casa; 4+ = experimento fora do
+                            treinamento — mais "pensamento" por token, LM ~50%
+                            mais lento por visita extra) — gambiarra da casa
       --seed N              seed; default sorteada
       --batch N             N takes, seeds contíguas a partir de --seed
       --out CAMINHO         arquivo de saída (sem extensão final aplica --format)
@@ -135,9 +136,11 @@ if [[ -n "$STEPS" ]]; then
 fi
 # --depth N: profundidade do loop do LM (gambiarra da casa no WanGP: o pipeline
 # local le o ACE_LOOP_DEPTH e sobrescreve spec["loop"]["depth"], default 2 do
-# modelo). O wrapper repassa FLASH_DEPTH -> ACE_LOOP_DEPTH. 1 a 3.
+# modelo). O wrapper repassa FLASH_DEPTH -> ACE_LOOP_DEPTH. 1 a 8 (4+ = fora do
+# validado pelo fabricante; o mecanismo aceita qualquer valor, o modelo nao
+# treinou com mais de 2-3 visitas — experimento por conta do operador).
 if [[ -n "$DEPTH" ]]; then
-  [[ "$DEPTH" =~ ^[1-3]$ ]] || { echo "genmusic: --depth invalido: $DEPTH (1 a 3)" >&2; exit 2; }
+  [[ "$DEPTH" =~ ^[1-8]$ ]] || { echo "genmusic: --depth invalido: $DEPTH (1 a 8)" >&2; exit 2; }
   export FLASH_DEPTH="$DEPTH"
 fi
 [[ -n "$LETRA_FILE" ]] && ARGS+=(--letra-file "$LETRA_FILE")
