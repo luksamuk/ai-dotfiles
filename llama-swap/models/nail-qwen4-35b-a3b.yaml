@@ -1,0 +1,76 @@
+nail-qwen4-35b-a3b:
+  capabilities:
+    context: 262144
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${polystrata_dir}/strata-qwen4-nail-qwen4-35b-a3b.json
+
+    --port ${PORT}
+
+    '
+  description: 'Nail-Qwen4 35B A3B: a forjada da casa (pesos byte-iguais da lane
+    qwen4-35b-a3b, GGUF Uncensored-APEX-I-Compact) com template Sharp Qwen4 v1.0.0
+    no pack — terse prompt ON por padrao, medium→high mapeado no template, args
+    JSON-string e enable_thinking+effort sem erro. Lane candidata do bake-off de
+    tokens agentic vs lane principal'
+  health_check_timeout: 180
+  metadata:
+    architecture: qwen4exp
+    context: 262144
+    context_length: 262144
+    embedding_length: 2048
+    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
+      na raiz da porta)
+    features:
+      audio: false
+      completion: false
+      embedding: false
+      image: false
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    kv_cache: basinkv
+    native_context: 1048576
+    note: 'LANE CANDIDATA aberta 15/12/2026 (bake-off de tokens agentic vs qwen4-35b-a3b).
+
+      RECEITA idêntica à lane principal (262144, vram-reserve 2400, basinkv,
+      threads 9, conv-cache 2048, sampler vendor, mesmos pesos e mesmos blocks de
+      vision) — ÚNICA variável: tokenizer/chat_template.jinja do pack =
+      Sharp Qwen4 v1.0.0 (18947 b) em vez do oficial upstream (11670 b).
+      Pack: polystrata-qwen4/packs/qwen4-nail-qwen4-35b-a3b (copia integral da
+      forjada: vocab/merges/token_type byte-provado, expert-profile byte-provado).
+
+      Template conserta oficial Qwen4: medium→high, JSON-string args,
+      enable_thinking+effort, escape de control tokens; terse default ON
+      (custo documentado: MMLU-Pro; agentic sem regressão no card).
+      Bench do autor (Nail-Qwen4, pesos vanilla+template, UD-Q4_K_M Mac M2,
+      so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix.
+      SMOKE: template efetivo (pack vs GGUF-embed), tools, medium, visao, MTP.
+      Rollback: fragmento fora + build-config + reload.'
+    parameters: 35000000000
+    quantization: APEX-I-Compact
+    reasoningEfforts:
+      high: high
+      low: low
+      'off': none
+      xhigh: xhigh
+    size: ~30.2 GB (pesos idênticos à lane principal)
+    source: 'template: peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4/chat_template.jinja
+      aplicado sobre pack da forjada; pesos: os mesmos da lane qwen4-35b-a3b'
+    spec_decode: MTP embutido no GGUF (idêm lane principal; acceptance ~78% lá)
+    vram_usage: ~3.4 GiB em serviço (idem lane principal)
+  name: Nail-Qwen4 35B A3B
+  tags:
+  - think
+  - tools
+  ttl: 0

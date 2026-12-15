@@ -151,7 +151,7 @@ models:
         thinking: true
         tools: true
         vision: true
-      kv_cache: engine-managed (elastic)
+      kv_cache: engine-managed
       note: 'PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
 
         55% vs 73% - mesmos numeros na skill engine-bakeoff). A lane ik
@@ -174,7 +174,7 @@ models:
     ttl: 0
   inkling-2-mini:
     capabilities:
-      context: 393216
+      context: 262144
       in:
       - text
       - image
@@ -195,8 +195,8 @@ models:
     health_check_timeout: 180
     metadata:
       architecture: inkling2_loop
-      context: 393216
-      context_length: 393216
+      context: 262144
+      context_length: 262144
       embedding_length: 2304
       engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta - excecao do dono 13/12)
       features:
@@ -208,7 +208,7 @@ models:
         thinking: true
         tools: true
         vision: true
-      kv_cache: arch-native (ring)
+      kv_cache: basinkv
       native_context: 1048576
       note: 'PROMOVIDA 13/12/2026 apos bake-off completo (numeros no header; regua
 
@@ -220,11 +220,25 @@ models:
 
         RAM com desktop carregado: ~8,6 GB livres nos testes. Rollback:
 
-        _retired/inkling-2-mini-ik.yaml + GGUF APEX-I-Nano no HD.
+        _retired/inkling-2-mini-ik.yaml + GGUF APEX-I-Nano no HD. 14/12:
+
+        --basinkv pre-aplicado no strata-inkling .json (paridade do q435;
+
+        incidente de buffers de prompt 634 MiB do dono: pressure guard
+
+        released=0 e reserve 2400 curto pro prompt do teste; a spawn da lane
+
+        já lê o json do engine).
+
+        14/12: --basinkv ativo na spawn, build do swap EXECUTADO; ctx 393k -> 262144
+
+        (RAM 87%, alivio ~2GB de KV host, run com folga 1.8x); engine polystrata
+
+        poly.14-24-gf145c0a4f (FLUSH_CACHE de disco disponivel).
 
         '
       parameters: 26200000000
-      quantization: AD-Q4_K (AtomicChat unc)
+      quantization: AD-Q4_K
       reasoningEfforts:
         high: high
         low: low
@@ -588,7 +602,7 @@ models:
       --port ${PORT}
 
       '
-    description: 'Qwen''s open flagship MoE from the Qwen4 series — uncensored GSQ-RCO quant on the PolyStrata engine (strata-poly): resident experts, MTP draft, conversation cache and its monitor panel on the lane port'
+    description: 'Qwen''s open flagship MoE from the Qwen4 series — Quant APEX-I-Compact da fornalha da casa (imatrix local), variante Uncensored (11/dez) em engine strata-poly: resident experts, MTP draft, conversation cache, BasinKV e monitor panel on the lane port'
     health_check_timeout: 180
     metadata:
       architecture: qwen4exp
@@ -623,15 +637,15 @@ models:
 
         '
       parameters: 35000000000
-      quantization: GSQ-RCO IQ3_XXS
+      quantization: APEX-I-Compact
       reasoningEfforts:
         high: high
         low: low
         medium: medium
         'off': none
         xhigh: xhigh
-      size: ~28.8 GB (modelo 16,3 + ngram IQ4_NL 11,5 + mmproj BF16 0,9)
-      source: Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF
+      size: ~30.2 GB (modelo APEX-I-Compact 29,3 + mmproj Unc BF16 0,9)
+      source: APEX da casa (imatrix local), arquivo restaurado do HD; quant original GSQ-RCO (Abiray) em backup no HD
       spec_decode: MTP janela 8 (cumulative confidence 0,52) embutido no GGUF; ~78% de aceitacao medido 13/12
       vram_usage: ~3,4 GiB do engine em servico (67-73% do card com desktop
     name: Qwen4 35B-A3B
@@ -966,6 +980,65 @@ models:
       context_length: 524288
       quantization: APEX-I-Compact
       note: 'PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD; quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez (unit-spawn da sessao irma, autorizacao do dono): R1d APEX @262K BOOTOU pp 676.6 t/s (o maior da casa!) / tg 30.24. ESCADA DE FLAGS 05/dez (régua informal, 3 gens x 200 tok): -n-cpu-moe 28 threads-padrao = 32.5 | -t 10 -tb 16 = 27.6 (FORA: o house-standard do 26B NAO transfere pro 15B/2.5B) | + moe-cache-mib 1024 = 25.9 (MISS via PCIe < compute CPU, FORA - 2 confirmaçoes) | threads-padrao + -n-cpu-moe 26 = 34.5 med / 37.0-37.1 warm VENCEDOR (+6% baseline; +25% vs era Q4_K_M) | n-cpu-moe 24 = 33.6 | 22 = OOM de boot. VRAM medida 3958 MiB @262K. Rename a2.5b 05/dez (fragment/footer/webui row/dirs local+HD). Gen 0.9 s com cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%: re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ + minicpm5-15b-a2.5b/ (DSpark 0.86 GB).'
+  nail-qwen4-35b-a3b:
+    capabilities:
+      context: 262144
+      in:
+      - text
+      - image
+      out:
+      - text
+      reranker: false
+      tools: true
+    cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+      --engine strata
+
+      --config ${polystrata_dir}/strata-qwen4-nail-qwen4-35b-a3b.json
+
+      --port ${PORT}
+
+      '
+    description: 'Nail-Qwen4 35B A3B: a forjada da casa (pesos byte-iguais da lane qwen4-35b-a3b, GGUF Uncensored-APEX-I-Compact) com template Sharp Qwen4 v1.0.0 no pack — terse prompt ON por padrao, medium→high mapeado no template, args JSON-string e enable_thinking+effort sem erro. Lane candidata do bake-off de tokens agentic vs lane principal'
+    health_check_timeout: 180
+    metadata:
+      architecture: qwen4exp
+      context: 262144
+      context_length: 262144
+      embedding_length: 2048
+      engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor na raiz da porta)
+      features:
+        audio: false
+        completion: false
+        embedding: false
+        image: false
+        insert: false
+        thinking: true
+        tools: true
+        vision: true
+      kv_cache: basinkv
+      native_context: 1048576
+      note: 'LANE CANDIDATA aberta 15/12/2026 (bake-off de tokens agentic vs qwen4-35b-a3b).
+
+        RECEITA idêntica à lane principal (262144, vram-reserve 2400, basinkv, threads 9, conv-cache 2048, sampler vendor, mesmos pesos e mesmos blocks de vision) — ÚNICA variável: tokenizer/chat_template.jinja do pack = Sharp Qwen4 v1.0.0 (18947 b) em vez do oficial upstream (11670 b). Pack: polystrata-qwen4/packs/qwen4-nail-qwen4-35b-a3b (copia integral da forjada: vocab/merges/token_type byte-provado, expert-profile byte-provado).
+
+        Template conserta oficial Qwen4: medium→high, JSON-string args, enable_thinking+effort, escape de control tokens; terse default ON (custo documentado: MMLU-Pro; agentic sem regressão no card). Bench do autor (Nail-Qwen4, pesos vanilla+template, UD-Q4_K_M Mac M2, so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix. SMOKE: template efetivo (pack vs GGUF-embed), tools, medium, visao, MTP. Rollback: fragmento fora + build-config + reload.'
+      parameters: 35000000000
+      quantization: APEX-I-Compact
+      reasoningEfforts:
+        high: high
+        low: low
+        'off': none
+        xhigh: xhigh
+      size: ~30.2 GB (pesos idênticos à lane principal)
+      source: 'template: peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4/chat_template.jinja aplicado sobre pack da forjada; pesos: os mesmos da lane qwen4-35b-a3b'
+      spec_decode: MTP embutido no GGUF (idêm lane principal; acceptance ~78% lá)
+      vram_usage: ~3.4 GiB em serviço (idem lane principal)
+    name: Nail-Qwen4 35B A3B
+    tags:
+    - think
+    - tools
+    ttl: 0
   qwen38-flash-next-1m:
     name: Qwen3.8 Flash Next 1M
     description: 'Teste do grandão — 125B/6B MoE do Qwen (linhagem qwen4exp, distill do Groot). Lane experimental: viabilidade de decode 4-8 t/s com experts IQ1_M residentes em RAM.'
