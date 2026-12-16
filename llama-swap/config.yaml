@@ -510,6 +510,8 @@ models:
       - text
       reranker: false
       tools: true
+    filters:
+      stripParams: temperature, top_p
     cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
 
       --engine strata
@@ -539,7 +541,7 @@ models:
       kv_cache: basinkv
       native_context: 1048576
       name: Qwen4 35B-A3B
-      note: 'TROCA 15/12/2026 (veredito do dono: APEX-I-Compact forjada sai, GSQ-RCO strata entra). Variáveis: (1) pesos = scalar build Q3_K_XXS tunado pro Strata (card: K builds de 96.9% (XXS) a 100.6% (Q4_K_S) do base em AIME25/GPQA/LCB/DeepSWE); (2) tabela n-gram 20.5B EM BF16 PELA PRIMEIRA VEZ (a forjada carregava IQ4_NL embutido ~4.25bpw; piso do vendor e Q8_0; todos os numeros do card medidos com BF16). MTP embutido atualizado (07/dez). VISION consertada: mmproj-BF16 do repo (o bloco antigo apontava pro Abiray, ausente do SSD). Expert profile = shipado da familia (terminal/data/qwen4) - pesos vanilla, routing do base. BUILD GATED: tabela BF16 completa antes do hardlink como shard2 (-00002-of-00002, convencao llama.cpp qwen4); strata-poly nao tem --ple, tem --shard/--ple-direct. Rollback: _retired/qwen4-35b-a3b-fornalha-apex-i-compact.yaml + forjada no SSD ate backup HD confirmado. GUARDAS 15/12: reasoning_budget_tokens 32768 (win sobre thinking_budget de cliente), repeat_stop_tokens 256, degenerate_loop_guard, effort_position=end (cache preservado em troca de effort; poly.15 consertou o conflito), recovery recover - no json strata (runtime, gitignored); aplicam no proximo spawn/restart (sem build).'
+      note: 'TROCA 15/12/2026 (veredito do dono: APEX-I-Compact forjada sai, GSQ-RCO strata entra). Variáveis: (1) pesos = scalar build Q3_K_XXS tunado pro Strata (card: K builds de 96.9% (XXS) a 100.6% (Q4_K_S) do base em AIME25/GPQA/LCB/DeepSWE); (2) tabela n-gram 20.5B EM BF16 PELA PRIMEIRA VEZ (a forjada carregava IQ4_NL embutido ~4.25bpw; piso do vendor e Q8_0; todos os numeros do card medidos com BF16). MTP embutido atualizado (07/dez). VISION consertada: mmproj-BF16 do repo (o bloco antigo apontava pro Abiray, ausente do SSD). Expert profile = shipado da familia (terminal/data/qwen4) - pesos vanilla, routing do base. BUILD GATED: tabela BF16 completa antes do hardlink como shard2 (-00002-of-00002, convencao llama.cpp qwen4); strata-poly nao tem --ple, tem --shard/--ple-direct. strata (runtime, gitignored); aplicam no proximo spawn/restart (sem build). SAMPLER_LOCK: patch no serve/server.py - samplers de request ignorados. Rollback: _retired/qwen4-35b-a3b-fornalha-apex-i-compact.yaml + forjada no SSD ate backup HD confirmado. GUARDAS 15/12: reasoning_budget_tokens 32768 (win sobre thinking_budget de cliente), repeat_stop_tokens 256, degenerate_loop_guard, effort_position=end (cache preservado em troca de effort; poly.15 consertou o conflito), recovery recover - no json strata (runtime, gitignored); aplicam no proximo spawn/restart (sem build).'
       parameters: 35000000000
       quantization: GSQ-RCO-Q3_K_XXS
       reasoningEfforts:
@@ -893,6 +895,8 @@ models:
       - text
       reranker: false
       tools: true
+    filters:
+      stripParams: temperature, top_p
     cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
 
       --engine strata
@@ -924,7 +928,7 @@ models:
       name: Nail-Qwen4 35B A3B
       note: 'TROCA 15/12/2026 junto com a lane principal: pesos forjada -> GSQ-RCO-Q3_K_XXS + ngram BF16 (o mesmo shard1 da lane A, shard2 tabela pela convencao de nome no dir do shard1). UNICA variante vs A: pack com jinja Sharp (vocab/merges/token_type byte-provado).
 
-        Template conserta oficial Qwen4: JSON-string args, enable_thinking+effort, escape de control tokens; terse default ON (custo documentado MMLU-Pro). Contract de efforts do base: xhigh/high/low/off (sem medium - o template Sharp internamente sobe medium pra high; o card nao declara medium). Bench do autor do template (sobre UD-Q4_K_M, 3 seeds, so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix. SMOKE: template efetivo (pack vs GGUF-embed), tools, visao, MTP. GUARDAS 15/12: reasoning_budget_tokens 32768 (win sobre thinking_budget de cliente), repeat_stop_tokens 256, degenerate_loop_guard, effort_position=end (cache preservado em troca de effort; poly.15 consertou o conflito), recovery recover - no json strata (runtime, gitignored); aplicam no proximo spawn/restart da lane (sem build). Rollback: _retired/nail-qwen4-35b-a3b-fornalha-apex-i-compact.yaml + strata-qwen4-nail-qwen4-35b-a3b.json (config antiga) no polystrata/terminal.'
+        Template conserta oficial Qwen4: JSON-string args, enable_thinking+effort, escape de control tokens; terse default ON (custo documentado MMLU-Pro). Contract de efforts do base: xhigh/high/low/off (sem medium - o template Sharp internamente sobe medium pra high; o card nao declara medium). Bench do autor do template (sobre UD-Q4_K_M, 3 seeds, so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix. SMOKE: template efetivo (pack vs GGUF-embed), tools, visao, MTP. GUARDAS 15/12: reasoning_budget_tokens 32768 (win sobre thinking_budget de cliente), repeat_stop_tokens 256, degenerate_loop_guard, effort_position=end (cache preservado em troca de effort; poly.15 consertou o conflito), recovery recover - no json strata (runtime, gitignored); aplicam no proximo spawn/restart da lane (sem build). SAMPLER_LOCK: patch no serve/server.py - samplers de request ignorados. Rollback: _retired/nail-qwen4-35b-a3b-fornalha-apex-i-compact.yaml + strata-qwen4-nail-qwen4-35b-a3b.json (config antiga) no polystrata/terminal.'
       parameters: 35000000000
       quantization: GSQ-RCO-Q3_K_XXS
       reasoningEfforts:
@@ -1020,6 +1024,85 @@ models:
       embedding_length: 2560
       quantization: UD-IQ1_M
       note: 'RESULTADO E DESTINO. Pesos removidos do disco 04/nov de manha POR DECRETO do dono apos o veredito do teste noturno (lane segue na frota, unlisted). EDIT 03-04/nov pos-probe-19B: cache-experts 8 → set vencedor da escada --ssd-predict + --ssd-io-threads 4 + --ssd-cache-mb 4096 (19B mediu 14.6 → 33-34 t/s com esses knobs; configemprestada SEM re-teste neste modelo — probe pendente do reinstall). VEREDITO DO TESTE NOTURNO: INVIAVEL nesta maquina como lane de uso. MEDIDAS (llama-server standalone, greedy, ctx 16k, q8_0 KV, 6 threads): (1) L1NOMTP (-cmoe, experts mmap/page-cache): decode 0.15 t/s QUENTE, prefill 0.21-0.28 t/s. (2) L3C (-ssd cache-experts 8): decode 1.19-1.55 t/s steady, prefill 0.83-1.04 t/s — IO-bound (0.4 GiB de experts random 4K por token). (3) L3MTP: decode 0.72 t/s — MTP NEGATIVO em IO-bound (2a confirmacao: escada 19B pé F tb negativa). PREFILL de 2k tokens = 35-40 min — inviavel pra agente INDEPENDENTE de knobs. VRAM 1.3 GiB livre (regua passa). RAM ~75%, zero thrash. Tool calling FUNCIONA (finish_reason=tool_calls) mas exige enable_thinking false. Crash do -ssd c/ qwen4exp NAO reproduz no build atual. RESTORE: hf download unsloth/Qwen3.8-Flash-Next-GGUF --include "UD-IQ1_M/*" --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/ + hf download quimmedes/Qwen3.8-Flash-Next-MTP-GGUF mtp-Qwen3.8-Flash-Next-Q4_0.gguf --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/mtp/. Artefatos e reatorio: ~/.llama-models/qwen38-flash-next-lane/.'
+  qwen4-ik-test:
+    name: Qwen4 35B-A3B (ik)
+    description: 'Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Texto-only no teste (vision fora: o mtmd do ik pendura em mmproj BF16). Com stripParams: samplers de request FODE-SE, vige o CLI (receita ik: temp 1.0/0.95/20)'
+    health_check_timeout: 900
+    capabilities:
+      in:
+      - text
+      out:
+      - text
+      tools: true
+      reranker: false
+      context: 180224
+    filters:
+      stripParams: temperature, top_p
+    cmd: '${ik_llama_server} --port ${PORT}
+
+      --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+
+      -ngl 99
+
+      -cmoe
+
+      -dple
+
+      --defer-experts
+
+      --prefetch-experts
+
+      --ctx-size 180224
+
+      -b 512 -ub 128
+
+      -t 10 -tb 16
+
+      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+
+      --repeat-penalty 1.0
+
+      --cache-type-k q4_0 --cache-type-v q4_0
+
+      --flash-attn auto
+
+      --parallel 1
+
+      --spec-type mtp:n_max=1,p_min=0.0
+
+      -ngld 0
+
+      --metrics
+
+      '
+    ttl: 0
+    metadata:
+      architecture: qwen4exp
+      parameters: 35000000000
+      context_length: 180224
+      quantization: GSQ-RCO-Q3_K_XXS
+      kv_cache: q4_0/q4_0
+      size: ~14.1G shard1 + 38.2T ngram BF16 file-backed
+      engine: 'ik_llama.cpp rebuild 16/dez: ff dos 40 commits (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)'
+      note: 'LANE DE TESTE 16/dez (bake-off ik vs polystrata, pedido do dono):
+
+        mesmos pesos+shards da lane principal (dois files, ngram como shard2 pela
+
+        convencao). Vision FORA do teste (caps text-only) - o mtmd do ik pendura
+
+        em mmproj BF16 (dossier da forjada). Sampler STICKY via filters.stripParams:
+
+        temperature/top_p da request morrem no llama-swap, vige o CLI do ik
+
+        (temp 1.0/0.95/20) - a semantica ik que o dono lembra da era sem loops.
+
+        Rollback: fragmento fora + build-config + reload. O shard2 (hardlink do
+
+        ngram-BF16) compartilhado com a lane principal - NAO renomear/mover sem
+
+        re-hardlink.
+
+        '
   whittle-45b:
     unlisted: true
     name: Whittle Qwen3.8 45B-A3B

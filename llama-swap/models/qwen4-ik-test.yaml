@@ -1,0 +1,52 @@
+qwen4-ik-test:
+  name: Qwen4 35B-A3B (ik)
+  description: "Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Texto-only no teste (vision fora: o mtmd do ik pendura em mmproj BF16). Com stripParams: samplers de request FODE-SE, vige o CLI (receita ik: temp 1.0/0.95/20)"
+  health_check_timeout: 900
+  capabilities:
+    in:
+      - text
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 180224
+  filters:
+    stripParams: temperature, top_p
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+    -ngl 99
+    -cmoe
+    -dple
+    --defer-experts
+    --prefetch-experts
+    --ctx-size 180224
+    -b 512 -ub 128
+    -t 10 -tb 16
+    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --flash-attn auto
+    --parallel 1
+    --spec-type mtp:n_max=1,p_min=0.0
+    -ngld 0
+    --metrics
+  ttl: 0
+  metadata:
+    architecture: qwen4exp
+    parameters: 35000000000
+    context_length: 180224
+    quantization: GSQ-RCO-Q3_K_XXS
+    kv_cache: q4_0/q4_0
+    size: ~14.1G shard1 + 38.2T ngram BF16 file-backed
+    engine: "ik_llama.cpp rebuild 16/dez: ff dos 40 commits (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
+    note: |
+      LANE DE TESTE 16/dez (bake-off ik vs polystrata, pedido do dono):
+      mesmos pesos+shards da lane principal (dois files, ngram como shard2 pela
+      convencao). Vision FORA do teste (caps text-only) - o mtmd do ik pendura
+      em mmproj BF16 (dossier da forjada). Sampler STICKY via filters.stripParams:
+      temperature/top_p da request morrem no llama-swap, vige o CLI do ik
+      (temp 1.0/0.95/20) - a semantica ik que o dono lembra da era sem loops.
+      Rollback: fragmento fora + build-config + reload. O shard2 (hardlink do
+      ngram-BF16) compartilhado com a lane principal - NAO renomear/mover sem
+      re-hardlink.
