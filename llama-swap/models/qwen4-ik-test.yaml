@@ -1,6 +1,6 @@
 qwen4-ik-test:
   name: Qwen4 35B-A3B (ik)
-  description: "Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Com input de texto e imagem (o par nativo vanilla: LLM + mmproj BF16 do mesmo repo). Com stripParams: samplers de request FODE-SE, vige o CLI (receita ik: temp 1.0/0.95/20)"
+  description: "Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Com input de texto e imagem (o par nativo vanilla: LLM + mmproj BF16 do mesmo repo). Samplers sticky via stripParams (temperature/top_p da request fode-se, vige o CLI: receita ik 1.0/0.95/20)"
   health_check_timeout: 900
   capabilities:
     context: 180224
@@ -38,26 +38,22 @@ qwen4-ik-test:
   ttl: 0
   metadata:
     architecture: qwen4exp
+    embedding_length: 2048
     parameters: 35000000000
-    context_length: 180224
+    quantization: GSQ-RCO-Q3_K_XXS
     reasoningEfforts:
       high: high
       low: low
       'off': none
       xhigh: xhigh
-    quantization: GSQ-RCO-Q3_K_XXS
+    engine: "ik_llama.cpp rebuild 16/dez (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
     kv_cache: q4_0/q4_0
-    size: ~14.1G shard1 + 38.2T ngram BF16 file-backed
-    engine: "ik_llama.cpp rebuild 16/dez: ff dos 40 commits (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
-    note: |
-      LANE DE TESTE 16/dez (bake-off ik vs polystrata, pedido do dono):
-      mesmos pesos+shards da lane principal (o ngram como shard2 pela
-      convencao). Vision: o par NATIVO vanilla (LLM + mmproj BF16 do mesmo
-      repo - o caso pendura da forjada era checkpoint UNC com projector de
-      base, mistura que nao se repete aqui). Sampler STICKY via
-      filters.stripParams: temperature/top_p da request morrem no llama-swap,
-      vige o CLI do ik (temp 1.0/0.95/20) - a semantica ik que o dono lembra
-      da era sem loops. Rollback: fragmento fora + build-config + reload. O
-      shard2 (hardlink do ngram-BF16) compartilhado com a lane principal -
-      NAO renomear/mover sem re-hardlink (prova: cmp + o hardlink e o mesmo
-      inode do ngram-BF16).
+    native_context: 1048576
+    size: "~52.3 GB (shard1 14,1 + ngram BF16 38,2 + mmproj 0,9; disk-tier 16 GB a parte)"
+    source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :Q3_K_XXS (shard1 34b840dd43e0fe8a byte-provado) + ngram-BF16 (7acac59cc1bc60d7) + mmproj-BF16 (93d26db1)"
+    spec_decode: "MTP nativo ik (n_max=1; -ngld 0 = draft na CPU, receita da forjada)"
+    vram_usage: "~3.2 GiB em servico a 180K (boot-fit)"
+  tags:
+    - vis
+    - think
+    - tools
