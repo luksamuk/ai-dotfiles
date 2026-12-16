@@ -1,0 +1,87 @@
+inkling-2-mini:
+  capabilities:
+    context: 262144
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${polystrata_dir}/strata-inkling-inkling-2-mini-uncensored-ad-q4_k.json
+
+    --port ${PORT}
+
+    '
+  description: 'Thinking Machines'' small open-weights model — 26B parameters, 5.4B
+    active, with looped layers for more compute per parameter. Uncensored AD-Q4_K
+    on the PolyStrata engine: resident experts, DSpark drafting, conversation cache
+    and its monitor panel on the lane port'
+  health_check_timeout: 180
+  metadata:
+    architecture: inkling2_loop
+    context: 262144
+    context_length: 262144
+    embedding_length: 2304
+    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
+      na raiz da porta - excecao do dono 13/12)
+    features:
+      audio: false
+      completion: false
+      embedding: false
+      image: false
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    kv_cache: basinkv
+    native_context: 1048576
+    note: 'PROMOVIDA 13/12/2026 apos bake-off completo (numeros no header; regua
+
+      na skill engine-bakeoff). Pressao de contexto 262144 -> 393216 (384K)
+
+      por decisao do dono (nativo 1M; KV da arch barata). Armadilhas: as
+
+      mesmas do q435-poly (flag --port, supervisor, ttl 0, painel). Piso de
+
+      RAM com desktop carregado: ~8,6 GB livres nos testes. Rollback:
+
+      _retired/inkling-2-mini-ik.yaml + GGUF APEX-I-Nano no HD. 14/12:
+
+      --basinkv pre-aplicado no strata-inkling .json (paridade do q435;
+
+      incidente de buffers de prompt 634 MiB do dono: pressure guard
+
+      released=0 e reserve 2400 curto pro prompt do teste; a spawn da lane
+
+      já lê o json do engine).
+
+      14/12: --basinkv ativo na spawn, build do swap EXECUTADO; ctx 393k -> 262144
+
+      (RAM 87%, alivio ~2GB de KV host, run com folga 1.8x); engine polystrata
+
+      poly.14-24-gf145c0a4f (FLUSH_CACHE de disco disponivel).
+
+      '
+    parameters: 26200000000
+    quantization: AD-Q4_K
+    reasoningEfforts:
+      high: high
+      low: low
+      medium: medium
+      'off': none
+      xhigh: xhigh
+    size: ~17.7 GB (modelo 16,5 + mmproj F16 0,6 + dspark 0,5)
+    source: AtomicChat/Inkling-2-Mini-Uncensored-GGUF
+    spec_decode: DSpark drafter Q8_0 (0,5 GB) da pasta do modelo; aceitacao vista
+      no log 13/12
+    vram_usage: ~2,5-3,4 GiB do engine em servico (51-67% do card com desktop
+  name: Inkling-2-Mini
+  tags:
+  - think
+  - tools
+  ttl: 0

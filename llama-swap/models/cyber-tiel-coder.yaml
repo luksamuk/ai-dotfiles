@@ -1,4 +1,19 @@
+# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (degradava a saida;
+# esta lane NAO usava basinkv no poly — KV engine-managed — mas o dono mandou
+# todo mundo pro ik junto). Receita ik restaurada de _retired/cyber-tiel-coder-ik.yaml
+# (escada ik fechada 15/nov: 131K 3.48GB -> 200K 3.87GB -> 262K NATIVO 4.26GB medido;
+# hadamard KV provado na familia qwen35moe; MTP draft externo na CPU -ngld 0,
+# aceitacao 75-90%) + threads explicitos da regra da casa (-t 10 -tb 16) +
+# -ctx-ckpt-i 0 (checkpoint de contexto ON no default do ik custa VRAM crescente
+# com o ctx usado). NOTA 13/12: a lane ik perdeu o bake-off pra poly (502 de VRAM
+# no prompt 27k); o motivo de voltar agora e outro: a saida do poly degradada.
+# Stress de 32k no boot-test antes de declarar 262K seguro; se 502, degrau 200K.
+# Rollback: _disabled/cyber-tiel-coder.yaml (poly 13/12, guardas+sampler_lock no
+# json strata runtime).
 cyber-tiel-coder:
+  name: Cyber-Tiel-Coder
+  description: "Cyber-Tiel-Coder 35B-A3B: de volta ao ik_llama.cpp — menos dependencia de magia do wrapper, MTP draft externo na CPU, hadamard KV q4_0 (provado na familia qwen35moe), vendor coder samplers 0.6/0.95/20/0.05 sticky via stripParams. O finetune codista (base huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated) com visao via mmproj Q8_0 em RAM."
+  health_check_timeout: 900
   capabilities:
     context: 262144
     in:
@@ -8,54 +23,64 @@ cyber-tiel-coder:
     - text
     reranker: false
     tools: true
-  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
-
-    --engine strata
-
-    --config ${polystrata_dir}/strata-qwen36-cyber-tiel-coder-35b-a3b.apex-i-miniplus-v2.1.json
-
-    --port ${PORT}
-
-    '
-  description: 'The same Cyber-Tiel-Coder lane served by the PolyStrata engine (strata-poly):
-    resident experts, conversation cache, monitor panel and vendor coder samplers
-    on the lane port'
-  health_check_timeout: 180
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        chat_template_kwargs:
+          enable_thinking: true
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/cyber-tiel-coder/Cyber-Tiel-Coder-35B-A3B.APEX-I-MiniPlus-V2.1.gguf
+    --mmproj ${models_dir}/cyber-tiel-coder/mmproj-Q8_0.gguf
+    --no-mmproj-offload
+    --jinja
+    -ngl 99
+    -cmoe
+    --ctx-size 262144
+    -t 10 -tb 16
+    --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.05
+    --repeat-penalty 1.0
+    --reasoning-budget 8192
+    --parallel 1
+    --parallel-tool-calls
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --k-cache-hadamard
+    --v-cache-hadamard
+    --flash-attn auto
+    -b 512 -ub 128
+    --defer-experts
+    --prefetch-experts
+    -md ${models_dir}/cyber-tiel-coder/mtp-Cyber-Tiel-Coder-35B-A3B.gguf
+    -ngld 0
+    --spec-type mtp:n_max=1,p_min=0.0
+    --metrics
+    -ctx-ckpt-i 0
+  ttl: 0
   metadata:
     architecture: qwen35moe
     context: 262144
     context_length: 262144
     embedding_length: 2048
-    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
-      na raiz da porta)
+    engine: "ik_llama.cpp rebuild 16/dez (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
+    kv_cache: q4_0/q4_0 + hadamard
+    native_context: 262144
+    parameters: 35000000000
+    quantization: APEX-I-MiniPlus
+    size: "~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)"
+    source: "IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (sha256 56d755b3; mtp 34f22d95) — mesmos pesos servidos pelo poly 13-15/12"
+    spec_decode: "MTP draft externo (-md mtp-Cyber-Tiel-Coder-35B-A3B.gguf; -ngld 0 = draft inteiro na CPU; aceitacao ~42% vista nos tests do poly, 75-90% no escada ik 15/nov)"
+    vram_usage: "~4.26 GB @262K (medido 15/nov, build antigo; re-medir no boot do build 16/dez)"
     features:
       audio: false
-      completion: false
+      completion: true
       embedding: false
       image: false
       insert: false
       thinking: true
       tools: true
       vision: true
-    kv_cache: engine-managed
-    note: 'PROMOVIDA 13/12/2026 apos bake-off (6,5x prefill, +61% decode, VRAM
-
-      55% vs 73% - mesmos numeros na skill engine-bakeoff). A lane ik
-
-      falhou 502 no mesmo prompt (VRAM pressure) - prova adicional da
-
-      promocao. Rollback: _retired/cyber-tiel-coder-ik.yaml.
-
-      '
-    parameters: 35000000000
-    quantization: APEX-I-MiniPlus
-    size: ~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)
-    source: IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF
-    spec_decode: MTP draft externo (mtp-Cyber-Tiel-Coder-35B-A3B.gguf, -ngld 0); ~42%
-      aceitacao visto nos tests
-    vram_usage: ~3,4 GiB do engine em servico (55% do card
-  name: Cyber-Tiel-Coder
+    note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida confirmada. Sem basinkv nesta arch (qwen36) — o KV do poly era engine-managed, e o hadamard do ik cumpre o papel de fidelidade do cache quantizado. Guardas do poly NAO portam (reasoning_budget 8192 nativo do ik ficou no cmd). 1 fio = 1 alias: efforts declarados so se o template do ctiel tiver contract proprio (auditado 16/nov: off/low/medium/xhigh de comportamento distinto)."
   tags:
   - think
   - tools
-  ttl: 0

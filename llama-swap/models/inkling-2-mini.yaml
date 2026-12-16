@@ -1,4 +1,18 @@
+# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (basinkv suspeito de
+# corromper KV no inkling tambem). Receita ik restaurada de _retired/inkling-2-mini-ik.yaml
+# (rodeou ate 13/12; VRAM 3.6 GB @262K medida 07/dez). DETALHE IMPORTANTE: o "AD-Q4_K"
+# do poly era REQUANT RUNTIME do polystrata (--attn-requant q5_k --loop-bf16
+# --tail-skip 4 + expert-profile do pack) sobre os MESMOS pesos APEX-I-Nano — no ik a
+# lane serve o quant cru do mudler (experts mistos: IQ4_NL/Q3_K/Q4_0/IQ2_S/IQ2_XXS,
+# attn Q3_K/Q4_K, gates do loop F32, output Q5_K). DSpark NAO porta (path inkling-dspark
+# so no build mix unsloth; no ik a receita historica roda sem draft). head_dim 96 nao e
+# multiplo de 64 -> sem attn_rot; --swa-compress e obrigatorio (KV da arch e gigante;
+# sem ele o cache init morre no q4_0). Rollback: _disabled/inkling-2-mini.yaml (poly
+# 13-14/12, ctx 262K apoiado em basinkv + conversation cache).
 inkling-2-mini:
+  name: Inkling-2-Mini
+  description: "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, looped layers (os 12 blocos centrais rodam 3x). Uncensored APEX-I-Nano (mudler) de volta ao ik_llama.cpp: experts streaming, swa-compress, k=6 experts via override, visao via mmproj F16 em RAM. Volta ao ik apos o polystrata degradar a saida (16/dez)."
+  health_check_timeout: 900
   capabilities:
     context: 262144
     in:
@@ -8,80 +22,61 @@ inkling-2-mini:
     - text
     reranker: false
     tools: true
-  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
-
-    --engine strata
-
-    --config ${polystrata_dir}/strata-inkling-inkling-2-mini-uncensored-ad-q4_k.json
-
-    --port ${PORT}
-
-    '
-  description: 'Thinking Machines'' small open-weights model — 26B parameters, 5.4B
-    active, with looped layers for more compute per parameter. Uncensored AD-Q4_K
-    on the PolyStrata engine: resident experts, DSpark drafting, conversation cache
-    and its monitor panel on the lane port'
-  health_check_timeout: 180
+  filters:
+    stripParams: temperature, top_p
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/inkling-2-mini-apex-unc/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
+    --mmproj ${models_dir}/inkling-2-mini-apex-unc/mmproj-Inkling-2-Mini-Uncensored-F16.gguf --no-mmproj-offload
+    --jinja
+    -ngl 99
+    -ncmoe 24
+    --defer-experts
+    --prefetch-experts
+    --override-kv inkling2_loop.expert_used_count=int:6
+    --ctx-size 262144
+    -b 512 -ub 256
+    -t 10 -tb 16
+    --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --flash-attn auto
+    -rtr
+    --swa-compress
+    --parallel 1 --parallel-tool-calls
+    --metrics
+    -ctx-ckpt-i 0
+  ttl: 0
   metadata:
     architecture: inkling2_loop
     context: 262144
     context_length: 262144
     embedding_length: 2304
-    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
-      na raiz da porta - excecao do dono 13/12)
+    engine: "ik_llama.cpp rebuild 16/dez (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
+    kv_cache: q4_0/q4_0 + swa-compress
+    native_context: 1048576
+    parameters: 26200000000
+    quantization: APEX-I-Nano
+    size: "~12.0 GB (pesos 11.34 + mmproj F16 0.64)"
+    source: "mudler/Inkling-2-Mini-Uncensored-APEX-GGUF I-Nano imatrix (base OpenUncensored/Inkling-2-Mini-Uncensored; weights idem compute da lane poly aposentada)"
+    spec_decode: "SEM draft: DSpark do poly nao porta no ik (path inkling-dspark inexistente fora do build mix unsloth); lane ik roda sem spec, receita historica"
+    vram_usage: "~3.6 GB @262K (medido 07/dez; re-medir no boot 16/dez)"
+    reasoningEfforts:
+      'off': 'none'
+      'low': 'low'
+      'medium': 'medium'
+      'high': 'high'
+      'xhigh': 'xhigh'
     features:
       audio: false
-      completion: false
+      completion: true
       embedding: false
       image: false
       insert: false
       thinking: true
       tools: true
       vision: true
-    kv_cache: basinkv
-    native_context: 1048576
-    note: 'PROMOVIDA 13/12/2026 apos bake-off completo (numeros no header; regua
-
-      na skill engine-bakeoff). Pressao de contexto 262144 -> 393216 (384K)
-
-      por decisao do dono (nativo 1M; KV da arch barata). Armadilhas: as
-
-      mesmas do q435-poly (flag --port, supervisor, ttl 0, painel). Piso de
-
-      RAM com desktop carregado: ~8,6 GB livres nos testes. Rollback:
-
-      _retired/inkling-2-mini-ik.yaml + GGUF APEX-I-Nano no HD. 14/12:
-
-      --basinkv pre-aplicado no strata-inkling .json (paridade do q435;
-
-      incidente de buffers de prompt 634 MiB do dono: pressure guard
-
-      released=0 e reserve 2400 curto pro prompt do teste; a spawn da lane
-
-      já lê o json do engine).
-
-      14/12: --basinkv ativo na spawn, build do swap EXECUTADO; ctx 393k -> 262144
-
-      (RAM 87%, alivio ~2GB de KV host, run com folga 1.8x); engine polystrata
-
-      poly.14-24-gf145c0a4f (FLUSH_CACHE de disco disponivel).
-
-      '
-    parameters: 26200000000
-    quantization: AD-Q4_K
-    reasoningEfforts:
-      high: high
-      low: low
-      medium: medium
-      'off': none
-      xhigh: xhigh
-    size: ~17.7 GB (modelo 16,5 + mmproj F16 0,6 + dspark 0,5)
-    source: AtomicChat/Inkling-2-Mini-Uncensored-GGUF
-    spec_decode: DSpark drafter Q8_0 (0,5 GB) da pasta do modelo; aceitacao vista
-      no log 13/12
-    vram_usage: ~2,5-3,4 GiB do engine em servico (51-67% do card com desktop
-  name: Inkling-2-Mini
+    note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida. A exigencia de RAM do poly (piso 8.6 GB livres; conversa cache/disk dir) se extingue com o wrapper. Loop 24 blocos, 128 experts 8 ativos com k=6 (override; trade +0.20 PPL do autor, nunca re-medido na casa). Samplers vendor TML sticky (1.0/1.0/0)."
   tags:
   - think
   - tools
-  ttl: 0

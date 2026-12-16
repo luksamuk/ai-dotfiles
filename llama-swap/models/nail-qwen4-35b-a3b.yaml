@@ -1,6 +1,17 @@
+# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (mesmo pretexto da lane
+# qwen4-35b-a3b; basinkv suspeito de corromper KV). Receita ik = provada no dia pela
+# lane nail-ik-test do A/B de template: UNICA variante vs a lane A (qwen4-35b-a3b) e
+# o template Sharp Qwen4 v1.0.0 via --chat-template-file (terse default ON, args
+# JSON-string, enable_thinking+effort sem erro; Sharp sobe medium->high por dentro,
+# entao medium NAO e declarado no contract). ctx 131072, card medido 83.6% sob carga.
+# Rollback: _disabled/nail-qwen4-35b-a3b.yaml (poly 15/12) e _disabled/nail-ik-test.yaml
+# (a lane de teste que forjou esta receita).
 nail-qwen4-35b-a3b:
+  name: Nail-Qwen4 35B A3B
+  description: "Nail Qwen4 35B-A3B: mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 da lane qwen4-35b-a3b (shard1 compartilhado), servidos pelo ik_llama.cpp com template Sharp Qwen4 v1.0.0 (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack da casa. A/B de template segue de pe: unica variante vs lane A. Bench do autor do template (UD-Q4_K_M, 3 seeds, so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix (terse prompt ON tem custo MMLU-Pro documentado)."
+  health_check_timeout: 900
   capabilities:
-    context: 262144
+    context: 131072
     in:
     - text
     - image
@@ -10,27 +21,50 @@ nail-qwen4-35b-a3b:
     tools: true
   filters:
     stripParams: temperature, top_p
-  cmd: '${polystrata_py} ${polystrata_dir}/serve/server.py
-
-    --engine strata
-
-    --config ${polystrata_dir}/strata-qwen4-nail-qwen4-35b-a3b-q3kxxs-strata.json
-
-    --port ${PORT}
-
-    '
-  description: 'Nail Qwen4 35B A3B: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16
-    da lane qwen4-35b-a3b (shard1 compartilhado), com template Sharp Qwen4 v1.0.0
-    no pack - terse prompt ON por padrao, args JSON-string e enable_thinking+effort
-    sem erro. Variavel unica do A/B de template sobre os novos pesos'
-  health_check_timeout: 180
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+    --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
+    --no-mmproj-offload
+    --jinja
+    --chat-template-file ${models_dir}/polystrata-qwen4/packs/qwen4-nail-qwen4-35b-a3b/tokenizer/chat_template.jinja
+    -ngl 90
+    -cmoe
+    -dple
+    --defer-experts
+    --prefetch-experts
+    --ctx-size 131072
+    -b 512 -ub 128
+    -t 10 -tb 16
+    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --flash-attn auto
+    --parallel 1
+    --spec-type mtp:n_max=1,p_min=0.0
+    -ngld 0
+    -ctx-ckpt-i 0
+    --metrics
+  ttl: 0
   metadata:
     architecture: qwen4exp
-    context: 262144
-    context_length: 262144
+    context: 131072
+    context_length: 131072
     embedding_length: 2048
-    engine: PolyStrata strata-poly (repo ~/git/polystrata, engine-poly prebuilt; painel/monitor
-      na raiz da porta)
+    engine: "ik_llama.cpp rebuild 16/dez (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
+    kv_cache: q4_0/q4_0
+    native_context: 1048576
+    parameters: 35000000000
+    quantization: GSQ-RCO-Q3_K_XXS
+    reasoningEfforts:
+      'off': none
+      low: low
+      high: high
+      xhigh: xhigh
+    size: "~52.3 GB (shard1 14,1 + ngram BF16 38,2; disk-tier 16 GB a parte)"
+    source: "pesos idem lane qwen4-35b-a3b (posta-troca GSQ-RCO); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack polystrata-qwen4, byte-provado no poly"
+    spec_decode: "MTP nativo ik (n_max=1; -ngld 0 = draft na CPU; receita da forjada)"
+    vram_usage: "~4.3 GB em servico @131K (card ~83.6% c/ desktop, medido 16/dez sob carga 13k)"
     features:
       audio: false
       completion: false
@@ -40,43 +74,7 @@ nail-qwen4-35b-a3b:
       thinking: true
       tools: true
       vision: true
-    kv_cache: basinkv
-    native_context: 1048576
-    name: Nail-Qwen4 35B A3B
-    note: 'TROCA 15/12/2026 junto com a lane principal: pesos forjada ->
-      GSQ-RCO-Q3_K_XXS + ngram BF16 (o mesmo shard1 da lane A, shard2 tabela
-      pela convencao de nome no dir do shard1). UNICA variante vs A: pack com
-      jinja Sharp (vocab/merges/token_type byte-provado).
-
-      Template conserta oficial Qwen4: JSON-string args, enable_thinking+effort,
-      escape de control tokens; terse default ON (custo documentado MMLU-Pro).
-      Contract de efforts do base: xhigh/high/low/off (sem medium - o
-      template Sharp internamente sobe medium pra high; o card nao declara
-      medium). Bench do autor do template (sobre UD-Q4_K_M, 3 seeds,
-      so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix.
-      SMOKE: template efetivo (pack vs GGUF-embed), tools, visao, MTP.
-      GUARDAS 15/12: reasoning_budget_tokens 32768 (win sobre thinking_budget de
-      cliente), repeat_stop_tokens 256, degenerate_loop_guard, effort_position=end
-      (cache preservado em troca de effort; poly.15 consertou o conflito), recovery
-      recover - no json strata (runtime, gitignored); aplicam no proximo
-      spawn/restart da lane (sem build).
-      SAMPLER_LOCK: patch no serve/server.py - samplers de request ignorados.
-      Rollback: _retired/nail-qwen4-35b-a3b-fornalha-apex-i-compact.yaml +
-      strata-qwen4-nail-qwen4-35b-a3b.json (config antiga) no polystrata/terminal.'
-    parameters: 35000000000
-    quantization: GSQ-RCO-Q3_K_XXS
-    reasoningEfforts:
-      high: high
-      low: low
-      'off': none
-      xhigh: xhigh
-    size: ~14.1 GB (shard1 compartilhado) + 38.2 GB ngram BF16 file-backed
-    source: 'pesos: idem lane qwen4-35b-a3b post-troca (ISTA-DASLab :Q3_K_XXS + BF16);
-      template: peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4 no pack da casa'
-    spec_decode: MTP embutido no GGUF (janela 8; conferir acceptance no smoke)
-    vram_usage: conferir no painel (residente menor que a forjada)
-  name: Nail-Qwen4 35B A3B
+    note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida; o template Sharp do poly virou --chat-template-file direto no ik (arquivo do pack, caminho inalterado). Guardas do poly NAO portam. Rollback de engine: _disabled/nail-qwen4-35b-a3b.yaml."
   tags:
   - think
   - tools
-  ttl: 0
