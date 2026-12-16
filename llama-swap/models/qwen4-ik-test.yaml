@@ -1,10 +1,11 @@
 qwen4-ik-test:
   name: Qwen4 35B-A3B (ik)
-  description: "Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Texto-only no teste (vision fora: o mtmd do ik pendura em mmproj BF16). Com stripParams: samplers de request FODE-SE, vige o CLI (receita ik: temp 1.0/0.95/20)"
+  description: "Teste temporario: os mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 servidos pelo ik_llama.cpp (nao pelo polystrata) - A/B da hipotesis: o doom loop e do engine ou do modelo? Com input de texto e imagem (o par nativo vanilla: LLM + mmproj BF16 do mesmo repo). Com stripParams: samplers de request FODE-SE, vige o CLI (receita ik: temp 1.0/0.95/20)"
   health_check_timeout: 900
   capabilities:
     in:
       - text
+      - image
     out:
       - text
     tools: true
@@ -15,6 +16,9 @@ qwen4-ik-test:
   cmd: |
     ${ik_llama_server} --port ${PORT}
     --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+    --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
+    --no-mmproj-offload
+    --jinja
     -ngl 99
     -cmoe
     -dple
@@ -42,11 +46,13 @@ qwen4-ik-test:
     engine: "ik_llama.cpp rebuild 16/dez: ff dos 40 commits (indexer top_k CUDA #3177, QSA-FA CPU #3187, KV cell disorder #3182)"
     note: |
       LANE DE TESTE 16/dez (bake-off ik vs polystrata, pedido do dono):
-      mesmos pesos+shards da lane principal (dois files, ngram como shard2 pela
-      convencao). Vision FORA do teste (caps text-only) - o mtmd do ik pendura
-      em mmproj BF16 (dossier da forjada). Sampler STICKY via filters.stripParams:
-      temperature/top_p da request morrem no llama-swap, vige o CLI do ik
-      (temp 1.0/0.95/20) - a semantica ik que o dono lembra da era sem loops.
-      Rollback: fragmento fora + build-config + reload. O shard2 (hardlink do
-      ngram-BF16) compartilhado com a lane principal - NAO renomear/mover sem
-      re-hardlink.
+      mesmos pesos+shards da lane principal (o ngram como shard2 pela
+      convencao). Vision: o par NATIVO vanilla (LLM + mmproj BF16 do mesmo
+      repo - o caso pendura da forjada era checkpoint UNC com projector de
+      base, mistura que nao se repete aqui). Sampler STICKY via
+      filters.stripParams: temperature/top_p da request morrem no llama-swap,
+      vige o CLI do ik (temp 1.0/0.95/20) - a semantica ik que o dono lembra
+      da era sem loops. Rollback: fragmento fora + build-config + reload. O
+      shard2 (hardlink do ngram-BF16) compartilhado com a lane principal -
+      NAO renomear/mover sem re-hardlink (prova: cmp + o hardlink e o mesmo
+      inode do ngram-BF16).

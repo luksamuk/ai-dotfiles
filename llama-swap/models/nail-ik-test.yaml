@@ -1,0 +1,51 @@
+nail-ik-test:
+  name: Nail 35B-A3B (ik)
+  description: "A Nail (o mesmo modelo Q3_K_XXS + ngram BF16) servida pelo ik_llama.cpp, com o template Sharp Qwen4 via --chat-template-file (a convencao da casa: ornith/afm). Teste temporario do A/B ik vs polystrata: loop do sintoma morre no ik? Com input de texto e imagem (par nativo vanilla). Samplers sticky via stripParams."
+  health_check_timeout: 900
+  capabilities:
+    in:
+      - text
+      - image
+    out:
+      - text
+    tools: true
+    reranker: false
+    context: 180224
+  filters:
+    stripParams: temperature, top_p
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+    --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
+    --no-mmproj-offload
+    --jinja
+    --chat-template-file /home/alchemist/.llama-models/polystrata-qwen4/packs/qwen4-nail-qwen4-35b-a3b/tokenizer/chat_template.jinja
+    -ngl 99
+    -cmoe
+    -dple
+    --defer-experts
+    --prefetch-experts
+    --ctx-size 180224
+    -b 512 -ub 128
+    -t 10 -tb 16
+    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --flash-attn auto
+    --parallel 1
+    --spec-type mtp:n_max=1,p_min=0.0
+    -ngld 0
+    --metrics
+  ttl: 0
+  metadata:
+    engine: "ik_llama.cpp rebuild 16/dez (indexer top_k #3177, QSA-FA #3187, KV disorder #3182)"
+    quantization: GSQ-RCO-Q3_K_XXS
+    kv_cache: q4_0/q4_0
+    note: |
+      LANE DE TESTE ik DA NAIL 16/dez (a segunda perna do A/B): os mesmos
+      pesos da lane principal; template = o SHARP do pack da polystrata via
+      --chat-template-file (puxando o chat_template.jinja que o wrapper da
+      polystrata aplicaria). Vision: o par nativo vanilla (LLM + mmproj do
+      mesmo repo). Sampler sticky via filters.stripParams (o dono pediu a
+      semantik ik: a request FODE-SE). Rollback: fragmento fora +
+      build-config + reload.
