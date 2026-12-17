@@ -1283,6 +1283,77 @@ models:
     tags:
       - think
       - tools
+# 16/dez/2026: lane de TESTE clean-room do Strata upstream (Niko1221/Strata 0.2.33, MIT),
+# engine principal compilado da fonte (CUDA sm_86, tests off) — nenhuma camada PolyStrata
+# (sem BasinKV, sem requant de runtime). Mesmos pesos da lane qwen4-35b-a3b (shard1 GSQ-RCO
+# Q3_K_XXS + shard2 PLE official 40,9GB via --ple-gguf). Wrapper = terminal/serve/server.py
+# upstream (pai do wrapper do poly): --engine strata --config <json> --port.
+# Regua: turnos de 50K (decode/prefill/VRAM) vs perfil C do ik; headroom: --vram-reserve-mib
+# 1920 = engine <= ~4,2GB => card ~86% com desktop de ~1GB (zen+youtube). KV int8 (default
+# recomendado do Strata; variante q4_0+hadamard = -0,6GB pro A/B apertado). Spec: --spec 2
+# lookup (sidecar MTP do qwen4 ainda nao suportado no engine; DFlash2 sob avaliacao).
+# Samplers imutaveis: flags do engine + stripParams no proxy. NAO evicta lanes de producao
+# (lane de teste fora dos sets da matriz). Rollback: remover este fragment.
+  nail-strata-test:
+    name: Nail-Qwen4 35B A3B (Strata)
+    description: "Nail Qwen4 35B-A3B GSQ-RCO-IQ3_XXS no engine Strata upstream: a lane qwen4-strata-test com o template Sharp Qwen4 v1.0.0 (tokenizer do pack com chat_template.jinja do pack nail da casa). Unica variante vs a lane Strata oficial: o template. Teste do pagoda: se cai no loop do poly."
+    health_check_timeout: 900
+    capabilities:
+      context: 204800
+      in:
+        - text
+        - image
+      out:
+        - text
+      reranker: false
+      tools: true
+    filters:
+      stripParams: temperature, top_p, top_k, min_p, repetition_penalty, repeat_penalty, presence_penalty, frequency_penalty
+    cmd: '${strata_py} ${strata_dir}/serve/server.py
+
+      --engine strata
+
+      --config ${strata_dir}/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json
+
+      --tokenizer ${models_dir}/Qwen4-35B-A3B/strata-pack-iq3xxs-nail/tokenizer
+
+      --port ${PORT}
+
+      '
+    ttl: 0
+    metadata:
+      architecture: qwen4exp
+      context: 204800
+      context_length: 204800
+      embedding_length: 2048
+      engine: "Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)"
+      kv_cache: int8
+      native_context: 1048576
+      parameters: 35000000000
+      quantization: GSQ-RCO-IQ3_XXS
+      reasoningEfforts:
+        'off': none
+        low: low
+        high: high
+        xhigh: xhigh
+      size: "~56 GB (shard1 15,5 + PLE 41,0 file-backed)"
+      source: "pesos idem lane qwen4-strata-test (ISTA-DASLab GSQ-RCO IQ3_XXS + PLE); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa, vocab byte-igual ao oficial"
+      spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
+      vram_usage: "a medir (reserve 1920 MiB; engine <= ~4,2 GB => card ~86%)"
+      features:
+        audio: false
+        completion: false
+        embedding: false
+        image: false
+        insert: false
+        thinking: true
+        tools: true
+        vision: true
+      note: "Lane de teste 16/12/2026: Strata puro + template Sharp (Nail) — A/B de template em cima da lane Strata oficial; samplers fixos no engine e todo sampler de request derrubado pelo stripParams. Mesmo motor da qwen4-strata-test: Strata puro (sem PolyStrata) como terceira via pro qwen4 no card de 6GB. Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado (1,3 GB @131K); variante q4_0+hadamard (-0,6 GB) reservada pro A/B de headroom. Samplers 1.0/0.95/20 fixos no engine; request samplers derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, mesmo modelo): 71-78 t/s decode em sessao de agente 55-62K."
+    tags:
+      - vis
+      - think
+      - tools
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
@@ -1396,7 +1467,7 @@ models:
       reranker: false
       tools: true
     filters:
-      stripParams: temperature, top_p
+      stripParams: temperature, top_p, top_k, min_p, repetition_penalty, repeat_penalty, presence_penalty, frequency_penalty
     cmd: '${strata_py} ${strata_dir}/serve/server.py
 
       --engine strata
