@@ -1,0 +1,84 @@
+# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (engine degradava a
+# saida; --basinkv era a suspeita de corromper KV nas lanes qwen4/inkling; dossie
+# no retorno da tarefa). Receita ik = a provada no dia pela lane qwen4-ik-test:
+# -ngl 90, ctx 131072, -ctx-ckpt-i 0, MTP n_max=1 draft na CPU. Custa contexto
+# (131K vs 262K do poly: KV q4_0 @131K = 665 MB; card medido 83% sob carga 13k).
+# Samplers sticky: stripParams derruba temperature/top_p da request, vige o CLI
+# 1.0/0.95/20. Rollback: _disabled/qwen4-35b-a3b.yaml (poly 15/12; guardas +
+# sampler_lock ficam no json strata runtime, gitignored).
+qwen4-35b-a3b:
+  name: Qwen4 35B-A3B
+  description: "Qwen4 35B-A3B: mesmo pesos GSQ-RCO-Q3_K_XXS (scalar tunado pro Strata, ISTA-DASLab) + tabela n-gram 20.5B BF16 file-backed, servidos pelo ik_llama.cpp. Volta ao ik apos o polystrata degradar a saida (16/dez). Template oficial embutido no GGUF via --jinja; MTP nativo do ik; visao com mmproj BF16 em RAM."
+  health_check_timeout: 900
+  capabilities:
+    context: 131072
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+  filters:
+    stripParams: temperature, top_p
+  cmd: |
+    ${ik_llama_server} --port ${PORT}
+    --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
+    --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
+    --no-mmproj-offload
+    --jinja
+    -ngl 90
+    -cmoe
+    -dple
+    --defer-experts
+    --prefetch-experts
+    --ctx-size 131072
+    -b 512 -ub 128
+    -t 10 -tb 16
+    --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+    --repeat-penalty 1.0
+    --cache-type-k q4_0 --cache-type-v q4_0
+    --indexer-cache-type-k q4_0
+    --flash-attn auto
+    --parallel 1
+    --spec-type mtp:n_max=1,p_min=0.0
+    -ngld 0
+    -ctx-ckpt-i 0
+    -ctx-ckpt 4
+    --ctx-ckpt-spill-dir ${models_dir}/ckpts-spill
+    --ctx-ckpt-live-n 2
+    --log-file ${ik_logs}/qwen4-35b-a3b
+    --metrics
+  ttl: 0
+  metadata:
+    architecture: qwen4exp
+    context: 131072
+    context_length: 131072
+    embedding_length: 2048
+    engine: "ik_llama.cpp rebuild 16/dez main 7b101f5d (fix #3199 imagens; inclui #3177/#3187/#3182; imagem 200 em ~15s medido)"
+    kv_cache: q4_0/q4_0
+    native_context: 1048576
+    parameters: 35000000000
+    quantization: GSQ-RCO-Q3_K_XXS
+    reasoningEfforts:
+      'off': none
+      low: low
+      high: high
+      xhigh: xhigh
+    size: "~52.3 GB (shard1 14,1 + ngram BF16 38,2; disk-tier 16 GB a parte)"
+    source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :Q3_K_XXS (shard1 34b840dd43e0fe8a byte-provado) + ngram-BF16 7acac59cc1bc60d7 + mmproj-BF16 93d26db1; idem weights da lane poly aposentada"
+    spec_decode: "MTP nativo ik (n_max=1; -ngld 0 = draft na CPU; receita da forjada)"
+    vram_usage: "~4.3 GB em servico @131K (card ~83% c/ desktop, medido 16/dez sob carga 13k)"
+    features:
+      audio: false
+      completion: false
+      embedding: false
+      image: false
+      insert: false
+      thinking: true
+      tools: true
+      vision: true
+    note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida confirmada (basinkv nas lanes qwen4/inkling). Guardas do poly (reasoning_budget_tokens 32768, repeat_stop_tokens 256, degenerate_loop_guard, sampler_lock, conversation cache) NAO portam — a receita da casa agora e o cmd cru do ik. Contexto: 131072 e o degrau em conforto do card; proximo degrau (160-180K) so com push de ngl pro host (avaliado no retorno). Re-measure de velocidade pendente (regua N>=3) quando o dono pedir."
+  tags:
+  - think
+  - tools

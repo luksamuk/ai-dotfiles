@@ -697,20 +697,31 @@ models:
         - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
         - Não é TTS e não serve /v1/audio/speech
         - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
-# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (engine degradava a
-# saida; --basinkv era a suspeita de corromper KV nas lanes qwen4/inkling; dossie
-# no retorno da tarefa). Receita ik = a provada no dia pela lane qwen4-ik-test:
-# -ngl 90, ctx 131072, -ctx-ckpt-i 0, MTP n_max=1 draft na CPU. Custa contexto
-# (131K vs 262K do poly: KV q4_0 @131K = 665 MB; card medido 83% sob carga 13k).
-# Samplers sticky: stripParams derruba temperature/top_p da request, vige o CLI
-# 1.0/0.95/20. Rollback: _disabled/qwen4-35b-a3b.yaml (poly 15/12; guardas +
-# sampler_lock ficam no json strata runtime, gitignored).
+# 17/dez/2026: LANE DE PRODUCAO do qwen4 no engine Strata upstream (Niko1221/Strata
+# 0.2.33, MIT), engine principal compilado da fonte (geometria q4_lite = Qwen4-35B-A3B,
+# CUDA sm_86, tests off) — nenhuma camada PolyStrata (sem BasinKV, sem requant de runtime).
+# Aprovada pelo dono apos a pagoda inteira (38 msgs, 70 tool calls, zero loop do poly).
+# Pesos: shard1 GSQ-RCO IQ3_XXS (unico build GSQ-RCO que roda em CPU AVX2 no Strata) +
+# PLE/n-gram oficial 41GB via --ple-gguf. Template Sharp Qwen4 v1.0.0 como DETALHE desta
+# lane (mesmo peso, so o chat_template.jinja difere; "Nail" deixa de ser lane propria —
+# decisao do dono 17/dez: duas lanes = evict mutuo + perda do cache de conversa + drift
+# de config). Variante com template oficial: _disabled/qwen4-strata-oficial.yaml.
+# Regua medida (desktop zen+youtube ~1GB na dGPU, reserva 1920 MiB => cache de experts
+# 0 slots, tudo via RAM+PCIe): prefill 700-1.062 t/s (51K-200K), decode 25-32 t/s @50K,
+# 21 t/s @255K; VRAM plana 4,9-5,2 GB (card 79-84%); RAM 25 GB em uso (piso do --ram-keep 5).
+# KV int8 elastico (8192 celulas na VRAM, resto em RAM pinada: ~2,0 GB @200K). Visao em
+# CPU (strata-vision proprio, zero VRAM). Samplers imutaveis: flags do engine +
+# stripParams temperature/top_p no proxy (igual ao padrao ik). Max_tokens: teto vem do
+# cliente (OpenCode) — setParams max_tokens no fragment e o bypass se um dia precisar.
+# Rollback pro ik: _disabled/qwen4-35b-a3b-ik.yaml (+ pesos Q3_K_XXS shard1 no HD externo,
+# meta/how-to-run/README-qwen4-strata.md). Config viva do Strata em
+# ~/git/strata/terminal/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json.
   qwen4-35b-a3b:
     name: Qwen4 35B-A3B
-    description: "Qwen4 35B-A3B: mesmo pesos GSQ-RCO-Q3_K_XXS (scalar tunado pro Strata, ISTA-DASLab) + tabela n-gram 20.5B BF16 file-backed, servidos pelo ik_llama.cpp. Volta ao ik apos o polystrata degradar a saida (16/dez). Template oficial embutido no GGUF via --jinja; MTP nativo do ik; visao com mmproj BF16 em RAM."
+    description: "Qwen4 35B-A3B GSQ-RCO-IQ3_XXS no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. PLE oficial; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata."
     health_check_timeout: 900
     capabilities:
-      context: 131072
+      context: 204800
       in:
         - text
         - image
@@ -720,54 +731,37 @@ models:
       tools: true
     filters:
       stripParams: temperature, top_p
-    cmd: |
-      ${ik_llama_server} --port ${PORT}
-      --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
-      --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
-      --no-mmproj-offload
-      --jinja
-      -ngl 90
-      -cmoe
-      -dple
-      --defer-experts
-      --prefetch-experts
-      --ctx-size 131072
-      -b 512 -ub 128
-      -t 10 -tb 16
-      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
-      --repeat-penalty 1.0
-      --cache-type-k q4_0 --cache-type-v q4_0
-      --indexer-cache-type-k q4_0
-      --flash-attn auto
-      --parallel 1
-      --spec-type mtp:n_max=1,p_min=0.0
-      -ngld 0
-      -ctx-ckpt-i 0
-      -ctx-ckpt 4
-      --ctx-ckpt-spill-dir ${models_dir}/ckpts-spill
-      --ctx-ckpt-live-n 2
-      --log-file ${ik_logs}/qwen4-35b-a3b
-      --metrics
+    cmd: '${strata_py} ${strata_dir}/serve/server.py
+
+      --engine strata
+
+      --config ${strata_dir}/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json
+
+      --tokenizer ${models_dir}/Qwen4-35B-A3B/strata-pack-iq3xxs-nail/tokenizer
+
+      --port ${PORT}
+
+      '
     ttl: 0
     metadata:
       architecture: qwen4exp
-      context: 131072
-      context_length: 131072
+      context: 204800
+      context_length: 204800
       embedding_length: 2048
-      engine: "ik_llama.cpp rebuild 16/dez main 7b101f5d (fix #3199 imagens; inclui #3177/#3187/#3182; imagem 200 em ~15s medido)"
-      kv_cache: q4_0/q4_0
+      engine: "Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)"
+      kv_cache: int8
       native_context: 1048576
       parameters: 35000000000
-      quantization: GSQ-RCO-Q3_K_XXS
+      quantization: GSQ-RCO-IQ3_XXS
       reasoningEfforts:
         'off': none
         low: low
         high: high
         xhigh: xhigh
-      size: "~52.3 GB (shard1 14,1 + ngram BF16 38,2; disk-tier 16 GB a parte)"
-      source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :Q3_K_XXS (shard1 34b840dd43e0fe8a byte-provado) + ngram-BF16 7acac59cc1bc60d7 + mmproj-BF16 93d26db1; idem weights da lane poly aposentada"
-      spec_decode: "MTP nativo ik (n_max=1; -ngld 0 = draft na CPU; receita da forjada)"
-      vram_usage: "~4.3 GB em servico @131K (card ~83% c/ desktop, medido 16/dez sob carga 13k)"
+      size: "~56 GB (shard1 15,5 + PLE 41,0 file-backed)"
+      source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :IQ3_XXS (shard1 15537914144 bytes) + PLE shard2 do repo (tabela n-gram compartilhada entre os builds); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa, vocab byte-igual ao oficial"
+      spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
+      vram_usage: "~4,9-5,2 GB em servico (card 79-84% c/ desktop; reserva 1920 MiB, cache de experts 0 slots)"
       features:
         audio: false
         completion: false
@@ -777,8 +771,9 @@ models:
         thinking: true
         tools: true
         vision: true
-      note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida confirmada (basinkv nas lanes qwen4/inkling). Guardas do poly (reasoning_budget_tokens 32768, repeat_stop_tokens 256, degenerate_loop_guard, sampler_lock, conversation cache) NAO portam — a receita da casa agora e o cmd cru do ik. Contexto: 131072 e o degrau em conforto do card; proximo degrau (160-180K) so com push de ngl pro host (avaliado no retorno). Re-measure de velocidade pendente (regua N>=3) quando o dono pedir."
+      note: "Producao desde 17/12/2026 (aprovada pelo dono apos a pagoda inteira no Strata). Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado do Strata (elastico: 8192 celulas na VRAM, resto em RAM pinada); variante q4_0+hadamard (-0,6 GB de RAM) reservada pro A/B apertado. Samplers 1.0/0.95/20 fixos no engine; samplers de request derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, desktop fora do card): 71-78 t/s decode — cache de experts no card compra decode quando o desktop nao disputa a VRAM."
     tags:
+      - vis
       - think
       - tools
   d1-2b:
@@ -1198,162 +1193,6 @@ models:
         cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%:
         re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ +
         minicpm5-15b-a2.5b/ (DSpark 0.86 GB).
-# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (mesmo pretexto da lane
-# qwen4-35b-a3b; basinkv suspeito de corromper KV). Receita ik = provada no dia pela
-# lane nail-ik-test do A/B de template: UNICA variante vs a lane A (qwen4-35b-a3b) e
-# o template Sharp Qwen4 v1.0.0 via --chat-template-file (terse default ON, args
-# JSON-string, enable_thinking+effort sem erro; Sharp sobe medium->high por dentro,
-# entao medium NAO e declarado no contract). ctx 131072, card medido 83.6% sob carga.
-# Rollback: _disabled/nail-qwen4-35b-a3b.yaml (poly 15/12) e _disabled/nail-ik-test.yaml
-# (a lane de teste que forjou esta receita).
-  nail-qwen4-35b-a3b:
-    name: Nail-Qwen4 35B A3B
-    description: "Nail Qwen4 35B-A3B: mesmos pesos GSQ-RCO-Q3_K_XXS + ngram BF16 da lane qwen4-35b-a3b (shard1 compartilhado), servidos pelo ik_llama.cpp com template Sharp Qwen4 v1.0.0 (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack da casa. A/B de template segue de pe: unica variante vs lane A. Bench do autor do template (UD-Q4_K_M, 3 seeds, so template diff): SWE-bench-Live 13.3 vs 12.0, 21.7 vs 28.4 min/fix (terse prompt ON tem custo MMLU-Pro documentado)."
-    health_check_timeout: 900
-    capabilities:
-      context: 131072
-      in:
-        - text
-        - image
-      out:
-        - text
-      reranker: false
-      tools: true
-    filters:
-      stripParams: temperature, top_p
-    cmd: |
-      ${ik_llama_server} --port ${PORT}
-      --model ${models_dir}/Qwen4-35B-A3B/GSQ-RCO-Q3_K_XXS-strata/Qwen4-35B-A3B-GSQ-RCO-Q3_K_XXS-00001-of-00002.gguf
-      --mmproj ${models_dir}/Qwen4-35B-A3B/ngram/mmproj-Qwen4-35B-A3B-BF16.gguf
-      --no-mmproj-offload
-      --jinja
-      --chat-template-file ${models_dir}/polystrata-qwen4/packs/qwen4-nail-qwen4-35b-a3b/tokenizer/chat_template.jinja
-      -ngl 90
-      -cmoe
-      -dple
-      --defer-experts
-      --prefetch-experts
-      --ctx-size 131072
-      -b 512 -ub 128
-      -t 10 -tb 16
-      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
-      --repeat-penalty 1.0
-      --cache-type-k q4_0 --cache-type-v q4_0
-      --indexer-cache-type-k q4_0
-      --flash-attn auto
-      --parallel 1
-      --spec-type mtp:n_max=1,p_min=0.0
-      -ngld 0
-      -ctx-ckpt-i 0
-      -ctx-ckpt 4
-      --ctx-ckpt-spill-dir ${models_dir}/ckpts-spill
-      --ctx-ckpt-live-n 2
-      --log-file ${ik_logs}/nail-qwen4-35b-a3b
-      --metrics
-    ttl: 0
-    metadata:
-      architecture: qwen4exp
-      context: 131072
-      context_length: 131072
-      embedding_length: 2048
-      engine: "ik_llama.cpp rebuild 16/dez main 7b101f5d (fix #3199 imagens; inclui #3177/#3187/#3182; imagem 200 em ~15s medido)"
-      kv_cache: q4_0/q4_0
-      native_context: 1048576
-      parameters: 35000000000
-      quantization: GSQ-RCO-Q3_K_XXS
-      reasoningEfforts:
-        'off': none
-        low: low
-        high: high
-        xhigh: xhigh
-      size: "~52.3 GB (shard1 14,1 + ngram BF16 38,2; disk-tier 16 GB a parte)"
-      source: "pesos idem lane qwen4-35b-a3b (posta-troca GSQ-RCO); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack polystrata-qwen4, byte-provado no poly"
-      spec_decode: "MTP nativo ik (n_max=1; -ngld 0 = draft na CPU; receita da forjada)"
-      vram_usage: "~4.3 GB em servico @131K (card ~83.6% c/ desktop, medido 16/dez sob carga 13k)"
-      features:
-        audio: false
-        completion: false
-        embedding: false
-        image: false
-        insert: false
-        thinking: true
-        tools: true
-        vision: true
-      note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida; o template Sharp do poly virou --chat-template-file direto no ik (arquivo do pack, caminho inalterado). Guardas do poly NAO portam. Rollback de engine: _disabled/nail-qwen4-35b-a3b.yaml."
-    tags:
-      - think
-      - tools
-# 16/dez/2026: lane de TESTE clean-room do Strata upstream (Niko1221/Strata 0.2.33, MIT),
-# engine principal compilado da fonte (CUDA sm_86, tests off) — nenhuma camada PolyStrata
-# (sem BasinKV, sem requant de runtime). Mesmos pesos da lane qwen4-35b-a3b (shard1 GSQ-RCO
-# Q3_K_XXS + shard2 PLE official 40,9GB via --ple-gguf). Wrapper = terminal/serve/server.py
-# upstream (pai do wrapper do poly): --engine strata --config <json> --port.
-# Regua: turnos de 50K (decode/prefill/VRAM) vs perfil C do ik; headroom: --vram-reserve-mib
-# 1920 = engine <= ~4,2GB => card ~86% com desktop de ~1GB (zen+youtube). KV int8 (default
-# recomendado do Strata; variante q4_0+hadamard = -0,6GB pro A/B apertado). Spec: --spec 2
-# lookup (sidecar MTP do qwen4 ainda nao suportado no engine; DFlash2 sob avaliacao).
-# Samplers imutaveis: flags do engine + stripParams no proxy. NAO evicta lanes de producao
-# (lane de teste fora dos sets da matriz). Rollback: remover este fragment.
-  nail-strata-test:
-    name: Nail-Qwen4 35B A3B (Strata)
-    description: "Nail Qwen4 35B-A3B GSQ-RCO-IQ3_XXS no engine Strata upstream: a lane qwen4-strata-test com o template Sharp Qwen4 v1.0.0 (tokenizer do pack com chat_template.jinja do pack nail da casa). Unica variante vs a lane Strata oficial: o template. Teste do pagoda: se cai no loop do poly."
-    health_check_timeout: 900
-    capabilities:
-      context: 204800
-      in:
-        - text
-        - image
-      out:
-        - text
-      reranker: false
-      tools: true
-    filters:
-      stripParams: temperature, top_p
-    cmd: '${strata_py} ${strata_dir}/serve/server.py
-
-      --engine strata
-
-      --config ${strata_dir}/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json
-
-      --tokenizer ${models_dir}/Qwen4-35B-A3B/strata-pack-iq3xxs-nail/tokenizer
-
-      --port ${PORT}
-
-      '
-    ttl: 0
-    metadata:
-      architecture: qwen4exp
-      context: 204800
-      context_length: 204800
-      embedding_length: 2048
-      engine: "Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)"
-      kv_cache: int8
-      native_context: 1048576
-      parameters: 35000000000
-      quantization: GSQ-RCO-IQ3_XXS
-      reasoningEfforts:
-        'off': none
-        low: low
-        high: high
-        xhigh: xhigh
-      size: "~56 GB (shard1 15,5 + PLE 41,0 file-backed)"
-      source: "pesos idem lane qwen4-strata-test (ISTA-DASLab GSQ-RCO IQ3_XXS + PLE); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa, vocab byte-igual ao oficial"
-      spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
-      vram_usage: "a medir (reserve 1920 MiB; engine <= ~4,2 GB => card ~86%)"
-      features:
-        audio: false
-        completion: false
-        embedding: false
-        image: false
-        insert: false
-        thinking: true
-        tools: true
-        vision: true
-      note: "Lane de teste 16/12/2026: Strata puro + template Sharp (Nail) — A/B de template em cima da lane Strata oficial; samplers fixos no engine e todo sampler de request derrubado pelo stripParams. Mesmo motor da qwen4-strata-test: Strata puro (sem PolyStrata) como terceira via pro qwen4 no card de 6GB. Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado (1,3 GB @131K); variante q4_0+hadamard (-0,6 GB) reservada pro A/B de headroom. Samplers 1.0/0.95/20 fixos no engine; request samplers derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, mesmo modelo): 71-78 t/s decode em sessao de agente 55-62K."
-    tags:
-      - vis
-      - think
-      - tools
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
@@ -1442,77 +1281,6 @@ models:
       embedding_length: 2560
       quantization: UD-IQ1_M
       note: 'RESULTADO E DESTINO. Pesos removidos do disco 04/nov de manha POR DECRETO do dono apos o veredito do teste noturno (lane segue na frota, unlisted). EDIT 03-04/nov pos-probe-19B: cache-experts 8 → set vencedor da escada --ssd-predict + --ssd-io-threads 4 + --ssd-cache-mb 4096 (19B mediu 14.6 → 33-34 t/s com esses knobs; configemprestada SEM re-teste neste modelo — probe pendente do reinstall). VEREDITO DO TESTE NOTURNO: INVIAVEL nesta maquina como lane de uso. MEDIDAS (llama-server standalone, greedy, ctx 16k, q8_0 KV, 6 threads): (1) L1NOMTP (-cmoe, experts mmap/page-cache): decode 0.15 t/s QUENTE, prefill 0.21-0.28 t/s. (2) L3C (-ssd cache-experts 8): decode 1.19-1.55 t/s steady, prefill 0.83-1.04 t/s — IO-bound (0.4 GiB de experts random 4K por token). (3) L3MTP: decode 0.72 t/s — MTP NEGATIVO em IO-bound (2a confirmacao: escada 19B pé F tb negativa). PREFILL de 2k tokens = 35-40 min — inviavel pra agente INDEPENDENTE de knobs. VRAM 1.3 GiB livre (regua passa). RAM ~75%, zero thrash. Tool calling FUNCIONA (finish_reason=tool_calls) mas exige enable_thinking false. Crash do -ssd c/ qwen4exp NAO reproduz no build atual. RESTORE: hf download unsloth/Qwen3.8-Flash-Next-GGUF --include "UD-IQ1_M/*" --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/ + hf download quimmedes/Qwen3.8-Flash-Next-MTP-GGUF mtp-Qwen3.8-Flash-Next-Q4_0.gguf --local-dir ~/.llama-models/qwen38-flash-next-ud-iq1m/mtp/. Artefatos e reatorio: ~/.llama-models/qwen38-flash-next-lane/.'
-# 16/dez/2026: lane de TESTE clean-room do Strata upstream (Niko1221/Strata 0.2.33, MIT),
-# engine principal compilado da fonte (CUDA sm_86, tests off) — nenhuma camada PolyStrata
-# (sem BasinKV, sem requant de runtime). Mesmos pesos da lane qwen4-35b-a3b (shard1 GSQ-RCO
-# Q3_K_XXS + shard2 PLE official 40,9GB via --ple-gguf). Wrapper = terminal/serve/server.py
-# upstream (pai do wrapper do poly): --engine strata --config <json> --port.
-# Regua: turnos de 50K (decode/prefill/VRAM) vs perfil C do ik; headroom: --vram-reserve-mib
-# 1920 = engine <= ~4,2GB => card ~86% com desktop de ~1GB (zen+youtube). KV int8 (default
-# recomendado do Strata; variante q4_0+hadamard = -0,6GB pro A/B apertado). Spec: --spec 2
-# lookup (sidecar MTP do qwen4 ainda nao suportado no engine; DFlash2 sob avaliacao).
-# Samplers imutaveis: flags do engine + stripParams no proxy. NAO evicta lanes de producao
-# (lane de teste fora dos sets da matriz). Rollback: remover este fragment.
-  qwen4-strata-test:
-    name: Qwen4 35B-A3B (Strata)
-    description: "Qwen4 35B-A3B GSQ-RCO-IQ3_XXS no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), teste A/B contra o ik. PLE oficial; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU; sem camada PolyStrata."
-    health_check_timeout: 900
-    capabilities:
-      context: 204800
-      in:
-        - text
-        - image
-      out:
-        - text
-      reranker: false
-      tools: true
-    filters:
-      stripParams: temperature, top_p
-    cmd: '${strata_py} ${strata_dir}/serve/server.py
-
-      --engine strata
-
-      --config ${strata_dir}/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json
-
-      --tokenizer ${models_dir}/Qwen4-35B-A3B/strata-pack-iq3xxs/tokenizer
-
-      --port ${PORT}
-
-      '
-    ttl: 0
-    metadata:
-      architecture: qwen4exp
-      context: 204800
-      context_length: 204800
-      embedding_length: 2048
-      engine: "Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)"
-      kv_cache: int8
-      native_context: 1048576
-      parameters: 35000000000
-      quantization: GSQ-RCO-IQ3_XXS
-      reasoningEfforts:
-        'off': none
-        low: low
-        high: high
-        xhigh: xhigh
-      size: "~56 GB (shard1 15,5 + PLE 41,0 file-backed)"
-      source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :IQ3_XXS (shard1 15537914144 bytes) + PLE shard2 do repo (tabela n-gram compartilhada entre os builds)"
-      spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
-      vram_usage: "a medir (reserve 1920 MiB; engine <= ~4,2 GB => card ~86%)"
-      features:
-        audio: false
-        completion: false
-        embedding: false
-        image: false
-        insert: false
-        thinking: true
-        tools: true
-        vision: true
-      note: "Lane de teste 16/12/2026: Strata puro (sem PolyStrata) como terceira via pro qwen4 no card de 6GB. Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado (1,3 GB @131K); variante q4_0+hadamard (-0,6 GB) reservada pro A/B de headroom. Samplers 1.0/0.95/20 fixos no engine; request samplers derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, mesmo modelo): 71-78 t/s decode em sessao de agente 55-62K."
-    tags:
-      - vis
-      - think
-      - tools
   whittle-45b:
     unlisted: true
     name: Whittle Qwen3.8 45B-A3B
