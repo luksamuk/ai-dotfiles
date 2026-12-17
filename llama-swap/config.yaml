@@ -325,20 +325,26 @@ models:
     tags:
       - think
       - tools
-# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (basinkv suspeito de
-# corromper KV no inkling tambem). Receita ik restaurada de _retired/inkling-2-mini-ik.yaml
-# (rodeou ate 13/12; VRAM 3.6 GB @262K medida 07/dez). DETALHE IMPORTANTE: o "AD-Q4_K"
-# do poly era REQUANT RUNTIME do polystrata (--attn-requant q5_k --loop-bf16
-# --tail-skip 4 + expert-profile do pack) sobre os MESMOS pesos APEX-I-Nano — no ik a
-# lane serve o quant cru do mudler (experts mistos: IQ4_NL/Q3_K/Q4_0/IQ2_S/IQ2_XXS,
-# attn Q3_K/Q4_K, gates do loop F32, output Q5_K). DSpark NAO porta (path inkling-dspark
-# so no build mix unsloth; no ik a receita historica roda sem draft). head_dim 96 nao e
-# multiplo de 64 -> sem attn_rot; --swa-compress e obrigatorio (KV da arch e gigante;
-# sem ele o cache init morre no q4_0). Rollback: _disabled/inkling-2-mini.yaml (poly
-# 13-14/12, ctx 262K apoiado em basinkv + conversation cache).
+# 17/dez/2026: LANE DE PRODUCAO do inkling-2-mini no engine Strata upstream (Niko1221/Strata
+# 0.2.33, MIT), binario dedicado strata-inkling 0.1.83 compilado da fonte (CUDA sm_86).
+# Pesos: o GGUF cru do mudler (APEX-I-Nano unc, GGUF-Q3_K, o mesmo do ik) lido nativo, sem
+# requant; vision em shard proprio .strata (Inkling-2-Mini-Vision-v2, 636.551.168 bytes,
+# strata-engine/Inkling-2-Mini-Strata commit 5623ceb4) lido em CPU; tokenizer do pack poly
+# copiado para inkling-2-mini-apex-unc/strata-tokenizer. Sem camada PolyStrata (sem BasinKV,
+# sem conversation cache, sem requant de runtime). Config viva:
+# ~/git/strata/terminal/strata-inkling-2-mini-unc.json.
+# Ajuste de memoria (17/dez, desktop ~0.65 GB na dGPU): --vram-reserve-mib 2400 +
+# --ram-experts-gb 6 + --kv auto (= fp8 no CUDA, offload automatico: 77056 tokens de KV na
+# VRAM + 185088 em RAM pinada = 2982 MiB @262144) => VRAM 5206 MiB (84,7%), RAM 22 GB em uso
+# (8 GB livres), boot ~35-50s. Regua medida: prefill 131 t/s @8K, decode ~17 t/s @8K.
+# Reserva 3072 testada: 81,6% de VRAM mas decode 14-15 t/s (nao vale o ponto de VRAM).
+# Arena de experts host 10,38 GB pinada (pool InkTier 0,87 GiB; 289 experts GPU + 2783 host).
+# Sem draft: DFlash2 sidecar nao instalado; DSpark nao porta no Strata-inkling.
+# Samplers vendor TML sticky (1.0/1.0/0) no engine + stripParams temperature/top_p no proxy.
+# Rollback: _disabled/inkling-2-mini-ik.yaml (ik 16/dez, 262K, 3.6 GB).
   inkling-2-mini:
     name: Inkling-2-Mini
-    description: "Thinking Machines' small open-weights model: 26B parameters, 5.4B active, looped layers (os 12 blocos centrais rodam 3x). Uncensored APEX-I-Nano (mudler) de volta ao ik_llama.cpp: experts streaming, swa-compress, k=6 experts via override, visao via mmproj F16 em RAM. Volta ao ik apos o polystrata degradar a saida (16/dez)."
+    description: "Thinking Machines' open-weights MoE model: 26B parameters, 5.4B active, with looped layers that run the central blocks three times. Built for local chat, coding and image understanding, with a 262K-token context. Handles: thinking on by default."
     health_check_timeout: 900
     capabilities:
       context: 262144
@@ -351,53 +357,38 @@ models:
       tools: true
     filters:
       stripParams: temperature, top_p
-    cmd: |
-      ${ik_llama_server} --port ${PORT}
-      --model ${models_dir}/inkling-2-mini-apex-unc/Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf
-      --mmproj ${models_dir}/inkling-2-mini-apex-unc/mmproj-Inkling-2-Mini-Uncensored-F16.gguf --no-mmproj-offload
-      --jinja
-      -ngl 99
-      -ncmoe 24
-      --defer-experts
-      --prefetch-experts
-      --override-kv inkling2_loop.expert_used_count=int:6
-      --ctx-size 262144
-      -b 512 -ub 256
-      -t 10 -tb 16
-      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0
-      --repeat-penalty 1.0
-      --cache-type-k q4_0 --cache-type-v q4_0
-      --flash-attn auto
-      -rtr
-      --swa-compress
-      --parallel 1 --parallel-tool-calls
-      --metrics
-      -ctx-ckpt-i 0
-      -ctx-ckpt 4
-      --ctx-ckpt-spill-dir ${models_dir}/ckpts-spill
-      --ctx-ckpt-live-n 2
-      --log-file ${ik_logs}/inkling-2-mini
+    cmd: '${strata_py} ${strata_dir}/serve/server.py
+
+      --engine strata
+
+      --config ${strata_dir}/strata-inkling-2-mini-unc.json
+
+      --tokenizer ${models_dir}/inkling-2-mini-apex-unc/strata-tokenizer
+
+      --port ${PORT}
+
+      '
     ttl: 0
     metadata:
       architecture: inkling2_loop
       context: 262144
       context_length: 262144
       embedding_length: 2304
-      engine: "ik_llama.cpp rebuild 16/dez main 7b101f5d (fix #3199 imagens; inclui #3177/#3187/#3182; imagem 200 em ~15s medido)"
-      kv_cache: q4_0/q4_0 + swa-compress
+      engine: "Strata 0.2.33 strata-inkling 0.1.83 (fonte local, CUDA sm_86, 17/dez)"
+      kv_cache: fp8
       native_context: 1048576
       parameters: 26200000000
       quantization: APEX-I-Nano
-      size: "~12.0 GB (pesos 11.34 + mmproj F16 0.64)"
-      source: "mudler/Inkling-2-Mini-Uncensored-APEX-GGUF I-Nano imatrix (base OpenUncensored/Inkling-2-Mini-Uncensored; weights idem compute da lane poly aposentada)"
-      spec_decode: "SEM draft: DSpark do poly nao porta no ik (path inkling-dspark inexistente fora do build mix unsloth); lane ik roda sem spec, receita historica"
-      vram_usage: "~3.6 GB @262K (medido 07/dez; re-medir no boot 16/dez)"
       reasoningEfforts:
         'off': 'none'
         'low': 'low'
         'medium': 'medium'
         'high': 'high'
         'xhigh': 'xhigh'
+      size: "~12.0 GB (APEX-I-Nano) + 0.64 GB vision"
+      source: "mudler/Inkling-2-Mini-Uncensored-APEX-GGUF I-Nano imatrix (base OpenUncensored/Inkling-2-Mini-Uncensored) + Inkling-2-Mini-Vision-v2.strata (strata-engine/Inkling-2-Mini-Strata commit 5623ceb4) + tokenizer do pack poly da casa"
+      spec_decode: "sem draft (DFlash2 sidecar opcional do strata-inkling, nao instalado; DSpark nao porta)"
+      vram_usage: "~4.5 GB VRAM + ~17 GB RAM"
       features:
         audio: false
         completion: true
@@ -407,8 +398,9 @@ models:
         thinking: true
         tools: true
         vision: true
-      note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida. A exigencia de RAM do poly (piso 8.6 GB livres; conversa cache/disk dir) se extingue com o wrapper. Loop 24 blocos, 128 experts 8 ativos com k=6 (override; trade +0.20 PPL do autor, nunca re-medido na casa). Samplers vendor TML sticky (1.0/1.0/0)."
+      note: "TROCA 17/12/2026: engine ik -> Strata (strata-inkling 0.1.83, binario da fonte em build-q4/src/inkling2; sem camada PolyStrata). Pesos: GGUF cru do mudler (APEX-I-Nano unc) lido nativo, sem requant; vision em shard proprio .strata (636 MB, leitor CPU); tokenizer do pack poly copiado para inkling-2-mini-apex-unc/strata-tokenizer. Config: strata-inkling-2-mini-unc.json (--kv auto = fp8; --vram-reserve-mib 2400; --ram-experts-gb 6). Medido 17/12: boot ~35-50s; prefill 131 t/s @8K; decode ~17 t/s @8K; VRAM 5206 MiB (84,7%); RAM 22 GB usados (8 livres). KV elastico host: 77056 tokens na VRAM + 185088 em RAM pinada (2982 MiB). Arena de experts host 10,38 GB pinada; pool InkTier 0,87 GiB (289 experts GPU + 2783 host). Reserva 3072: 81,6% de VRAM, decode 14-15 t/s (rejeitada). Samplers vendor TML sticky (1.0/1.0/0) via flags/engine; stripParams temperature/top_p. Loop 24 blocos, 128 experts 8 ativos. Rollback: _disabled/inkling-2-mini-ik.yaml."
     tags:
+      - vis
       - think
       - tools
 # -----------------------------------------------------------
