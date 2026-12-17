@@ -6,21 +6,25 @@
 # copiado para inkling-2-mini-apex-unc/strata-tokenizer. Sem camada PolyStrata (sem BasinKV,
 # sem conversation cache, sem requant de runtime). Config viva:
 # ~/git/strata/terminal/strata-inkling-2-mini-unc.json.
-# Ajuste de memoria (17/dez, desktop ~0.65 GB na dGPU): --vram-reserve-mib 2400 +
-# --ram-experts-gb 6 + --kv auto (= fp8 no CUDA, offload automatico: 77056 tokens de KV na
-# VRAM + 185088 em RAM pinada = 2982 MiB @262144) => VRAM 5206 MiB (84,7%), RAM 22 GB em uso
-# (8 GB livres), boot ~35-50s. Regua medida: prefill 131 t/s @8K, decode ~17 t/s @8K.
-# Reserva 3072 testada: 81,6% de VRAM mas decode 14-15 t/s (nao vale o ponto de VRAM).
+# Ajuste de memoria (17/dez, desktop ~0.65 GB na dGPU): --vram-reserve-mib 2450 +
+# --ram-experts-gb 6 + --kv auto (= fp8 no CUDA, offload automatico) + --max-context 131072
+# + --chunk 416 (--chunk desliga o auto=256 da regra GGUF small card; ctx 128K liberou
+# +73 experts na GPU e cortou o KV host de 2924 para 842-887 MiB de RAM).
+# Medido no bench (4K, gen 1): baseline 262K/chunk256 = 92,5 t/s prefill, decode 18,7;
+# ctx128/chunk256 = 129,6 t/s (84,7%); ctx128/chunk416 = 156,5 t/s, decode 18,6, pico
+# 85,9%; ctx128/chunk512 = 166,8 t/s mas 87,7% (estoura o teto); reserva 1920/chunk256 =
+# 132,5 t/s, 86,2%; --cpu-threads 16 = sem efeito. Na lane (serve, reserva 2450):
+# prefill 144-148 t/s em 12-22K, pico 5271-5276 MiB (85,8%), RAM 20-21 GB (10 livres).
 # Arena de experts host 10,38 GB pinada (pool InkTier 0,87 GiB; 289 experts GPU + 2783 host).
 # Sem draft: DFlash2 sidecar nao instalado; DSpark nao porta no Strata-inkling.
 # Samplers vendor TML sticky (1.0/1.0/0) no engine + stripParams temperature/top_p no proxy.
 # Rollback: _disabled/inkling-2-mini-ik.yaml (ik 16/dez, 262K, 3.6 GB).
 inkling-2-mini:
   name: Inkling-2-Mini
-  description: "Thinking Machines' open-weights MoE model: 26B parameters, 5.4B active, with looped layers that run the central blocks three times. Built for local chat, coding and image understanding, with a 262K-token context. Handles: thinking on by default."
+  description: "Thinking Machines' open-weights MoE model: 26B parameters, 5.4B active, with looped layers that run the central blocks three times. Built for local chat, coding and image understanding, with a 131K-token context. Handles: thinking on by default."
   health_check_timeout: 900
   capabilities:
-    context: 262144
+    context: 131072
     in:
     - text
     - image
@@ -44,8 +48,8 @@ inkling-2-mini:
   ttl: 0
   metadata:
     architecture: inkling2_loop
-    context: 262144
-    context_length: 262144
+    context: 131072
+    context_length: 131072
     embedding_length: 2304
     engine: "Strata 0.2.33 strata-inkling 0.1.83 (fonte local, CUDA sm_86, 17/dez)"
     kv_cache: fp8
@@ -71,7 +75,7 @@ inkling-2-mini:
       thinking: true
       tools: true
       vision: true
-    note: "TROCA 17/12/2026: engine ik -> Strata (strata-inkling 0.1.83, binario da fonte em build-q4/src/inkling2; sem camada PolyStrata). Pesos: GGUF cru do mudler (APEX-I-Nano unc) lido nativo, sem requant; vision em shard proprio .strata (636 MB, leitor CPU); tokenizer do pack poly copiado para inkling-2-mini-apex-unc/strata-tokenizer. Config: strata-inkling-2-mini-unc.json (--kv auto = fp8; --vram-reserve-mib 2400; --ram-experts-gb 6). Medido 17/12: boot ~35-50s; prefill 131 t/s @8K; decode ~17 t/s @8K; VRAM 5206 MiB (84,7%); RAM 22 GB usados (8 livres). KV elastico host: 77056 tokens na VRAM + 185088 em RAM pinada (2982 MiB). Arena de experts host 10,38 GB pinada; pool InkTier 0,87 GiB (289 experts GPU + 2783 host). Reserva 3072: 81,6% de VRAM, decode 14-15 t/s (rejeitada). Samplers vendor TML sticky (1.0/1.0/0) via flags/engine; stripParams temperature/top_p. Loop 24 blocos, 128 experts 8 ativos. Rollback: _disabled/inkling-2-mini-ik.yaml."
+    note: "TROCA 17/12/2026: engine ik -> Strata (strata-inkling 0.1.83, binario da fonte em build-q4/src/inkling2; sem camada PolyStrata). Pesos: GGUF cru do mudler (APEX-I-Nano unc) lido nativo, sem requant; vision em shard proprio .strata (636 MB, leitor CPU); tokenizer do pack poly copiado para inkling-2-mini-apex-unc/strata-tokenizer. Config: strata-inkling-2-mini-unc.json (--kv auto = fp8; --vram-reserve-mib 2400; --ram-experts-gb 6). Medido 17/12 (pre-ajuste): boot ~35-50s; prefill 131 t/s @8K; decode ~17 t/s @8K; VRAM 5206 MiB (84,7%); RAM 22 GB usados (8 livres). 17/12 sweep de prefill (bench 4K, gen 1): --max-context 131072 + --chunk 416 (reserva 2450) => prefill 144-148 t/s em 12-22K pela lane (bench 156,5 t/s; baseline 92,5 = +69%), decode 18,6, pico 5271-5276 MiB (85,8%); ctx128/chunk256 = 129,6 t/s, 84,7%; ctx128/chunk512 = 166,8 t/s mas 87,7% (estoura); --cpu-threads 16 sem efeito. KV host @131072: ~78848 VRAM + ~52224 host (842 MiB RAM). Arena de experts host 10,38 GB pinada; pool InkTier 0,87 GiB (289 experts GPU + 2783 host). Reserva 3072: 81,6% de VRAM, decode 14-15 t/s (rejeitada). Samplers vendor TML sticky (1.0/1.0/0) via flags/engine; stripParams temperature/top_p. Loop 24 blocos, 128 experts 8 ativos. Rollback: _disabled/inkling-2-mini-ik.yaml."
   tags:
   - vis
   - think
