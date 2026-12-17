@@ -697,6 +697,10 @@ models:
         - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
         - Não é TTS e não serve /v1/audio/speech
         - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
+# 17/dez/2026 (noite): PESOS = APEX I-Compact UNCE NSORED do mudler (escolha do dono apos A/B medido:
+# decode 31-36 t/s @50K, prefill 594 t/s, VRAM 4,8-4,9 GB = 78-80%, probe de recuperacao ok), com a
+# tabela n-gram BF16 da casa via --ple-gguf (a IQ4_NL embutida dele e ignorada) e o mmproj BF16 de sempre.
+# IQ3_XXS (producao anterior) e Q3_K_XXS ficam so no HD externo (provados) como fallback.
 # 17/dez/2026: LANE DE PRODUCAO do qwen4 no engine Strata upstream (Niko1221/Strata
 # 0.2.33, MIT), engine principal compilado da fonte (geometria q4_lite = Qwen4-35B-A3B,
 # CUDA sm_86, tests off) — nenhuma camada PolyStrata (sem BasinKV, sem requant de runtime).
@@ -718,7 +722,7 @@ models:
 # ~/git/strata/terminal/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json.
   qwen4-35b-a3b:
     name: Qwen4 35B-A3B
-    description: "Qwen4 35B-A3B GSQ-RCO-IQ3_XXS no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. PLE oficial; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata."
+    description: "Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram BF16 externa; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata."
     health_check_timeout: 900
     capabilities:
       context: 204800
@@ -752,16 +756,16 @@ models:
       kv_cache: int8
       native_context: 1048576
       parameters: 35000000000
-      quantization: GSQ-RCO-IQ3_XXS
+      quantization: APEX-I-Compact
       reasoningEfforts:
         'off': none
         low: low
         high: high
         xhigh: xhigh
-      size: "~56 GB (shard1 15,5 + PLE 41,0 file-backed)"
-      source: "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF :IQ3_XXS (shard1 15537914144 bytes) + PLE shard2 do repo (tabela n-gram compartilhada entre os builds); template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa, vocab byte-igual ao oficial"
+      size: "~58 GB (trunk 16,8 + PLE 41,0 file-backed)"
+      source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF :I-Compact (sha256 5c6f77af..., 29,28 GB; base OpenUncensored/Qwen4-35B-A3B-Uncensored) + tabela n-gram BF16 do repo ISTA-DASLab (shard2, via --ple-gguf) + mmproj BF16 ISTA; template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa"
       spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
-      vram_usage: "~4,9-5,2 GB em servico (card 79-84% c/ desktop; reserva 1920 MiB, cache de experts 0 slots)"
+      vram_usage: "~4,8-4,9 GB em servico (card 78-80% c/ desktop; reserva 1920 MiB, cache de experts 0 slots)"
       features:
         audio: false
         completion: false
@@ -771,7 +775,7 @@ models:
         thinking: true
         tools: true
         vision: true
-      note: "Producao desde 17/12/2026 (aprovada pelo dono apos a pagoda inteira no Strata). Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado do Strata (elastico: 8192 celulas na VRAM, resto em RAM pinada); variante q4_0+hadamard (-0,6 GB de RAM) reservada pro A/B apertado. Samplers 1.0/0.95/20 fixos no engine; samplers de request derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, desktop fora do card): 71-78 t/s decode — cache de experts no card compra decode quando o desktop nao disputa a VRAM."
+      note: "Producao desde 17/12/2026; pesos APEX I-Compact unc desde a noite de 17/12 (A/B do dono: IQ3_XXS -> Q3_K_XXS (+decode, 90-92% VRAM, rejeitado) -> I-Compact). Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado do Strata (elastico: 8192 celulas na VRAM, resto em RAM pinada); variante q4_0+hadamard (-0,6 GB de RAM) reservada pro A/B apertado. Samplers 1.0/0.95/20 fixos no engine; samplers de request derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, desktop fora do card): 71-78 t/s decode — cache de experts no card compra decode quando o desktop nao disputa a VRAM."
     tags:
       - vis
       - think
