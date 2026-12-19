@@ -34,6 +34,18 @@ qwen4-35b-a3b:
     - text
     reranker: false
     tools: true
+    # 19/dez/2026: formato NOVO recomendado pelo llama-swap v284 (PR #1488) —
+    # /v1/models passa a emitir reasoning/shapes no topo (OpenRouter/OpenAI,
+    # Vercel reasoning_options, Anthropic effort/thinking, meta.llamaswap.reasoning
+    # e supported_parameters) em vez de só o metadata custom.
+    # Valores aceitos pelo template Sharp (lowest->highest): off (alias none),
+    # low (alias minimal), high (alias medium), xhigh (alias max).
+    reasoning: true
+    reasoning_efforts:
+    - off
+    - low
+    - high
+    - xhigh
   filters:
     stripParams: temperature, top_p
   cmd: '${strata_py} ${strata_dir}/serve/server.py
@@ -58,6 +70,9 @@ qwen4-35b-a3b:
     native_context: 1048576
     parameters: 35000000000
     quantization: APEX-I-Compact
+    # LEGADO 19/dez/2026: testchat (main.py) e configs/opencode/plugins/auto-models.js
+    # ainda leem este map em meta.llamaswap.reasoningEfforts; o formato novo mora em
+    # capabilities.reasoning / capabilities.reasoning_efforts acima.
     reasoningEfforts:
       'off': none
       low: low
