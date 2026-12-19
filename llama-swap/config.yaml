@@ -42,6 +42,9 @@ macros:
   # Strata upstream (Niko1221/Strata, MIT) — build local seletivo 16/dez (engine principal, CUDA sm_86)
   "strata_py": "${env.HOME}/git/strata/.venv/bin/python"
   "strata_dir": "${env.HOME}/git/strata/terminal"
+  # Julia-2 (SupersonicLabs decision) — wrapper HTTP proprio; venv Wan2GP (torch cu128), sem venv novo
+  "julia2_py": "${env.HOME}/git/Wan2GP/.venv/bin/python"
+  "julia2_server": "${env.HOME}/git/ai-dotfiles/llama-swap/julia2_lane.py"
 
   # Caminho para o llama-server compilado com CUDA (--fit disponível)
   # Build local em ~/git/llama.cpp/build/bin/llama-server
@@ -878,6 +881,55 @@ models:
         image: false
       note: 'vram detalhe: ~2GB (model + mmproj + cache) | GLM OCR multimodal: model 0.95GB + mmproj 0.48GB + cache; Q8_0 Specialized OCR model — use prompts like ''OCR'', ''OCR markdown'', ''Table Recognition:''. NOT a general VLM. Complements LFM2.5-VL-450M (general vision) for document extraction.'
       context: 131072
+# Julia-2 (SupersonicLabs) — decision model 1.06B (text/JSON/image/audio), 19/dez/2026
+# Nao roda em llama.cpp/ik/vLLM (arch julia2 e custom, so o runtime PyTorch deles le).
+# Lane = wrapper HTTP (llama-swap/julia2_lane.py) no venv do Wan2GP (torch cu128).
+# Pesos: ~/.llama-models/decision-models/Julia-2/ (oficial: model.safetensors bf16 2.14GB
+# + int8/ 1.39GB + runtime/ + tokenizer/ + configs).
+# CPU-only por doutrina decision da casa; TTL 3600 como os outros decision.
+  julia-2:
+    name: Julia-2 (decision)
+    description: "Supersonic Labs Julia-2 (1.06B decision model): structured decisions (choice/noul/score) over text, JSON, images and audio in one pass; returns calibrated probabilities (no generation). Served by the julia2 PyTorch runtime wrapper."
+    tags:
+      - decision
+    cmd: 'env -u PYTHONPATH ${julia2_py} ${julia2_server} --host 127.0.0.1 --port ${PORT} --model-dir ${models_dir}/decision-models/Julia-2 --precision bf16 --device cpu --modalities text,image,audio --max-len 32768
+
+      '
+    filters:
+      stripParams: temperature, top_p, top_k, min_p, repeat_penalty
+    ttl: 3600
+    health_check_timeout: 120
+    capabilities:
+      in:
+        - text
+        - image
+      out:
+        - decisions
+      tools: false
+      reranker: false
+      context: 32768
+    metadata:
+      size: ~3.4 GB (bf16 2.14GB + int8 1.39GB + runtime/tokenizer)
+      context: 32768
+      vram_usage: "~0 GB VRAM (CPU-only, doutrina decision da casa)"
+      source: SupersonicLabs/Julia-2 (oficial; bf16 + int8 + runtime PyTorch julia2; Apache-2.0)
+      kv_cache: n/a
+      features:
+        decision: true
+        completion: false
+        tools: false
+        thinking: false
+        vision: true
+        image: false
+        embedding: false
+        insert: false
+        audio: false
+      architecture: julia2
+      parameters: 1060000000
+      context_length: 32768
+      embedding_length: 2048
+      quantization: bf16
+      note: 'NOVO 19/dez/2026. Teste do zero: CPU bf16 load 8.0s, decide 0.90s (estado 183 tok + 3 perguntas); GPU bf16 0.48s (medido com o runtime direto). /decide (nativo) e /v1/systemone (alias) ok; imagem ok (0.999 no Hello OCR 123, 2.1s CPU). Sem sampling (deterministico). Limites do card: acuracia cai com estado (63% @2k -> 53% @32k), imagem sem treino de decisao, fala 70-72% vs texto 74.9%, alerta ao vivo com 32% FP.'
   lfm3-1.7b:
     name: LFM3 1.7B
     description: LiquidAI LFM3 1.7B descensurado (Heretic, KL 0.0094 / refusals 3-100 vs 92-100 do original — par KL+recusas verificado), gerico edge da nova geracao tri-hybrid (13 short-conv + 5 SWA + 6 global attn), 256K de contexto nativo, raciocinio dual-mode. Substituto drop-in do GGUF oficial (mesmo tamanho/quant).
