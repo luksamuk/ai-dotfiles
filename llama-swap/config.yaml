@@ -476,6 +476,160 @@ models:
         image: false
       note: 'vram detalhe: ~0.1GB (CPU-only, -ngl 0, CUDA ctx overhead only) | Text-steered: queries ''task: {tarefa} | query:'' e docs ''title: {t} | text: {conteudo}'' (title: none se sem titulo); media SEM prefixo. Multimodal via mmproj (vision 212 tensors + audio 751 tensors no mmproj). MRL: truncate + re-normalizar client-side (768/512/256 perde pouco; 128 valida antes). Smoke 06/10/2026: MRR=1.0 retrieval 8q pt-BR, STS spearman 0.94 (par-a-par com nemotron-3-embed, 23ms vs 104ms query CPU). mmproj carrega vision+audio: aceita imagem/audio como input (vision tag = input, image false = nao gera). Lançamento 06/10/2026, GGUF oficial ggml-org; build 2796+ do llama.cpp necessita (arch gemma-embedding2, PR #30054).'
       context: 8192
+# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD externo: Q8_0 811.598.432 + mmproj-f16-4x 901.017.536 (MATCH HF) + DSpark Q8_0 327.293.024.
+# DSpark ATIVO no cmd (draft-dspark).
+# -------------------------------------------
+# MiniCPM-OCR 1.0 (OpenBMB) - upstream llama.cpp
+# Doc parsing OCR (text/table/formula/chart/seal), EN+zh. Prompts fixos:
+# "Text Recognition:" / "Table Recognition:" / "Formula Recognition:"
+# arch qwen35 (752M backbone) + mmproj F16 com downsample 4x (444M, scale_factor 2,
+# max_slice_nums 9 - mmproj 4x ONLY, nao existe 16x). ctx nativo 262K.
+# DSpark draft (297M, arch dflash) acoplado: speculative decoding draft-dspark,
+# block_size 15. Draft nao carrega standalone (precisa do output projection do
+# target) - para A/B de velocidade, remova as 3 linhas --model-draft/--spec-type/--ngld.
+# Smoke 28/out/2026 (Q8_0, build fleet-liquid c207abe30): health ok, model loaded.
+# -------------------------------------------
+  minicpm-ocr-1.0:
+    name: "MiniCPM-OCR 1.0"
+    description: "OpenBMB's 1.3B document parsing model - text, tables, formulas, charts and seals for EN/zh documents and PDFs via fixed prompts (Text/Table/Formula Recognition:)."
+    cmd: |
+      ${llama_server} --port ${PORT}
+      --model ${models_dir}/minicpm-ocr-1.0/MiniCPM-OCR-1_0-Q8_0.gguf
+      --mmproj ${models_dir}/minicpm-ocr-1.0/mmproj-model-f16-4x.gguf
+      --model-draft ${models_dir}/minicpm-ocr-dspark/dspark-MiniCPM-OCR-1_0-Q8_0.gguf
+      --spec-type draft-dspark
+      -ngld 99
+      --jinja
+      --no-webui
+      --fit on
+      # 3072 (e nao ${vram_margin}): o fit NAO mede o draft dflash ("dflash requires
+      # ctx_other" — warning normal durante fitting) e planeja a VRAM so do principal;
+      # com margem padrao, o draft (-ngld 99) estoura e o boot morre em OOM de
+      # compute buffers. 3 GB de margem deixam o espaco do draft dentro do plano,
+      # boot medido OK em ~0.9 GB VRAM total usada (28/out/2026).
+      --fit-target 3072
+      --fit-ctx ${small_model_min_ctx}
+      --ctx-size ${small_model_max_ctx}
+      --temp 0
+      --cache-type-k f16
+      --cache-type-v f16
+      --flash-attn on
+      --metrics
+    ttl: 60
+    capabilities:
+      in:
+        - text
+        - image
+      out:
+        - text
+      tools: false
+      reranker: false
+      context: 131072
+    metadata:
+      size: "~0.81 GB backbone (Q8_0) + ~0.90 GB mmproj (F16) + ~0.33 GB DSpark draft (Q8_0)"
+      context: 131072
+      vram_usage: "~3.5 GB (backbone + mmproj + draft + cache f16)"
+      source: "openbmb/MiniCPM-OCR-1.0-gguf + openbmb/MiniCPM-OCR-1.0-DSpark-gguf"
+      kv_cache: f16
+      features:
+        completion: true
+        tools: false
+        thinking: false
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: qwen35
+      parameters: 752000000
+      context_length: 262144
+      embedding_length: 1024
+      quantization: Q8_0
+      note: >-
+        Thinking ja vem desabilitado no chat template embutido do GGUF (enable_thinking
+        nao reativa; conversion propria exige --chat-template-kwargs enable_thinking:false).
+        llama-mtmd-cli nao aceita draft - draft-dspark so com llama-cli ou llama-server.
+        Para PDFs/pipeline completo, a SDK deles (minicpmvocr parse) encadeia layout +
+        recon + Jev + DSpark; aqui fica o elemento isolado por decisao do dono.
+# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD externo: Q8_0 2.012.021.120 + mmproj 671.372.416 (MATCH HF).
+# -------------------------------------------
+# MiniCPM-OCR-Jev (OpenBMB) - upstream llama.cpp
+# Scorer estilo Jev: avalia candidatos OCR (texto/formula/tabela) comparando a
+# imagem fonte com a render, 0-1 em UMA passada, 2 scores de classe via pooled
+# output. Arch qwen35 (1.9B, embedding 2048) + qwen35.pooling_type=3 +
+# qwen35.decision.type=openbmb-minicpm-ocr-jev.
+# CPU-only (doutrina decision da casa - video d1-2b e julia-1).
+# O server detecta o decision type sozinho (embedding mode, pooling UNSPECIFIED).
+# Contrato: responde EXATAMENTE UMA pergunta fixa - prompt inteiro no chat template
+# embutido do GGUF; "instructions" podem ser omitidas na request; rota /v1/systemone.
+# Cada request carrega 2 imagens (original, depois render). Nao tem LM head -
+# endpoints de text generation indisponiveis (features.completion=false).
+# ctx 16K com cache q8_0 (~1.6 GB RAM): card usa 32K no venv deles; 16K cobre
+# crops com folga e mantem o footprint de RAM domado. Warning de load: se
+# precisao de imagem pequena estranhar, --image-min-tokens 1024.
+# Smoke 28/out/2026 (Q8_0, build fleet-liquid c207abe30): health ok +
+# "decision model reads the embeddings output" detectado automaticamente.
+# -------------------------------------------
+  minicpm-ocr-jev:
+    name: "MiniCPM-OCR Jev"
+    description: "OpenBMB's 2B OCR quality scorer (Jev-style decision model) - scores text/formula/table OCR candidates 0-1 in a single pass by comparing the source image with the render."
+    cmd: |
+      ${llama_server} --port ${PORT}
+      --model ${models_dir}/minicpm-ocr-jev/MiniCPM-OCR-Jev-Q8_0.gguf
+      --mmproj ${models_dir}/minicpm-ocr-jev/mmproj-model-f16.gguf
+      --ctx-size 16384
+      --batch-size 512
+      --ubatch-size 512
+      --parallel 1
+      --no-webui
+      --cache-type-k q8_0
+      --cache-type-v q8_0
+      --metrics
+    filters:
+      stripParams: temperature, top_p, top_k, min_p, repeat_penalty
+    ttl: 3600
+    health_check_timeout: 90
+    capabilities:
+      in:
+        - text
+        - image
+      out:
+        - text
+      tools: false
+      reranker: false
+      context: 16384
+    metadata:
+      size: "~2.01 GB (Q8_0) + 0.67 GB mmproj (F16)"
+      context: 16384
+      vram_usage: "~0 GB VRAM (CPU-only, doutrina decision da casa); ~3 GB RAM"
+      source: "openbmb/MiniCPM-OCR-Jev-gguf"
+      kv_cache: q8_0
+      features:
+        decision: true
+        completion: false
+        tools: false
+        thinking: false
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: qwen35
+      parameters: 1900000000
+      context_length: 262144
+      embedding_length: 2048
+      quantization: Q8_0
+      note: >-
+        Decision exclusivo, FORA dos sets (padrao julia) - nao disputa VRAM.
+        Scoring = um forward pass so, sem geracao de tokens. Contrato da request
+        (/v1/systemone): "state" = STRING com o texto OCR reconhecido da regiao
+        (nao objeto); "questions" = UMA pergunta fixa, so "choice" com criteria
+        exatamente {"0": null, "1": null} ou "noul" (scores de 0-1 saem do modelo,
+        as opcoes sao nomeadas 0=reprovado/1=aprovado pelo template do GGUF); as
+        duas imagens vao em "images" (alias "files") como data URLs
+        (data:image/...;base64,...), ordem: original primeiro, depois a render.
+        O harness do pipeline OCR (layout -> recon -> Jev) fica na SDK/cript do
+        dono - aqui o elemento fica separado no fleet de proposito.
   parakeet-tdt-0.6b-v3:
     name: Parakeet TDT 0.6B v3
     description: "NVIDIA Parakeet TDT 0.6B v3: speech-to-text multilíngue, 25 idiomas incluindo português brasileiro. Transcreve a voz do Kilo Code e devolve o texto; converte o áudio recebido para WAV antes de transcrever."
@@ -1251,7 +1405,7 @@ matrix:
     # ocr: glm-ocr  # APOSENTADO 25/nov/2026 (dono — sem uso) — pesos deletados; fragment unlisted, receita intacta
     # MiniCPM-OCR 1.0 (OpenBMB out/2026, arch qwen35) — doc parse (text/table/formula)
     # DSpark draft (arch dflash) acoplado no cmd (nao carrega standalone)
-    # mocr: minicpm-ocr-1.0  # _disabled 02/nov 2026 (pesos off disk; fragment em _disabled/)
+    mocr: minicpm-ocr-1.0  # REATIVADO 19/dez/2026 (embaixador OpenBMB; pesos do HD + DSpark ativo)
     # uocr: unlimited-ocr  # disabled Aug 2026 — unused
     # qwvl: qwen3-vl-4b  # REMOVED Sep 10 2026 — GGUF deleted (A/B lfm2.5-vl-3b pendente pro enhance do H3); fragment em _removed/
     # lfmvl3: lfm2.5-vl-3b  # APOSENTADO 27/out/2026 a pedido do dono — fragment em _disabled/; A/B p/ enhance do H3 cancelado junto
@@ -1333,7 +1487,7 @@ matrix:
     # MiniCPM-OCR-Jev (OpenBMB) — scorer 0-1 de qualidade de candidatos OCR
     # (2 scores via pooled output, UMA passada). CPU-only (doutrina decision).
     # Uma pergunta fixa (prompt no template do GGUF), rota /v1/systemone.
-    # mojev: minicpm-ocr-jev  # _disabled 02/nov 2026 (pesos off disk; fragment em _disabled/)
+    mojev: minicpm-ocr-jev  # REATIVADO 19/dez/2026 (embaixador OpenBMB; pesos do HD)
     # sp26: spark-x2.6-4b  # APOSENTADO 10/dez/2026 (dono) — pesos JA AUSENTES do SSD (lane zumbi: fragment apontava GGUF inexistente local); espelho HD models/llama-models/spark-x2.6-4b/ (9.5 G); default do sprachspiel migrado p/ cyber-tiel-coder; restore: rsync HD + mv fragment + descomentar
     # raon: raon-1-nano  # APOSENTADO 25/nov/2026 (dono) — pesos deletados; fragment unlisted, receita intacta
     # raonmini: raon-1-mini-preview  # APOSENTADO 15/nov/2026 (dono, sem uso) — fragment _disabled/ + pesos fora (16 GB); raon-1-nano permanece
@@ -1427,8 +1581,8 @@ matrix:
     # a ser evictado se ainda assim houver conflito de coexistencia.
     pkstt: 1
     # ocr: 3  # APOSENTADO 25/nov/2026 (dono)
-    # mocr: 3  # _disabled 02/nov 2026
-    # mojev: 1  # _disabled 02/nov 2026
+    mocr: 3  # reativado 19/dez/2026
+    mojev: 1  # reativado 19/dez/2026
     # qwvl: 3  # REMOVED Sep 10 2026
     # lfmvl3: 3  # APOSENTADO 27/out/2026
     # q4: 2  # removed Oct 11 2026 junto do modelo (aposentadoria qwen3.5-4b)
