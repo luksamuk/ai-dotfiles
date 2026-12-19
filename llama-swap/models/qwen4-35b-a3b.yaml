@@ -1,7 +1,10 @@
 # 17/dez/2026 (noite): PESOS = APEX I-Compact UNCE NSORED do mudler (escolha do dono apos A/B medido:
 # decode 31-36 t/s @50K, prefill 594 t/s, VRAM 4,8-4,9 GB = 78-80%, probe de recuperacao ok), com a
 # tabela n-gram BF16 da casa via --ple-gguf (a IQ4_NL embutida dele e ignorada) e o mmproj BF16 de sempre.
-# IQ3_XXS (producao anterior) e Q3_K_XXS ficam so no HD externo (provados) como fallback.
+# IQ3_XXS (producao anterior) e Q3_K_XXS ficavam no HD externo como fallback — APAGADOS 19/dez/2026
+# (ordem do dono: APEX I-Compact e o quant; HD ficou so com Uncensored-APEX-I-Compact/ +
+#  ngram/Qwen4-35B-A3B-ngram-BF16.gguf + ngram/mmproj-Qwen4-35B-A3B-BF16.gguf +
+#  strata-expert-profile.bin + strata-pack-iq3xxs-nail/).
 # 17/dez/2026: LANE DE PRODUCAO do qwen4 no engine Strata upstream (Niko1221/Strata
 # 0.2.33, MIT), engine principal compilado da fonte (geometria q4_lite = Qwen4-35B-A3B,
 # CUDA sm_86, tests off) — nenhuma camada PolyStrata (sem BasinKV, sem requant de runtime).
@@ -18,8 +21,8 @@
 # CPU (strata-vision proprio, zero VRAM). Samplers imutaveis: flags do engine +
 # stripParams temperature/top_p no proxy (igual ao padrao ik). Max_tokens: teto vem do
 # cliente (OpenCode) — setParams max_tokens no fragment e o bypass se um dia precisar.
-# Rollback pro ik: _disabled/qwen4-35b-a3b-ik.yaml (+ pesos Q3_K_XXS shard1 no HD externo,
-# meta/how-to-run/README-qwen4-strata.md). Config viva do Strata em
+# Rollback pro ik: _disabled/qwen4-35b-a3b-ik.yaml — SEM pesos GSQ-RCO no HD desde 19/dez/2026
+# (apagados; ver epitafio em _retired/qwen4-35b-a3b-ik.yaml). Config viva do Strata em
 # ~/git/strata/terminal/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json.
 qwen4-35b-a3b:
   name: Qwen4 35B-A3B
