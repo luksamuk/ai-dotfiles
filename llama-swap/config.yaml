@@ -1485,6 +1485,79 @@ models:
       embedding_length: 2048
       quantization: Q8_0
       note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
+# Pack of Pups (Loyal AI; base Qwen4-35B-A3B) — 35B MoE ternario (3B ativos) + Engram 20.5B, 19/dez/2026
+# GGUF PTQ1_S do DogukanUrker (repack bit-exact do pack Loyal; PTQ1_S = PTQ1_0 128 trits base-3
+# + step 2-bit/4 pesos). Roda SO no fork PrismML-eng llama.cpp (commit 751851bfd + patch do repo):
+# ${prism2_llama_server}. Nao roda em vanilla/ik (PTQ1_S + hadamard explicit-post sao do patch).
+# 6GB (RTX 3050): 40/40 layers de experts na CPU (--n-cpu-moe 40), ctx 65536, KV q4_0; VRAM 4.9GB
+# (85%); Engram 4.5GB no SSD via --lazy-mode on -ot per_layer_token_embd=CPU.
+# Medido 19/dez: load 18s; prefill 258 t/s (2890 tok); decode 11.2-11.5 t/s (N=2).
+# O card (3060 12GB, n-cpu-moe 11, 262K) da 37 t/s decode / 300-430 prefill / 11.8GB VRAM.
+  pack-of-pups:
+    name: Pack of Pups 35B-A3B (PTQ1_S)
+    description: "Loyal AI's Pack of Pups — 35B ternary MoE on Qwen4-35B-A3B (40 layers x 256 experts, 9 active, plus 20.5B Engram). Bit-exact PTQ1_S GGUF repack; runs on the PrismML llama.cpp fork."
+    tags:
+      - tools
+      - think
+    cmd: |
+      ${prism2_llama_server} --port ${PORT}
+      -m ${models_dir}/pack-of-pups-ptq1s/pack-of-pups-PTQ1_S.gguf
+      -ngl 99
+      --n-cpu-moe 40
+      -c 65536
+      -fa on
+      --jinja
+      -np 1
+      --load-mode mmap
+      --lazy-mode on
+      -ot per_layer_token_embd=CPU
+      --cache-type-k q4_0
+      --cache-type-v q4_0
+      -b 2048
+      -ub 512
+      --temp 1.0
+      --top-p 0.95
+      --top-k 20
+      --min-p 0.0
+      --reasoning on
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          temperature: 1.0
+          top_p: 0.95
+    ttl: 0
+    health_check_timeout: 600
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 65536
+    metadata:
+      size: "17.13 GB (PTQ1_S: experts 32.2B ternary + Engram PTQ1_0 + Q8_0 attn/shared)"
+      context: 65536
+      vram_usage: "~4.9 GB VRAM @64K, n-cpu-moe 40 (medido 19/dez)"
+      source: "DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF (sha fa440f1d..., 17.131.740.704 bytes; repack bit-exact de LoyalAI/Pack-of-Pups; Apache-2.0)"
+      kv_cache: q4_0/q4_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: qwen4exp
+      parameters: 35000000000
+      active: 3000000000
+      embedding_length: 2048
+      context_length: 262144
+      quantization: PTQ1_S
+      note: 'NOVO 19/dez/2026. Nao roda em vanilla/ik: precisa do fork PrismML-eng llama.cpp (commit 751851bfd + patch runtime/pack-of-pups-ptq1s-prism.patch do repo do DogukanUrker) — binario prismml-eng-llama.cpp/build/bin/llama-server. No 6GB, --n-cpu-moe 40 (todos experts CPU) e ctx 65536 (KV q4_0 0.74GB): prefill 258 t/s, decode ~11.3 t/s; VRAM 4.9GB. Sem MTP/visao (o release Loyal nao tem). Samplers Loyal: temp 1.0/top_p 0.95/top_k 20/min_p 0. Nao validado ainda em benchmark de qualidade (o card do arquivo tambem nao rodou).'
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
