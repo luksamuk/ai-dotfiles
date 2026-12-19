@@ -954,7 +954,7 @@ models:
     description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
     cmd: |
       ${ik_llama_server} --port ${PORT}
-      --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Compact.gguf
+      --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Quality.gguf
       --jinja
       --parallel 1
       --ctx-size 262144
@@ -987,10 +987,10 @@ models:
       reranker: false
       context: 262144
     metadata:
-      size: '~7.4 GB'
+      size: '~10.5 GB'
       context: 262144
-      vram_usage: '~4.0 GB VRAM @262K, n-cpu-moe 26 (medido 05/dez)'
-      source: 'mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Compact, sha ce9b7b52 byte-provado local+HD 05/dez; base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)'
+      vram_usage: '~4.7 GB VRAM @262K, -cmoe (medido 19/dez, A/B)'
+      source: 'mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Quality, sha 7c4be2c2 byte-provado local 18/dez; base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)'
       kv_cache: q4_0/q4_0
       features:
         completion: true
@@ -1006,7 +1006,7 @@ models:
       active: 2500000000
       embedding_length: 2048
       context_length: 524288
-      quantization: APEX-I-Compact
+      quantization: APEX-I-Quality
       note: >-
         PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD;
         quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez
@@ -1021,6 +1021,11 @@ models:
         cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%:
         re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ +
         minicpm5-15b-a2.5b/ (DSpark 0.86 GB).
+        TROCA DE QUANT 18/dez (A/B mesmo binario build 5474, mesma cmd, prompt 3372 tok):
+        I-Compact 40.3 t/s decode / 568 t/s prefill / 4419 MiB VRAM / RAM 14.6G vs
+        I-Quality 32.2 t/s (-20%) / 442 t/s (-22%) / 4696 MiB / RAM 17.4G. I-Quality = 0 Q3:
+        experts Q6_K (blocos 1-4,23-27), Q5_K (5-9,18-22), IQ4_XS (10-17); Compact tinha 18/27
+        camadas em Q3_K. Escolhido pelo dono 18/dez: qualidade>velocidade, nada de Q3. sha 7c4be2c2.
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
