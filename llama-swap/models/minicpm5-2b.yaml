@@ -1,0 +1,77 @@
+# MiniCPM5-2B (OpenBMB) — GGUF oficial Q8_0; 19/dez/2026 (embaixador OpenBMB)
+# Dense 2B (42 camadas, GQA 16Q/2KV head_dim 128, ctx nativo 131072, vocab 130560)
+# arch llama (roda em vanilla/ik). Hybrid thinking (enable_thinking), tool calls.
+# Samplers do vendor: temp 1.0 / top_p 0.95 / min_p 0.
+minicpm5-2b:
+  name: MiniCPM5 2B
+  description: "OpenBMB MiniCPM5-2B (dense 2B) — on-device agent model for local assistants, coding agents, tool-use and reasoning; 131K context; hybrid thinking."
+  tags: [tools, think]
+  cmd: '${llama_server} --port ${PORT}
+
+    --model ${models_dir}/minicpm5-2b/MiniCPM5-2B-Q8_0.gguf
+
+    --jinja
+
+    --fit on
+
+    --fit-target 900
+
+    --fit-ctx ${small_model_min_ctx}
+
+    --ctx-size ${small_model_max_ctx}
+
+    --parallel 1
+
+    --temp 1.0
+
+    --top-p 0.95
+
+    --min-p 0
+
+    --repeat-penalty 1.05
+
+    --cache-type-k ${small_cache_k}
+
+    --cache-type-v ${small_cache_v}
+
+    --flash-attn on
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p
+    setParamsByID:
+      ${MODEL_ID}:
+        temperature: 1.0
+        top_p: 0.95
+  ttl: 60
+  capabilities:
+    in:
+    - text
+    out:
+    - text
+    tools: true
+    reranker: false
+    context: 131072
+  metadata:
+    size: ~2.68 GB (Q8_0)
+    context: 131072
+    vram_usage: '~4.9 GB VRAM @131K (85%), --fit-target 900 (medido 19/dez)'
+    source: openbmb/MiniCPM5-2B-GGUF (Q8_0, 2679710688) + DSpark BF16 652730240 disponivel
+    kv_cache: q8_0/q8_0
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: llama
+    parameters: 2000000000
+    context_length: 131072
+    embedding_length: 2048
+    quantization: Q8_0
+    note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'

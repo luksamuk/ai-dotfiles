@@ -1057,6 +1057,93 @@ models:
       context_length: 32768
       quantization: Q6_K
       note: 'Historia operacional: quirks provados na era stock 27/out valem por ser a mesma familia e o mesmo template - ASR pt impecavel em voz real de 45s com 2.2s e 77 t/s, NAO-thinking nas 3 condicoes, ASR via system prompt Perform ASR, ASR e QA ficam no idioma certo mas matematica pura pode responder em italiano, voz PT sai com sotaque EN do checkpoint (veredicto fechado, nao re-investigar), realtime nao proxeado pela swap. Smoke 05/dez do corpo heretico via swap: chat pt com par fatorial e fatoracao correto 3.4s, tools 4 de 4 com JSON limpo 1.0s, ASR pt real 133 palavras 2.6s, ping pt sane - bateria verde.'
+# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD: thinking/Q4_K_M 21.166.255.008 + mmproj-f16 1.119.575.840 + mmproj-4x 910.491.648 + DSpark Q4_K_M 237.004.800 (MATCH HF).
+# Engine: VANILLA llama.cpp (Strata nao suporta minicpm; ik sem projector minicpmv4_7).
+  minicpm-v-4.7-35b:
+    name: MiniCPM-V 4.7 35B-A3B
+    description: "OpenBMB MiniCPM-V 4.7 35B-A3B (backbone LM qwen35moe, confirmado no metadata) — GGUF OFICIAL openbmb thinking/: reasoning trace ON por default e desligavel via enable_thinking (diferente do NanoPlus aposentado, sempre-think). Multi-image, video, OCR com early token compression (LLaVA-UHD v4), 131K de contexto. Deploy VANILLA (a familia MiniCPM da casa e vanilla, como a lane ocr-1.0)."
+    tags:
+      - vis
+      - tools
+      - think
+    cmd: '${llama_server} --port ${PORT}
+
+      --model ${models_dir}/minicpm-v-4.7/thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf
+
+      --mmproj ${models_dir}/minicpm-v-4.7/mmproj-model-f16.gguf --no-mmproj-offload
+
+      --jinja
+
+      -ngl 999
+
+      -ot "ffn_(gate|up|down)_exps=CPU"
+
+      --ctx-size 131072
+
+      --parallel 1
+
+      --temp 0.7
+
+      --top-p 0.9
+
+      --top-k 100
+
+      --min-p ${default_min_p}
+
+      --repeat-penalty 1.05
+
+      --cache-type-k q4_0
+
+      --cache-type-v q4_0
+
+      --flash-attn on
+
+      -b 2048 -ub 1024
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        "minicpm-v-4.7-35b":
+          chat_template_kwargs:
+            enable_thinking: true
+          temperature: 0.7
+          top_p: 0.9
+    ttl: 0
+    health_check_timeout: 600
+    capabilities:
+      in:
+        - text
+        - image
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: "~21.17 GB (Q4_K_M-thinking) + 1.12 GB mmproj f16 (em RAM) + 0.24 GB dspark Q4_K_M (pendente de wiring)"
+      context: 131072
+      vram_usage: "~3.8 GB VRAM medidos (target+KV+buffers; bare 03/12); experts ~18G em page-cache mmap EVICTAVEL (RAM anon ~0)"
+      source: "openbmb/MiniCPM-V-4.7-35B-A3B-gguf (thinking/Q4_K_M + mmproj-model-f16) + openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf (dspark-Q4_K_M)"
+      kv_cache: "q4_0/q4_0"
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: qwen35moe
+      parameters: 35000000000
+      embedding_length: 2048
+      context_length: 131072
+      quantization: Q4_K_M
+      license: Apache-2.0 (openbmb)
+      note: 'CAPITULO 2 FECHADO (manha 03/dez/2026, passo 4): a primeira era a quant IsValorum APEX-I-NanoPlus (aposentada 21/nov: always-think, enable_thinking NAO desligava). O GGUF OFICIAL thinking/ resolve o think (trace ON, kwarg desliga de verdade). TRILHA DA MANHA (bare tests): (1) o ik carrega o LM (qwen35moe ok) mas o mtmd dele NAO conhece o projector minicpmv4_7 ("unknown projector type") — visao impossivel no ik ate o ikawrakow add upstream; (2) o -cmoe do ik PINNA os experts (18.43G pinned: aloca minutos e estoura RAM com desktop aberto; GGML_CUDA_NO_PINNED=1 existe mas o vanilla e melhor aqui); (3) no vanilla, o --fit ABORTA com -ot setado ("tensor_buft_overrides already set by user") — fit e -ot sao excludentes; (4) o draft dspark precisa ~2G VRAM e o fit nao mede o extra — por ora SEM DRAFT (o dspark-Q4_K_M esta no disco, pendente: calibrar -ngl manual com espaco pro draft, ou esperar o upstream dar fit+ot). DEPLOY VALIDADO (bare 03/12): health ok, gen 1s (page cache quente), VRAM 3764 MiB, resposta no reasoning (thinking/ com cap baixo de tokens: usar max_tokens generoso), experts em page cache evictavel (free -g: 22G buff/cache, zero pinned). O aviso do vanilla "--load-mode none para melhor performance" E IGNORADO deliberadamente: com 18G de experts, mmap page-cache evictavel vale mais que anon rapido. Samplers da era NanoPlus (0.7/0.9/1.05, min_p da casa). mmproj-4x (0.91 GB) no disco como opcao de detalhe fino (downsample 4x; default 16x). RESTORE: hf download openbmb/MiniCPM-V-4.7-35B-A3B-gguf "thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf" "mmproj-model-f16.gguf" "mmproj-model-f16-4x.gguf" --local-dir ~/.llama-models/minicpm-v-4.7/ + hf download openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf dspark-MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf REATIVADO 19/dez/2026 (embaixador OpenBMB): medido prefill 83 t/s, decode 17->29 t/s (quente), VRAM 4182-4477 MiB (72-77%). DSpark NAO CABE: KV do draft pede 1280 MiB CUDA @131K; a 64K falha (failed to allocate compute pp buffers); -ngld 0 idem. -t 20 pior (prefill 43.7, decode 16-18; fica o default 6 threads).'
 # -----------------------------------------------------------
 # MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
 # Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
@@ -1192,6 +1279,160 @@ models:
         I-Quality 32.2 t/s (-20%) / 442 t/s (-22%) / 4696 MiB / RAM 17.4G. I-Quality = 0 Q3:
         experts Q6_K (blocos 1-4,23-27), Q5_K (5-9,18-22), IQ4_XS (10-17); Compact tinha 18/27
         camadas em Q3_K. Escolhido pelo dono 18/dez: qualidade>velocidade, nada de Q3. sha 7c4be2c2.
+# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos Q8_0 restaurados: ~/.llama-models/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf (1153529216, HF MATCH)
+  minicpm5-1b:
+    name: MiniCPM5 1B
+    description: Dense 1B Transformer built for on-device deployment, designed for local assistants, coding agents, tool-use workflows, and hybrid reasoning.
+    cmd: '${llama_server} --port ${PORT}
+
+      --model ${models_dir}/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf
+
+      --jinja
+
+      --fit on
+
+      --fit-target ${vram_margin}
+
+      --fit-ctx ${small_model_min_ctx}
+
+      --ctx-size ${small_model_max_ctx}
+
+      --parallel 1
+
+      --temp 0.7
+
+      --top-p 0.95
+
+      --min-p 0.0
+
+      --repeat-penalty 1.05
+
+      --cache-type-k ${small_cache_k}
+
+      --cache-type-v ${small_cache_v}
+
+      --flash-attn on
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          chat_template_kwargs:
+            enable_thinking: false
+          temperature: 0.7
+          top_p: 0.95
+    ttl: 60
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: ~1.15 GB (Q8_0)
+      context: 131072
+      vram_usage: ~1.6 GB VRAM
+      source: openbmb/MiniCPM5-1B-GGUF (Q8_0)
+      note: 'vram detalhe: ~1.6GB (model + cache) Tool calling fixed (llama.cpp b9833+). Parser auto-detects via --jinja. NEVER use custom chat template.'
+      kv_cache: q8_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: llama
+      parameters: 1080632832
+      context_length: 131072
+      embedding_length: 1536
+      quantization: Q8_0
+# MiniCPM5-2B (OpenBMB) — GGUF oficial Q8_0; 19/dez/2026 (embaixador OpenBMB)
+# Dense 2B (42 camadas, GQA 16Q/2KV head_dim 128, ctx nativo 131072, vocab 130560)
+# arch llama (roda em vanilla/ik). Hybrid thinking (enable_thinking), tool calls.
+# Samplers do vendor: temp 1.0 / top_p 0.95 / min_p 0.
+  minicpm5-2b:
+    name: MiniCPM5 2B
+    description: "OpenBMB MiniCPM5-2B (dense 2B) — on-device agent model for local assistants, coding agents, tool-use and reasoning; 131K context; hybrid thinking."
+    tags:
+      - tools
+      - think
+    cmd: '${llama_server} --port ${PORT}
+
+      --model ${models_dir}/minicpm5-2b/MiniCPM5-2B-Q8_0.gguf
+
+      --jinja
+
+      --fit on
+
+      --fit-target 900
+
+      --fit-ctx ${small_model_min_ctx}
+
+      --ctx-size ${small_model_max_ctx}
+
+      --parallel 1
+
+      --temp 1.0
+
+      --top-p 0.95
+
+      --min-p 0
+
+      --repeat-penalty 1.05
+
+      --cache-type-k ${small_cache_k}
+
+      --cache-type-v ${small_cache_v}
+
+      --flash-attn on
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p
+      setParamsByID:
+        ${MODEL_ID}:
+          temperature: 1.0
+          top_p: 0.95
+    ttl: 60
+    capabilities:
+      in:
+        - text
+      out:
+        - text
+      tools: true
+      reranker: false
+      context: 131072
+    metadata:
+      size: ~2.68 GB (Q8_0)
+      context: 131072
+      vram_usage: '~4.9 GB VRAM @131K (85%), --fit-target 900 (medido 19/dez)'
+      source: openbmb/MiniCPM5-2B-GGUF (Q8_0, 2679710688) + DSpark BF16 652730240 disponivel
+      kv_cache: q8_0/q8_0
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      architecture: llama
+      parameters: 2000000000
+      context_length: 131072
+      embedding_length: 2048
+      quantization: Q8_0
+      note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
@@ -1412,7 +1653,7 @@ matrix:
     # MiniCPM-V 4.7 (out/2026): denso 1B (Q8_0, ~2.2GB VRAM) + MoE 35B-A3B (mix oficial, experts RAM)
     # PR #29416 (M-RoPE rope.section_order): cafe v0.76 (13/Out) mergeou; ik ainda sem
     # mcv1: minicpm-v-4.7-1b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/; o 35b (mcv35) fica
-    # mcv35: minicpm-v-4.7-35b  # APOSENTADO 21/nov/2026 (dono: "com honras") — GGUF isvalorum 13G deletado, fragment _disabled/; restore: re-download APEX-I-NanoPlus-V2.1 + mmproj Q8_0
+    mcv35: minicpm-v-4.7-35b  # REATIVADO 19/dez/2026 (embaixador OpenBMB)
     # lfm24: lfm2.5-24b-a2b  # APOSENTADO 24/nov/2026 (dono, "com honras" — 2ª aposentadoria; reativado 17/nov sem serventia recorrente) — fragment _disabled/, GGUF APEX-I-NanoPlus deletado (~7.6G); restore: fragment + re-download IsValorum/LFM2.5-24B-A2B-APEX-I-NanoPlus-GGUF (imatrix m9ter1a)
     # lfm24f: (deletado 17/nov — a -fast ik virou o default unico)
     # Novos donos da fleet pós-laguna (21/out 2026) — papéis do sprach
@@ -1559,7 +1800,7 @@ matrix:
   # Custo de eviction (modelos mais caros pra recarregar = prioridade pra ficar)
   evict_costs:
     # MiniCPM-V 4.7: barato de recarregar (1B 2.2GB GPU; 35B MoE ~11GB RAM, page cache)
-    # mcv35: 4  # aposentado 21/nov 2026
+    mcv35: 4  # reativado 19/dez/2026
     # b27: 4   # APOSENTADO 12/nov/2026 (dono) — GGUFs preservados em disco
     # saluki27: 5  # REMOVIDO 12/nov
     # tq3d: 2  # APOSENTADO 12/nov/2026 (dono) — restore no epitaph do fragment
