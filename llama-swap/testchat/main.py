@@ -627,9 +627,19 @@ def fetch_available_models():
             source = llamaswap.get("source", "")
             kv_cache = llamaswap.get("kv_cache", "")
             health_check_timeout = llamaswap.get("health_check_timeout", 0)
-            # Efforts declarados no fragment (metadata.reasoningEfforts — exposto
-            # canonicamente no meta.llamaswap desde 05/nov; convenção da casa).
-            reasoning_efforts = llamaswap.get("reasoningEfforts") or {}
+            # Efforts declarados no fragment. Formato NOVO (llama-swap v284, PR #1488):
+            # meta.llamaswap.reasoning.efforts (lista ordenada) e, no topo da entry,
+            # reasoning.supported_efforts. Formato LEGADO: metadata.reasoningEfforts
+            # (map nível -> valor no fio). Prefere o novo; cai no legado.
+            _new_efforts = (
+                (llamaswap.get("reasoning") or {}).get("efforts")
+                or (model.get("reasoning") or {}).get("supported_efforts")
+                or []
+            )
+            if _new_efforts:
+                reasoning_efforts = {str(lvl): str(lvl) for lvl in _new_efforts}
+            else:
+                reasoning_efforts = llamaswap.get("reasoningEfforts") or {}
 
             model_info = {
                 "id": model_id,
@@ -1032,7 +1042,7 @@ class StreamingChat:
             border_style="cyan"
         ))
         
-        # Etapa 2a: Seleção de effort (fragment declara metadata.reasoningEfforts).
+        # Etapa 2a: Seleção de effort (fragment declara reasoning_efforts; legado metadata.reasoningEfforts).
         # Mapa {nível: valor-no-fio}; valor None (ex: off: null) = não manda nada.
         # Wire canônico: `reasoning_effort` top-level no body (upstream llama.cpp;
         # probe nex-fast 05/nov mediu top-level ok também na lane ik).
@@ -1046,7 +1056,8 @@ class StreamingChat:
             for lvl, wire_val in efforts_map.items():
                 if not wire_val:
                     continue
-                effort_choices.append({"name": f"🧠 {lvl} (fio: {wire_val})", "value": lvl})
+                _label = f"🧠 {lvl}" if str(wire_val) == str(lvl) else f"🧠 {lvl} (fio: {wire_val})"
+                effort_choices.append({"name": _label, "value": lvl})
             try:
                 effort_pick = questionary.select(
                     "Reasoning effort?",

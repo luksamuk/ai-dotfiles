@@ -51,14 +51,22 @@ function deriveModelPatch(remote, modelID) {
     Number(m.context_window) || Number(m.meta?.llamaswap?.context) ||
     Number(m.context_length) || Number(m.max_input_tokens) || null
 
-  // Fleet-declared reasoning efforts (meta.llamaswap.reasoningEfforts maps
-  // menu level -> wire value). Verbatim passthrough: variant id = menu level,
-  // settings.reasoningEffort = wire value (serialized as top-level
-  // `reasoning_effort` on openai-compatible). No declaration -> no variants
-  // (opencode default free selection).
+  // Fleet reasoning efforts. NEW (llama-swap v284, PR #1488):
+  // meta.llamaswap.reasoning.efforts (ordered list) and/or top-level
+  // reasoning.supported_efforts. LEGACY: meta.llamaswap.reasoningEfforts map
+  // (menu level -> wire value). Variant id = level; settings.reasoningEffort =
+  // wire value (serialized as top-level `reasoning_effort` on openai-compatible).
+  // No declaration -> no variants (opencode default free selection).
+  const newEfforts =
+    (Array.isArray(ls.reasoning?.efforts) && ls.reasoning.efforts.length > 0 && ls.reasoning.efforts) ||
+    (Array.isArray(m.reasoning?.supported_efforts) && m.reasoning.supported_efforts.length > 0 && m.reasoning.supported_efforts) ||
+    null
   const re = ls.reasoningEfforts
-  const variants =
-    re && typeof re === "object" && !Array.isArray(re)
+  const variants = newEfforts
+    ? newEfforts
+        .filter((l) => typeof l === "string" && l)
+        .map((l) => ({ id: l, settings: { reasoningEffort: l } }))
+    : re && typeof re === "object" && !Array.isArray(re)
       ? Object.entries(re)
           .filter(([k, v]) => typeof k === "string" && k && typeof v === "string" && v)
           .map(([k, v]) => ({ id: k, settings: { reasoningEffort: v } }))
