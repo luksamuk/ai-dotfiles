@@ -7,8 +7,22 @@
 # Campos:
 #   model:   handle principal (novo default da frota)
 #   fallback: handle secundário — só usado se o primary não estiver na frota
+#   effort:   opcional — reasoning_effort enviado por request no enhance.
+#             Ausente = a chave NÃO vai no payload. Valor vai verbatim, sem
+#             validação (escada do template é de quem configura). Sufixo
+#             '#effort' inline (no --enhance-with ou no model: do próprio
+#             yaml) vence a chave e permite effort por candidato — ex.
+#             primary com effort e fallback limpo.
 #
 # Mudanças:
+#   2026-12-08 (2): par do diffuse trocado (dono): primary = qwen4-35b-a3b#xhigh
+#               (sufixo inline no model; lane ik, escada off/low/high/xhigh
+#               provada no fio), fallback = cyber-tiel-coder SEM effort.
+#               inkling-2-mini sai do diffuse (segue no h3).
+#   2026-12-08: chave `effort:` opcional na entrada diffuse (dono) — payload
+#               leva reasoning_effort só quando a chave existe; sufixo inline
+#               `#effort` no --enhance-with (ex. qwen4-35b-a3b#xhigh) vence a
+#               chave. Valor verbatim, escada é de quem configura.
 #   2026-10-05: default = ornith-1.5-35b-heretic (cafe 0.74 -cmoe, 200K ctx,
 #               RAM evictável). fallback = qwen3.6-35b-a3b-heretic (131K).
 #               ONYX (ornith-1.5-35b) desativado — GGUF deletado.
@@ -38,20 +52,19 @@
 #               unlisted roteava por id, agora nem isso). Probe medido 05/dez:
 #               cyber-tiel-coder cumpre prompt NSFW (17s, finish stop); inkling-2-mini
 #               SOFT-REFUSA no proprio texto (fallback = rede de disponibilidade).
+#   2026-12-18: cyber-tiel-coder e inkling-2-mini APOSENTADOS c/ honras (pesos fora do SSD,
+#               backup HD; _retired/). h3/ltx/musica: model -> qwen4-35b-a3b; fallbacks e
+#               diffuse fallback -> minicpm5-15b-a2.5b (dono).
 diffuse:
-  model: cyber-tiel-coder
-  fallback: inkling-2-mini
-  # seleção de LoRA (F1, 20/out/2026): llm = rerank ColBERT + LLM escolhe (histórico);
-  # decision = modelo de decisão via /v1/systemone (d1-2b validado 27/out: recall@3
-  # 100%, 6/6 casos OK, 0 falsos no controle — IDENTICO ao d1-3b no mesmo harness).
-  # Override por CLI: --lora-selector/--decision-model/--decision-threshold/--decision-max
-  lora_selector: decision
-  decision_model: d1-2b
-  decision_threshold: 0.5
-  decision_max: 2           # 25/out: teto 2 (pedido do user) — 4 empilhados derreteram o render
+  model: qwen4-35b-a3b#xhigh
+  fallback: minicpm5-15b-a2.5b
+  # 09/dez/2026: seleção de LoRA APOSENTADA (dono: seleção manual por tag
+  # <lora:...>; rerank ColBERT e decision d1-2b fora do default do generate).
+  # Reativar quando quiser: --lora-selector llm|decision na CLI, DIFFUSE_LORA_SELECTOR
+  # no env, ou re-adicionar lora_selector (+ decision_*) nesta chave.
 h3:
-  model: cyber-tiel-coder
-  fallback: inkling-2-mini
+  model: qwen4-35b-a3b
+  fallback: minicpm5-15b-a2.5b
   # 21/out/2026: seleção de LoRA herdada do diffuse (mesmo schema e mesmos valores).
   # Medido no harness do H3 (14 casos, catálogo de 18): decision d1-3b = recall@4 100%,
   # 3/3 negativos limpos, 0,7s. llm (heretic) = 77%, 1 falso positivo, 14,7s.
@@ -62,11 +75,11 @@ h3:
   decision_max: 3          # 22/out: teto 3 (pedido do user); turbo conta separado
   lora_selector: decision   # llm | decision — espelha a chave do diffuse. decision: o LLM so escreve o prompt
 ltx:
-  model: cyber-tiel-coder
-  fallback: cyber-tiel-coder
+  model: qwen4-35b-a3b
+  fallback: minicpm5-15b-a2.5b
 musica:
-  model: cyber-tiel-coder
-  fallback: cyber-tiel-coder
+  model: qwen4-35b-a3b
+  fallback: minicpm5-15b-a2.5b
   # 30/out/2026: musica entra na frota de enhance (wrapper do ai-dotfiles/musica).
   # O LLM so reescreve a LEgendA (structured caption); lyrics são contexto
   # somente-leitura. Params de console (bpm p/ ace_step) ficam com o decision:
