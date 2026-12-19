@@ -13,7 +13,8 @@
 >
 > Os arquivos deste diretório (`claude-local`, `settings.json`, este README)
 > ficam no repositório **apenas como registro histórico** do que era usado.
-> Nada aqui está instalado. **Não reinstalar.**
+> Nada aqui está instalado. A recomendação de uso está retirada: **não
+> instalar, não rodar.**
 
 ## Posição histórica (17/nov/2026 — superada pelo aviso acima): uso SOMENTE via `claude-local`
 
@@ -22,8 +23,8 @@ proxy, conexões de AI Lab) e injeta no prompt sem consentimento, com
 direcionamento específico a usuários chineses. A posição histórica deste
 documento era "NÃO USE, recuso-me".
 
-Posição atual: uso condicional com o wrapper `claude-local` (espelhado aqui),
-que desliga TUDO o que aceita env:
+Posição da época (histórica, revogada): uso condicional com o wrapper
+`claude-local` (espelhado aqui), que desligava TUDO o que aceita env:
 
 - `ANTHROPIC_BASE_URL` → Ollama (:11434) ou llama-swap (:12434); nada sai pra
   api.anthropic.com
