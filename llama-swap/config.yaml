@@ -1,179 +1,61 @@
-# llama-swap configuration for RTX 3050 Laptop (6GB VRAM)
-# Configuração otimizada para uso com --fit automático + attn_rot (KV cache quantizado)
-# Dual binary: llama.cpp for dense models, ik_llama.cpp for MoE models (pinned memory, better expert offload)
-#
-# Repositório: ~/git/ai-dotfiles/llama-swap/
-# Modelos: ~/.llama-models/
-# Requer: llama-swap v212+ (Prometheus metrics, SIGHUP reload, reasoning UI, race fix, zstd captures)
-# Requer: llama.cpp build b9563+ (mtmd audio/TTS/video, 6 audio preprocessors: whisper/conformer/granite_speech/gemma4a/gemma4ua/qwen3a, LFM2.5 reasoning fix, Gemma4 MTP, Granite4 Vision, KV cache optimizations)
-# Requer: ik_llama.cpp v4566+ (bf16 graph reduce fix, threads-mtmd, mtmd checkpoint save/restore)
-# Requer: cafe-llama.cpp (fork quimmedes/Ark) — Turbo KV (turbo2/3/4) para contexto longo
-#   (>131K) em MoE, MoE offload (-hmoe pinned RAM / -ssd streaming do NVMe), safetensors
-#   nativo. Substituiu o beellama.cpp (removido Set/2026); upstream já tinha removido o
-#   TurboQuant/TCQ original em v0.4.0 (renomeado KVarN).
-#
-# OTIMIZAÇÕES ik_llama.cpp (modelos MoE e dense offloaded):
-#   --k-cache-hadamard / --v-cache-hadamard (-khad/-vhad): Hadamard transform no K/V cache
-#     antes da quantização → qualidade muito mais próxima do f16 com cache q4_0/q8_0.
-#     Especialmente útil em 6GB VRAM onde q4_0 é necessário para contexto longo.
-#   --flash-attn auto: desliga FA automaticamente em contextos curtos (economia em MoE offloaded)
-#   --defer-experts: defere mmap de experts no Linux → carregamento mais rápido de modelos MoE
-
-# Schema para validação (VS Code)
-
 healthCheckTimeout: 300
 logLevel: info
-logTimeFormat: "rfc3339"
-logToStdout: "proxy"
-captureBuffer: 200  # REV 16/12 (dono): captures voltam p/ análise (era 0 desde 31/10). In-memory apenas; disco continua sem store.persistCaptures
+logTimeFormat: rfc3339
+logToStdout: proxy
+captureBuffer: 200
 startPort: 10001
 sendLoadingState: false
-# Aliases (ex.: claude-sonnet-5 -> cyber-tiel-coder) ficam fora da listagem:
-# o Desktop 3P traz a lista fixa via inferenceModels, e o claude-local filtra claude-* mesmo.
 includeAliasesInList: false
 globalTTL: 0
-
-# Macros reutilizáveis
 macros:
-  "models_dir": "${env.HOME}/.llama-models"
-  "media_path": "${env.HOME}/testfiles/vision"
-  "templates_dir": "${env.HOME}/git/ai-dotfiles/llama-swap/templates"
-  "ik_logs": "${env.HOME}/.local/state/ik-engine"
-  # Strata upstream (Niko1221/Strata, MIT) — build local seletivo 16/dez (engine principal, CUDA sm_86)
-  "strata_py": "${env.HOME}/git/strata/.venv/bin/python"
-  "strata_dir": "${env.HOME}/git/strata/terminal"
-  # Julia-2 (SupersonicLabs decision) — wrapper HTTP proprio; venv Wan2GP (torch cu128), sem venv novo
-  "julia2_py": "${env.HOME}/git/Wan2GP/.venv/bin/python"
-  "julia2_server": "${env.HOME}/git/ai-dotfiles/llama-swap/julia2_lane.py"
-
-  # Caminho para o llama-server compilado com CUDA (--fit disponível)
-  # Build local em ~/git/llama.cpp/build/bin/llama-server
-  "llama_server": "${env.HOME}/git/llama.cpp/build/bin/llama-server"
-    # Build local em ~/git/ik_llama.cpp/build/bin/llama-server
-  "ik_llama_server": "${env.HOME}/git/ik_llama.cpp/build/bin/llama-server"
-  "polystrata_py": "${env.HOME}/git/polystrata/terminal/.venv/bin/python"
-  "polystrata_dir": "${env.HOME}/git/polystrata/terminal"
-
-  # ik_llama.cpp fork do kassane (branch k2-horizon) — suporte a arquitetura k2-horizon
-  # Build local em ~/git/kassane-ik_llama.cpp/build/bin/llama-server
-  "ik2_llama_server": "${env.HOME}/git/kassane-ik_llama.cpp/build/bin/llama-server"
-
-  # Fork do fabricante KRAFTON removido 24/nov/2026 — ik_llama.cpp main traz o arch
-  # raon1nano nativo (PR #2903 + fixes #2962/#2799/#2804/#2763) e é o backend do raon-1-nano.
-  # Clone deletado; se precisar de novo: git clone -b raon-1-nano-preview https://github.com/krafton-ai/llama.cpp
-
-  # bee_server REMOVIDO Sep 20 2026 — fork beellama.cpp deletado; cafe-llama.cpp
-  # (turbo4 KV + hmoe/ssd MoE offload) cobre esse papel daqui em diante (user decision)
-
-  # Caminho para o llama-server do fork cafe-llama.cpp (quimmedes/Ark)
-  # Turbo KV cache (turbo2/3/4, FA-fused), safetensors nativo, -hmoe/-ssd MoE offload
-  # Único backend que carrega qwen35moe @262K ctx na RTX 3050 6GB (turbo4 KV)
-  # Build local em ~/git/cafe-llama.cpp/build/bin/llama-server (commit 0fbc13f, set/2026)
-  "cafe_server": "${env.HOME}/git/cafe-llama.cpp/build/bin/llama-server"
-
-  # Caminho para o sd-server do stable-diffusion.cpp (Anima — 30/10/2026)
-  # OpenAI-compatible /v1/images/generations; arch anima nativa no build
-  # Build local em ~/git/stable-diffusion.cpp/build/bin/sd-server
-  "sd_server": "${env.HOME}/git/stable-diffusion.cpp/build/bin/sd-server"
-
-  # Caminho para o llama-server do fork PrismML (Bonsai-2 ternary, runtime Hadamard)
-  # Binário prebuilt em ~/git/prism-llama.cpp/llama-prism-b10685-7dffb15/
-  "prism_llama_server": "${env.HOME}/git/prism-llama.cpp/llama-prism-b10685-7dffb15/llama-server"
-
-  # Caminho para o llama-server do fork guideboardlabs (sensenova_loop + mHC fundido)
-  # Build VULKAN (o fork implementa ggml_mhc_route/merge em CPU e Vulkan — sem CUDA);
-  # NVIDIA serve via Vulkan igualmente. Upstream ggml-org ainda SEM o arch (PR pendente).
-  "prism2_llama_server": "${env.HOME}/git/prismml-eng-llama.cpp/build/bin/llama-server"
-  # Build CUDA em ~/projects/ai/sensenova-loop-fork/build/bin/llama-server (17/nov/2026).
-  # Lanes sensenova sao CPU-only: cmd manda CUDA_VISIBLE_DEVICES= (vazio) — o binario
-  # GGML_CUDA nunca inicia contexto e nao toca a GPU. Fork: mission-deny/GuideboardLabs.
-  "sensenova_server": "${env.HOME}/projects/ai/sensenova-loop-fork/build/bin/llama-server"
-
-  # Caminho para o llama-server do runtime COMUNITARIO com visao (sensenova_loop via
-  # classe qwen35 + mHC + patches notfakerv/annelo: clover PR 31306 + native, base ff0d396e3)
-  # Build CUDA; o mmproj ride a maquinaria qwen3vl do upstream. Visao verificada 31/out.
-  "sensenova_vision_server": "${env.HOME}/git/llama.cpp-sn-vision/build/bin/llama-server"
-  # Caminho para o vLLM (installed in ~/.vllm venv)
-  "vllm_bin": "${env.HOME}/.vllm/bin/vllm"
-
-  # ===========================================
-  # PARÂMETROS DE INFERÊNCIA (baseados no Unsloth)
-  # ===========================================
-  # Qwen3.5: temp 0.6-0.7, top_p 0.8-0.9, top_k 20-40
-
-  # Gemma: temp 0.7, top_p 0.9
-  # Referência: https://unsloth.ai/docs/models/qwen3.5
-  # ===========================================
-  # Parâmetros padrão (uso geral)
-  "default_temp": "0.7"
-  "default_top_p": "0.9"
-  "default_top_k": "20"
-  "default_min_p": "0.01"
-  "default_repeat_penalty": "1.05"
-
-  # Parâmetros para código/tool-calling (mais determinístico)
-  "code_temp": "0.6"
-  "code_top_p": "0.85"
-  "code_top_k": "40"
-  "code_min_p": "0.02"
-  "code_repeat_penalty": "1.05"
-
-  # Parâmetros para thinking/reasoning
-  "think_temp": "0.6"
-  "think_top_p": "0.9"
-  "think_top_k": "20"
-  "think_min_p": "0.0"
-  "think_repeat_penalty": "1.0"
-
-  # Qwen3.8-27B samplers removed Aug 2026 — model disabled
-  # Contexto para modelos pequenos (cabem inteiros na VRAM)
-  # fit-ctx: mínimo garantido, ctx-size: máximo teto
-  "small_model_min_ctx": "65536"   # 64K mínimo (tool-calling/agentes)
-  "small_model_max_ctx": "131072"  # 128K máximo
-  # Contexto para completion models (sem agente, sem tool-calling)
-  "completion_ctx": "32768"      # 32K — code completion não precisa de mais
-  # Contexto para modelos grandes (requerem offload)
-  "large_model_min_ctx": "65536"   # 64K mínimo (tool-calling/agentes)
-  "large_model_max_ctx": "131072"  # 128K máximo
-  # Margem de segurança para VRAM (MiB) - usada pelo --fit-target
-  "vram_margin": "512"
-
-  # ===========================================
-  # KV CACHE QUANTIZADO + ATTN_ROT
-  # ===========================================
-  # attn_rot é ativado AUTOMATICAMENTE quando o cache é quantizado
-  # (q4_0/q8_0) e n_embd_head % 64 == 0
-  # Reduz degradação de velocidade em contextos longos (~37% → ~10%)
-  # NOTA: Gemma4 iSWA attn_rot bug FIXED (commit 4eb19514d, b8815+). q4_0 cache works now!
-  # ===========================================
-  #
-  # Compatibilidade attn_rot por modelo:
-  #   Qwen3.5-4B/9B   ✅ head_k=256 (256%64==0)
-  #   Qwen3-14B        ✅ head_k=128 (128%64==0)
-  #   Qwen3.6-35B-A3B  ✅ head_k=128
-    #   Nemotron-3-Nano  ✅ head_k=128 (REMOVED — poor quality)
-  #   Nemotron-Omni-30B ✅ head_k=128 (NOT added — ik_llama lacks nemotron_h_moe arch, NOT i-quants. ik_llama supports IQ2_XXS/IQ3_XXS/IQ4_XS natively)
-  #   Gemma-4 E2B/E4B  ✅ head_k=256, iSWA attn_rot fixed (b8815+)
-  #   Gemma-4 26B-MoE  ✅ head_k=256, iSWA attn_rot fixed (b8815+)
-  #   LFM2.5-1.2B       ✅ head_k=64 (64%64==0) — dense hybrid
-  #   LFM2-24B-A2B     ✅ head_k=128 (128%64==0) — MoE hybrid
-  #   LFM2.5-VL-450M   ❌ vision model, manter f16
-  #
-  # Tipos de cache:
-  #   q8_0: ~47% economia vs f16, perda mínima
-  #   q4_0: ~72% economia vs f16, mais compressão
-  #
-  # Escolha: modelos pequenos (fit VRAM) usam q8_0 (saldo perf/mem)
-  #          modelos grandes (offload) usam q4_0 (maximizar contexto)
-  "small_cache_k": "q8_0"
-  "small_cache_v": "q8_0"
-  "large_cache_k": "q4_0"
-  "large_cache_v": "q4_0"
-  "gemma_cache_k": "q4_0"
-  "gemma_cache_v": "q4_0"
+  models_dir: ${env.HOME}/.llama-models
+  media_path: ${env.HOME}/testfiles/vision
+  templates_dir: ${env.HOME}/git/ai-dotfiles/llama-swap/templates
+  ik_logs: ${env.HOME}/.local/state/ik-engine
+  strata_py: ${env.HOME}/git/strata/.venv/bin/python
+  strata_dir: ${env.HOME}/git/strata/terminal
+  julia2_py: ${env.HOME}/git/Wan2GP/.venv/bin/python
+  julia2_server: ${env.HOME}/git/ai-dotfiles/llama-swap/julia2_lane.py
+  llama_server: ${env.HOME}/git/llama.cpp/build/bin/llama-server
+  ik_llama_server: ${env.HOME}/git/ik_llama.cpp/build/bin/llama-server
+  polystrata_py: ${env.HOME}/git/polystrata/terminal/.venv/bin/python
+  polystrata_dir: ${env.HOME}/git/polystrata/terminal
+  ik2_llama_server: ${env.HOME}/git/kassane-ik_llama.cpp/build/bin/llama-server
+  cafe_server: ${env.HOME}/git/cafe-llama.cpp/build/bin/llama-server
+  sd_server: ${env.HOME}/git/stable-diffusion.cpp/build/bin/sd-server
+  prism_llama_server: ${env.HOME}/git/prism-llama.cpp/llama-prism-b10685-7dffb15/llama-server
+  prism2_llama_server: ${env.HOME}/git/prismml-eng-llama.cpp/build/bin/llama-server
+  sensenova_server: ${env.HOME}/projects/ai/sensenova-loop-fork/build/bin/llama-server
+  sensenova_vision_server: ${env.HOME}/git/llama.cpp-sn-vision/build/bin/llama-server
+  vllm_bin: ${env.HOME}/.vllm/bin/vllm
+  default_temp: '0.7'
+  default_top_p: '0.9'
+  default_top_k: '20'
+  default_min_p: '0.01'
+  default_repeat_penalty: '1.05'
+  code_temp: '0.6'
+  code_top_p: '0.85'
+  code_top_k: '40'
+  code_min_p: '0.02'
+  code_repeat_penalty: '1.05'
+  think_temp: '0.6'
+  think_top_p: '0.9'
+  think_top_k: '20'
+  think_min_p: '0.0'
+  think_repeat_penalty: '1.0'
+  small_model_min_ctx: '65536'
+  small_model_max_ctx: '131072'
+  completion_ctx: '32768'
+  large_model_min_ctx: '65536'
+  large_model_max_ctx: '131072'
+  vram_margin: '512'
+  small_cache_k: q8_0
+  small_cache_v: q8_0
+  large_cache_k: q4_0
+  large_cache_v: q4_0
+  gemma_cache_k: q4_0
+  gemma_cache_v: q4_0
 models:
-# APOSENTADO COM HONRAS 25/nov/2026 (dono) — pesos deletados; lane unlisted, fragment + receita intactos.
-# Motivo: decisão do dono (sem retorno no uso). Restaurar = re-download do GGUF (KRAFTON/Raon-1-nano-gguf) + remover 'unlisted: true'.
   raon-1-nano:
     name: Raon-1 nano
     description: KRAFTON's Raon-1 nano is a dense conversational model with 1.5B effective parameters (3.1B counting the per-layer embedding table) and a 262,144-token context window, built for faithful Korean and English chat. Designed for assistant work, it keeps conversational context and calls tools natively.
@@ -211,16 +93,16 @@ models:
     unlisted: true
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 262144
     metadata:
       size: ~2.08 GB (Q4_K_M)
       context: 262144
-      vram_usage: '~4.4 GB VRAM'
+      vram_usage: ~4.4 GB VRAM
       source: KRAFTON/Raon-1-nano-gguf (GGUF oficial do vendor, Q4_K_M non-MTP, sha256 verificado vs SHA256SUMS 24/nov/2026); backend ik_llama.cpp main a3d748c9 (arch raon1nano nativa, PR
       kv_cache: f16
       features:
@@ -238,32 +120,12 @@ models:
       embedding_length: 1536
       quantization: Q4_K_M
       note: 'Arch raon1nano (KRAFTON Raon-1): dense "MoE-to-dense" — 3.1B total (1.5B efetivo; a diferença é a tabela de per-layer embedding 256d do vocab 259.840). Hibrido: 18 layers Raon Delta Attention (gated delta-rule, estado fixo — família DeltaNet) + 6 Gated MLA layers (kv_lora_rank 512, ~7 KiB/token total). Raon-mHC 4 streams, NoPE, tied embeddings. Backend ik_llama.cpp main 894f64ed (24/nov, com #2977/#2979/#2982/#2984) (arch raon1nano nativa: PR #2903, fix CUDA/MTP #2962, MLA opts #2799/#2804, SiTU fundido #2763). mainline e café NÃO têm o arch (PR comunitário #31107 fechado sem merge). MTP suportado pelo ik — house decision segue: non-MTP primeiro, A/B de MTP (GGUF _MTP) pendente de go do dono. Migrado do fork krafton (raon-1-nano-preview b1-4d72ff0) em 24/nov/2026. Smoke ik 24/nov: load OK @262144 ctx, VRAM 4453 MiB; prefill 1888 t/s @4434 tok; decode 78.1 t/s; TTFT 0.15s warm; tool calling OK via swap (get_weather, finish=tool_calls); VRAM +~500MiB vs fork (3937→4453). _sampling vendor (card "Sampling parameters"): thinking é DEFAULT e desabilitar não é recomendado — plain handle pins enable_thinking true, [handle-think-EXTINTO 12/nov/2026] fica como alias compatível com os mesmos pins. General: temp 0.1 + presence_penalty 1.5; Agentic/code: temp 1.0 + pp 0 (não há terceiro handle por política da frota — quem usa agentic sobrescreve no cliente). _Smoke 11/nov/2026 (swap, fork krafton-llama.cpp b1-4d72ff0, shallow clone raon-1-nano-preview): 77.5 t/s decode (swap timings @ctx 262144, Q4_K_M ngl 99), prompt 674 t/s; VRAM 3937/6144 MiB (64%) com o residido carregado no ctx total — sobra ~2.2GB. Tool calling OK no 1º request (finish=tool_calls, get_weather com city correto). Reasoning: template emite thinking por default; reasoning_content presente nos 3 smokes. CLI CPU-only: 29.6 t/s. GGUF header: arch raon1nano, ctx 262144, pre=raon, NFC. MTP vendor existe (variante _MTP dos GGUF, nextn fork commit 11/nov) —      Snake 1-shot via Pi (11/nov/2026, prompt idêntico pro spark, sem ciclo externo de bugfix): entregou 2 arquivos em ~50s (effort medium), mas o HTML quebra no PARSE (ternário do keydown sem valor final) e o draw multiplica cell 2x (snake em pixels xcell) → tela preta, jogo inoperante. Autorevisão: zero — velocidade sem verificação. A/B de speedup pendente de go do dono. V2 (bug report externo): consertou o parse (if/else) + as unidades do draw (part.x direto); Parse OK — MAS o jogo ficou turn-based: move() só roda em keydown/click, sem setInterval/rAF, speed decorativo. Gameplay v2 pendente do dono.'
-# -----------------------------------------------------------
-# APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, pesos
-# deletados (S5-nano-heretic.IQ4_XS 2.45 GB + mmproj F16 0.63 GB).
-# Restore: hf download mradermacher/S5-nano-heretic-GGUF (sources em
-# metadata.source) + remover unlisted + descomentar s5h no footer.
-# NOTE: NAO re-rodar fix_gguf_blockcount no re-download (MTP nextn) — ver
-# atencao no note abaixo.
-# -----------------------------------------------------------
-# -------------------------------------------------
-# S5-NANO-HERETIC — vanilla llama.cpp
-# O GGUF heretic novo (converter com pares mesclados) SO carrega no vanilla:
-# commit upstream 3ba1ce0e2 (12/nov, "qwen3.5: merge tensors on convert also").
-# O ik rejeita (loader sem o mapa de pares mesclados; so o rebase do fork resolve).
-# O A/B ik-vs-vanilla do 08/nov (+80% decode) vale pro GGUF antigo-layout.
-# Maritaca S5-nano: dense 4.2B, arch qwen35 (GDN), PT-BR nativo, Apache-2.0.
-# Heretic v1.2.0 p-e-w via rodrigomt (patch pros arcos hibridos): KL 0.0408.
-# ATENCAO: block_count do GGUF = 33 POR CAUSA DO MTP (nextn preservado, 4
-# tensores, nextn_predict_layers=1) — NAO re-rodar fix_gguf_blockcount (o
-# patch p/ 32 quebra o array recurrent_layers em 33 vs 32).
-# -------------------------------------------------
   s5-nano-heretic:
     unlisted: true
     name: S5-nano Heretic
-    description: "Maritaca AI's S5-nano is a dense 4.2B Portuguese-first multimodal model on the Qwen3.5 hybrid backbone. The rodrigomt heretic ablation removes refusal behavior with ultra-low drift while keeping vision and tool support intact."
+    description: Maritaca AI's S5-nano is a dense 4.2B Portuguese-first multimodal model on the Qwen3.5 hybrid backbone. The rodrigomt heretic ablation removes refusal behavior with ultra-low drift while keeping vision and tool support intact.
     tags:
-      - think
+    - think
     cmd: '${llama_server} --port ${PORT}
 
       --model ${models_dir}/s5-nano-heretic/S5-nano-heretic.IQ4_XS.gguf
@@ -305,20 +167,20 @@ models:
     health_check_timeout: 300
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
     metadata:
-      size: '~3.1 GB (IQ4_XS 2.45 + mmproj 0.63 na RAM)'
+      size: ~3.1 GB (IQ4_XS 2.45 + mmproj 0.63 na RAM)
       context: 131072
       backend: 'vanilla llama.cpp (ik aguarda rebase: loader de pares mesclados [32102, 12/nov] nao saiu no fork; ik rejeita o GGUF novo-convercao. O A/B ik-canonical do 08/nov aplicou-se ao GGUF antigo-layout)'
       kv_cache: q4_0/q4_0
-      vram_usage: '~3.2 GB VRAM + ~9 GB RAM (KV q4_0 @131K host + mmproj)'
-      source: 'mradermacher/S5-nano-heretic-GGUF (IQ4_XS + mmproj-f16 do proprio heretic; base rodrigomt/S5-nano-heretic de maritaca-ai/S5-nano, Apache-2.0)'
+      vram_usage: ~3.2 GB VRAM + ~9 GB RAM (KV q4_0 @131K host + mmproj)
+      source: mradermacher/S5-nano-heretic-GGUF (IQ4_XS + mmproj-f16 do proprio heretic; base rodrigomt/S5-nano-heretic de maritaca-ai/S5-nano, Apache-2.0)
       features:
         completion: true
         tools: true
@@ -335,26 +197,6 @@ models:
       quantization: IQ4_XS
       license: apache-2.0
       note: 'RESTAURAÇÃO 30/nov (dono) — o pack heretic saiu ontem (rodrigomt 21/nov + mradermacher 29/nov: ladder estática com mmproj próprio; a ladder i1 ainda não pousou). Ablação: recusa 99/100 -> 0/100, visão/MTP/linear-attention byte-idênticos (705/738 tensores). História: lane oficial aposentada 11/nov com honras; os A/B ik-vs-vanilla de 08/nov (+80% decode) aplicam-se ao GGUF de layout antigo — para o GGUF heretic-novo o motor servível HOJE é o vanilla (prova de carga direta: modelo + mmproj up em segundos). Backend ik volta ao A/B quando o fork absorver o loader de pares mesclados. ATENCAO dupla: (1) block_count do GGUF = 33 POR CAUSA DO MTP (nextn preservado, 4 tensores, nextn_predict_layers=1) — NAO re-rodar fix_gguf_blockcount (o patch p/ 32 quebra o array recurrent_layers); (2) ik rejeita o novo layout: check_tensor_dims attn_qkv.weight not found ate o fork rebasar. vram_usage a medir no boot.'
-# -----------------------------------------------------------
-# APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, peso
-# deletado (Nanbeige4.2-3B-Q4_K_M 2.40 GB).
-# Restore: hf download owao/Nanbeige4.2-3B-GGUF (source em metadata.source) +
-# remover unlisted + descomentar nb42 no footer.
-# -----------------------------------------------------------
-# -------------------------------------------------
-# NANBEIGE4.2-3B — ik_llama.cpp (KV por camada lógica do loop 22x2=44 efetivas)
-# Nanbeige 4.2-3B: looped transformer 3B (262K nativo), Apache-2.0, vendor card:
-# LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT 82.8 (TUDO thinking-mode).
-# Fragment forjado do zero 30/nov (o antigo morreu no smoke pendente).
-# Motor: ik (#2590, KV por camada LÓGICA). KV q4_0 @131K ~6.6GB na RAM via -nkvo;
-# modelo 2.4GB inteiro na GPU. Template 7961B: SEM kwarg reasoning_effort
-# (decreto: sem reasoningEfforts/sem budget dial) + enable_thinking pin TRUE.
-# Tools: card recomenda tool_call_format xml (kwarg pinado) + O FLAG
-# --parallel-tool-calls no cmd conserta o vazamento de multi-chamadas (30/nov).
-# Samplers = quickstart do card (0.6/0.95/0.20; cenário agentic do card = 1.0).
-# YaRN >262K: org diz nao avaliado. Fase 2 experimental: DSpark drafter do
-# vendor (safetensors, precisa conversor) + shared-KV 2dsd da comunidade (16/nov).
-# -------------------------------------------------
   nanbeige4.2-3b:
     unlisted: true
     name: Nanbeige 4.2 3B
@@ -414,16 +256,16 @@ models:
     health_check_timeout: 300
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
     metadata:
-      size: '~2.4 GB (Q4_K_M)'
+      size: ~2.4 GB (Q4_K_M)
       context: 131072
-      vram_usage: '~2.4 GB VRAM + ~6.6 GB RAM (KV q4_0 @131K via -nkvo)'
+      vram_usage: ~2.4 GB VRAM + ~6.6 GB RAM (KV q4_0 @131K via -nkvo)
       source: owao/Nanbeige4.2-3B-GGUF (Q4_K_M; ladder IQ4_XS 2.24 / IQ4_NL 2.34 na fonte p/ A/B)
       kv_cache: q4_0/q4_0
       features:
@@ -440,19 +282,19 @@ models:
       context_length: 262144
       embedding_length: 3072
       quantization: Q4_K_M
-      note: "FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). TEMPLATE 30/nov (noite): nanbeige-chat-template.jinja ganhou merge de system tardio pro header (o fio do Claude Code 2.1.332 manda env-context como role system dentro de messages; antes: raise na 83; agora: mesclado — commit ai-dotfiles 90b6398). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor. DIAGNOSTICO DE IDENTIDADE 30/nov/noite (3 condicoes, medido): com SYSTEM PROMPT na frente o modelo obedece a persona e responde identidade em uma linha (Sou Nanbeige 4.2, assistente da frota — adotou a persona da casa); sem system, o think tende a girar no bloco de tools e comer o budget (content vazio, fin=length) — a casa da receita: testchat SEMPRE com system prompt da casa. BUG NOVO ENCONTRADO (ik): request em STREAMING com array de tools VAZIO segfaulta o ik llama-server (crash 02:55, dump httplib/pool no journal, upstream exited unexpectedly) — no testchat, mandar o campo tools SEMPRE populado ou omitir o campo inteiro."
+      note: 'FORJADO DO ZERO 30/nov (pedido do dono) — re-deploy apos o 21/out. História: 15/out migrou p/ ik @131K: o cap de 65K era VRAM; o @131K = KV-RAM; pendente desde entao: smoke duplo + needle @131K (concluido hoje: needle de 46.9K plantada no meio ACHOU o marcador, prefill 648 t/s). Cards do vendor: LCB-v6 72.5 / HumanEval 98.8 / GPQA-d 87.4 / HMMT-Feb 82.8, todos thinking-mode. NOVO DESDE 21/out: NADA no arch (0 commits ik/vanilla): upstream JÁ tinha (#25994, 27/jul); toys experimentais: DSpark drafter do vendor (safetensors, sem convert) + 2dsd shared-KV/DFlash2 (16/nov, ninguem testou). LoopSplit/mHC-depth/n-gram-concat no modeling = caminho da 4.5 (treino em curso). TOOLS 30/nov: chamada SOLTEIRA parseava sempre; bloco de MULTI-chamada no wrapper de call vaza cru no content (dialecto XML multi-invoke que o autoparser generico do ik nao conhece — nao existe parser dedicado da familia). FIX: o flag --parallel-tool-calls no cmd (exclusiva do ik, mesma rota da lane cyber) = streaming passa a emitir tool_calls estruturados multi-chamada, zero vazamento (sonda N=1: preamble limpa + 60 deltas, 3 chamadas paralelas — validar no testchat do dono). TEMPLATE 30/nov (noite): nanbeige-chat-template.jinja ganhou merge de system tardio pro header (o fio do Claude Code 2.1.332 manda env-context como role system dentro de messages; antes: raise na 83; agora: mesclado — commit ai-dotfiles 90b6398). A recomendacao xml do card vale pra stack deles (vLLM com tool parser proprio), nao necessariamente pro nosso motor. DIAGNOSTICO DE IDENTIDADE 30/nov/noite (3 condicoes, medido): com SYSTEM PROMPT na frente o modelo obedece a persona e responde identidade em uma linha (Sou Nanbeige 4.2, assistente da frota — adotou a persona da casa); sem system, o think tende a girar no bloco de tools e comer o budget (content vazio, fin=length) — a casa da receita: testchat SEMPRE com system prompt da casa. BUG NOVO ENCONTRADO (ik): request em STREAMING com array de tools VAZIO segfaulta o ik llama-server (crash 02:55, dump httplib/pool no journal, upstream exited unexpectedly) — no testchat, mandar o campo tools SEMPRE populado ou omitir o campo inteiro.'
   embeddinggemma-2:
     name: EmbeddingGemma 2
     description: EmbeddingGemma 2 is Google DeepMind's 740M multimodal embedding model, mapping text, images, audio, and video into a single 768-dimension space. It supports 100+ languages with MRL flexible dimensions.
     env:
-      - CUDA_VISIBLE_DEVICES=
+    - CUDA_VISIBLE_DEVICES=
     cmd: "${llama_server} --port ${PORT}\n--model ${models_dir}/embeddinggemma-2/embeddinggemma-2-Q8_0.gguf\n--mmproj ${models_dir}/embeddinggemma-2/mmproj-embeddinggemma-2-Q8_0.gguf\n--embeddings\n--pooling mean\n--ctx-size 8192\n--cont-batching\n--parallel 1\n--cache-type-k f16\n--cache-type-v f16\n-ngl 0\n  --metrics\n"
     ttl: 300
     capabilities:
       in:
-        - text
-        - image
-        - audio
+      - text
+      - image
+      - audio
       out: []
       tools: false
       reranker: false
@@ -479,60 +321,69 @@ models:
         image: false
       note: 'vram detalhe: ~0.1GB (CPU-only, -ngl 0, CUDA ctx overhead only) | Text-steered: queries ''task: {tarefa} | query:'' e docs ''title: {t} | text: {conteudo}'' (title: none se sem titulo); media SEM prefixo. Multimodal via mmproj (vision 212 tensors + audio 751 tensors no mmproj). MRL: truncate + re-normalizar client-side (768/512/256 perde pouco; 128 valida antes). Smoke 06/10/2026: MRR=1.0 retrieval 8q pt-BR, STS spearman 0.94 (par-a-par com nemotron-3-embed, 23ms vs 104ms query CPU). mmproj carrega vision+audio: aceita imagem/audio como input (vision tag = input, image false = nao gera). Lançamento 06/10/2026, GGUF oficial ggml-org; build 2796+ do llama.cpp necessita (arch gemma-embedding2, PR #30054).'
       context: 8192
-# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD externo: Q8_0 811.598.432 + mmproj-f16-4x 901.017.536 (MATCH HF) + DSpark Q8_0 327.293.024.
-# DSpark ATIVO no cmd (draft-dspark).
-# -------------------------------------------
-# MiniCPM-OCR 1.0 (OpenBMB) - upstream llama.cpp
-# Doc parsing OCR (text/table/formula/chart/seal), EN+zh. Prompts fixos:
-# "Text Recognition:" / "Table Recognition:" / "Formula Recognition:"
-# arch qwen35 (752M backbone) + mmproj F16 com downsample 4x (444M, scale_factor 2,
-# max_slice_nums 9 - mmproj 4x ONLY, nao existe 16x). ctx nativo 262K.
-# DSpark draft (297M, arch dflash) acoplado: speculative decoding draft-dspark,
-# block_size 15. Draft nao carrega standalone (precisa do output projection do
-# target) - para A/B de velocidade, remova as 3 linhas --model-draft/--spec-type/--ngld.
-# Smoke 28/out/2026 (Q8_0, build fleet-liquid c207abe30): health ok, model loaded.
-# -------------------------------------------
   minicpm-ocr-1.0:
-    name: "MiniCPM-OCR 1.0"
-    description: "OpenBMB's 1.3B document parsing model - text, tables, formulas, charts and seals for EN/zh documents and PDFs via fixed prompts (Text/Table/Formula Recognition:)."
-    cmd: |
-      ${llama_server} --port ${PORT}
+    name: MiniCPM-OCR 1.0
+    description: OpenBMB's 1.3B document parsing model - text, tables, formulas, charts and seals for EN/zh documents and PDFs via fixed prompts (Text/Table/Formula Recognition:).
+    cmd: '${llama_server} --port ${PORT}
+
       --model ${models_dir}/minicpm-ocr-1.0/MiniCPM-OCR-1_0-Q8_0.gguf
+
       --mmproj ${models_dir}/minicpm-ocr-1.0/mmproj-model-f16-4x.gguf
+
       --model-draft ${models_dir}/minicpm-ocr-dspark/dspark-MiniCPM-OCR-1_0-Q8_0.gguf
+
       --spec-type draft-dspark
+
       -ngld 99
+
       --jinja
+
       --no-webui
+
       --fit on
+
       # 3072 (e nao ${vram_margin}): o fit NAO mede o draft dflash ("dflash requires
+
       # ctx_other" — warning normal durante fitting) e planeja a VRAM so do principal;
+
       # com margem padrao, o draft (-ngld 99) estoura e o boot morre em OOM de
+
       # compute buffers. 3 GB de margem deixam o espaco do draft dentro do plano,
+
       # boot medido OK em ~0.9 GB VRAM total usada (28/out/2026).
+
       --fit-target 3072
+
       --fit-ctx ${small_model_min_ctx}
+
       --ctx-size ${small_model_max_ctx}
+
       --temp 0
+
       --cache-type-k f16
+
       --cache-type-v f16
+
       --flash-attn on
+
       --metrics
+
+      '
     ttl: 60
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       tools: false
       reranker: false
       context: 131072
     metadata:
-      size: "~0.81 GB backbone (Q8_0) + ~0.90 GB mmproj (F16) + ~0.33 GB DSpark draft (Q8_0)"
+      size: ~0.81 GB backbone (Q8_0) + ~0.90 GB mmproj (F16) + ~0.33 GB DSpark draft (Q8_0)
       context: 131072
-      vram_usage: "~3.5 GB (backbone + mmproj + draft + cache f16)"
-      source: "openbmb/MiniCPM-OCR-1.0-gguf + openbmb/MiniCPM-OCR-1.0-DSpark-gguf"
+      vram_usage: ~3.5 GB (backbone + mmproj + draft + cache f16)
+      source: openbmb/MiniCPM-OCR-1.0-gguf + openbmb/MiniCPM-OCR-1.0-DSpark-gguf
       kv_cache: f16
       features:
         completion: true
@@ -548,64 +399,51 @@ models:
       context_length: 262144
       embedding_length: 1024
       quantization: Q8_0
-      note: >-
-        Thinking ja vem desabilitado no chat template embutido do GGUF (enable_thinking
-        nao reativa; conversion propria exige --chat-template-kwargs enable_thinking:false).
-        llama-mtmd-cli nao aceita draft - draft-dspark so com llama-cli ou llama-server.
-        Para PDFs/pipeline completo, a SDK deles (minicpmvocr parse) encadeia layout +
-        recon + Jev + DSpark; aqui fica o elemento isolado por decisao do dono.
-# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD externo: Q8_0 2.012.021.120 + mmproj 671.372.416 (MATCH HF).
-# -------------------------------------------
-# MiniCPM-OCR-Jev (OpenBMB) - upstream llama.cpp
-# Scorer estilo Jev: avalia candidatos OCR (texto/formula/tabela) comparando a
-# imagem fonte com a render, 0-1 em UMA passada, 2 scores de classe via pooled
-# output. Arch qwen35 (1.9B, embedding 2048) + qwen35.pooling_type=3 +
-# qwen35.decision.type=openbmb-minicpm-ocr-jev.
-# CPU-only (doutrina decision da casa - video d1-2b e julia-1).
-# O server detecta o decision type sozinho (embedding mode, pooling UNSPECIFIED).
-# Contrato: responde EXATAMENTE UMA pergunta fixa - prompt inteiro no chat template
-# embutido do GGUF; "instructions" podem ser omitidas na request; rota /v1/systemone.
-# Cada request carrega 2 imagens (original, depois render). Nao tem LM head -
-# endpoints de text generation indisponiveis (features.completion=false).
-# ctx 16K com cache q8_0 (~1.6 GB RAM): card usa 32K no venv deles; 16K cobre
-# crops com folga e mantem o footprint de RAM domado. Warning de load: se
-# precisao de imagem pequena estranhar, --image-min-tokens 1024.
-# Smoke 28/out/2026 (Q8_0, build fleet-liquid c207abe30): health ok +
-# "decision model reads the embeddings output" detectado automaticamente.
-# -------------------------------------------
+      note: Thinking ja vem desabilitado no chat template embutido do GGUF (enable_thinking nao reativa; conversion propria exige --chat-template-kwargs enable_thinking:false). llama-mtmd-cli nao aceita draft - draft-dspark so com llama-cli ou llama-server. Para PDFs/pipeline completo, a SDK deles (minicpmvocr parse) encadeia layout + recon + Jev + DSpark; aqui fica o elemento isolado por decisao do dono.
   minicpm-ocr-jev:
-    name: "MiniCPM-OCR Jev"
-    description: "OpenBMB's 2B OCR quality scorer (Jev-style decision model) - scores text/formula/table OCR candidates 0-1 in a single pass by comparing the source image with the render."
-    cmd: |
-      ${llama_server} --port ${PORT}
+    name: MiniCPM-OCR Jev
+    description: OpenBMB's 2B OCR quality scorer (Jev-style decision model) - scores text/formula/table OCR candidates 0-1 in a single pass by comparing the source image with the render.
+    cmd: '${llama_server} --port ${PORT}
+
       --model ${models_dir}/minicpm-ocr-jev/MiniCPM-OCR-Jev-Q8_0.gguf
+
       --mmproj ${models_dir}/minicpm-ocr-jev/mmproj-model-f16.gguf
+
       --ctx-size 16384
+
       --batch-size 512
+
       --ubatch-size 512
+
       --parallel 1
+
       --no-webui
+
       --cache-type-k q8_0
+
       --cache-type-v q8_0
+
       --metrics
+
+      '
     filters:
       stripParams: temperature, top_p, top_k, min_p, repeat_penalty
     ttl: 3600
     health_check_timeout: 90
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       tools: false
       reranker: false
       context: 16384
     metadata:
-      size: "~2.01 GB (Q8_0) + 0.67 GB mmproj (F16)"
+      size: ~2.01 GB (Q8_0) + 0.67 GB mmproj (F16)
       context: 16384
-      vram_usage: "~0 GB VRAM (CPU-only, doutrina decision da casa); ~3 GB RAM"
-      source: "openbmb/MiniCPM-OCR-Jev-gguf"
+      vram_usage: ~0 GB VRAM (CPU-only, doutrina decision da casa); ~3 GB RAM
+      source: openbmb/MiniCPM-OCR-Jev-gguf
       kv_cache: q8_0
       features:
         decision: true
@@ -622,33 +460,23 @@ models:
       context_length: 262144
       embedding_length: 2048
       quantization: Q8_0
-      note: >-
-        Decision exclusivo, FORA dos sets (padrao julia) - nao disputa VRAM.
-        Scoring = um forward pass so, sem geracao de tokens. Contrato da request
-        (/v1/systemone): "state" = STRING com o texto OCR reconhecido da regiao
-        (nao objeto); "questions" = UMA pergunta fixa, so "choice" com criteria
-        exatamente {"0": null, "1": null} ou "noul" (scores de 0-1 saem do modelo,
-        as opcoes sao nomeadas 0=reprovado/1=aprovado pelo template do GGUF); as
-        duas imagens vao em "images" (alias "files") como data URLs
-        (data:image/...;base64,...), ordem: original primeiro, depois a render.
-        O harness do pipeline OCR (layout -> recon -> Jev) fica na SDK/cript do
-        dono - aqui o elemento fica separado no fleet de proposito.
+      note: 'Decision exclusivo, FORA dos sets (padrao julia) - nao disputa VRAM. Scoring = um forward pass so, sem geracao de tokens. Contrato da request (/v1/systemone): "state" = STRING com o texto OCR reconhecido da regiao (nao objeto); "questions" = UMA pergunta fixa, so "choice" com criteria exatamente {"0": null, "1": null} ou "noul" (scores de 0-1 saem do modelo, as opcoes sao nomeadas 0=reprovado/1=aprovado pelo template do GGUF); as duas imagens vao em "images" (alias "files") como data URLs (data:image/...;base64,...), ordem: original primeiro, depois a render. O harness do pipeline OCR (layout -> recon -> Jev) fica na SDK/cript do dono - aqui o elemento fica separado no fleet de proposito.'
   parakeet-tdt-0.6b-v3:
     name: Parakeet TDT 0.6B v3
-    description: "NVIDIA Parakeet TDT 0.6B v3: speech-to-text multilíngue, 25 idiomas incluindo português brasileiro. Transcreve a voz do Kilo Code e devolve o texto; converte o áudio recebido para WAV antes de transcrever."
+    description: 'NVIDIA Parakeet TDT 0.6B v3: speech-to-text multilíngue, 25 idiomas incluindo português brasileiro. Transcreve a voz do Kilo Code e devolve o texto; converte o áudio recebido para WAV antes de transcrever.'
     tags:
-      - asr
+    - asr
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
-    cmd: '${env.HOME}/git/ai-dotfiles/parakeet-stt/stt-bridge --port ${PORT}'
+    cmd: ${env.HOME}/git/ai-dotfiles/parakeet-stt/stt-bridge --port ${PORT}
     cmdStop: pkill -f "parakeet-stt/stt-bridge"
     health_check_timeout: 120
     ttl: 900
     capabilities:
       in:
-        - audio
+      - audio
       out:
-        - text
+      - text
       tools: false
       reranker: false
       context: 0
@@ -674,52 +502,29 @@ models:
       quantization: Q3_K
       note: 'ASR puro, CPU-only, sem VRAM - convive com qualquer LLM da frota (a matrix o coloca em grupo AND proprio, igual embedding/colbert, para nunca evictar nem ser evictado). Backend stt-bridge (Python stdlib, versionado em ~/git/ai-dotfiles/parakeet-stt/stt-bridge): HTTP OpenAI-compatible POST /v1/audio/transcriptions + GET /health, e o unico processo (sem binario separado). POR QUE EXISTE O BRIDGE: o Kilo Code grava a voz em .m4a (AAC 24k, 16 kHz mono) e manda multipart; nem o mtmd do llama.cpp (so reconhece WAV/MP3/FLAC pelo header) nem o parakeet-server (so aceita WAV) decodificam m4a - ambos devolvem HTTP 400. O bridge converte via ffmpeg (stdin->stdout) para WAV 16 kHz mono antes de transcrever. HIGIENE DE DISCO: temporarios so em /dev/shm (tmpfs = RAM), nunca no disco; o WAV de cada request e apagado no finally e o workdir sai limpo no encerramento - nenhum audio do usuario fica persistido. Medido 28/out: m4a real do Kilo transcrito em 0.8 s (CPU, 8 threads). Acerto de PT: So um minutinho que eu ja vou ai (o lfm3-audio-2b errava o mesmo trecho como So me do tique). nao e TTS e nao serve /v1/audio/speech.'
       caveats:
-        - Só o contrato OpenAI de transcrição (multipart field 'file'; response_format json|text)
-        - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
-        - Não é TTS e não serve /v1/audio/speech
-        - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
-# 17/dez/2026 (noite): PESOS = APEX I-Compact UNCE NSORED do mudler (escolha do dono apos A/B medido:
-# decode 31-36 t/s @50K, prefill 594 t/s, VRAM 4,8-4,9 GB = 78-80%, probe de recuperacao ok), com a
-# tabela n-gram BF16 da casa via --ple-gguf (a IQ4_NL embutida dele e ignorada) e o mmproj BF16 de sempre.
-# IQ3_XXS (producao anterior) e Q3_K_XXS ficam so no HD externo (provados) como fallback.
-# 17/dez/2026: LANE DE PRODUCAO do qwen4 no engine Strata upstream (Niko1221/Strata
-# 0.2.33, MIT), engine principal compilado da fonte (geometria q4_lite = Qwen4-35B-A3B,
-# CUDA sm_86, tests off) — nenhuma camada PolyStrata (sem BasinKV, sem requant de runtime).
-# Aprovada pelo dono apos a pagoda inteira (38 msgs, 70 tool calls, zero loop do poly).
-# Pesos: shard1 GSQ-RCO IQ3_XXS (unico build GSQ-RCO que roda em CPU AVX2 no Strata) +
-# PLE/n-gram oficial 41GB via --ple-gguf. Template Sharp Qwen4 v1.0.0 como DETALHE desta
-# lane (mesmo peso, so o chat_template.jinja difere; "Nail" deixa de ser lane propria —
-# decisao do dono 17/dez: duas lanes = evict mutuo + perda do cache de conversa + drift
-# de config). Variante com template oficial: _disabled/qwen4-strata-oficial.yaml.
-# Regua medida (desktop zen+youtube ~1GB na dGPU, reserva 1920 MiB => cache de experts
-# 0 slots, tudo via RAM+PCIe): prefill 700-1.062 t/s (51K-200K), decode 25-32 t/s @50K,
-# 21 t/s @255K; VRAM plana 4,9-5,2 GB (card 79-84%); RAM 25 GB em uso (piso do --ram-keep 5).
-# KV int8 elastico (8192 celulas na VRAM, resto em RAM pinada: ~2,0 GB @200K). Visao em
-# CPU (strata-vision proprio, zero VRAM). Samplers imutaveis: flags do engine +
-# stripParams temperature/top_p no proxy (igual ao padrao ik). Max_tokens: teto vem do
-# cliente (OpenCode) — setParams max_tokens no fragment e o bypass se um dia precisar.
-# Rollback pro ik: _disabled/qwen4-35b-a3b-ik.yaml (+ pesos Q3_K_XXS shard1 no HD externo,
-# meta/how-to-run/README-qwen4-strata.md). Config viva do Strata em
-# ~/git/strata/terminal/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json.
+      - Só o contrato OpenAI de transcrição (multipart field 'file'; response_format json|text)
+      - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
+      - Não é TTS e não serve /v1/audio/speech
+      - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
   qwen4-35b-a3b:
     name: Qwen4 35B-A3B
-    description: "Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram BF16 externa; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata."
+    description: Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram BF16 externa; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata.
     health_check_timeout: 900
     capabilities:
       context: 204800
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       reranker: false
       tools: true
       reasoning: true
       reasoning_efforts:
-        - off
-        - low
-        - high
-        - xhigh
+      - false
+      - low
+      - high
+      - xhigh
     filters:
       stripParams: temperature, top_p
     cmd: '${strata_py} ${strata_dir}/serve/server.py
@@ -739,26 +544,26 @@ models:
       context: 204800
       context_length: 204800
       embedding_length: 2048
-      engine: "Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)"
+      engine: Strata 0.2.33 main engine (fonte local, geometria q4_lite, CUDA sm_86, 16/dez)
       kv_cache: int8
       native_context: 1048576
       parameters: 35000000000
       quantization: APEX-I-Compact
       reasoning_effort_levels:
-        - off
-        - low
-        - high
-        - xhigh
+      - false
+      - low
+      - high
+      - xhigh
       supports_reasoning: true
       reasoningEfforts:
         'off': none
         low: low
         high: high
         xhigh: xhigh
-      size: "~58 GB (trunk 16,8 + PLE 41,0 file-backed)"
-      source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF :I-Compact (sha256 5c6f77af..., 29,28 GB; base OpenUncensored/Qwen4-35B-A3B-Uncensored) + tabela n-gram BF16 do repo ISTA-DASLab (shard2, via --ple-gguf) + mmproj BF16 ISTA; template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa"
-      spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
-      vram_usage: "~4,8-4,9 GB em servico (card 78-80% c/ desktop; reserva 1920 MiB, cache de experts 0 slots)"
+      size: ~58 GB (trunk 16,8 + PLE 41,0 file-backed)
+      source: mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF :I-Compact (sha256 5c6f77af..., 29,28 GB; base OpenUncensored/Qwen4-35B-A3B-Uncensored) + tabela n-gram BF16 do repo ISTA-DASLab (shard2, via --ple-gguf) + mmproj BF16 ISTA; template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa
+      spec_decode: lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)
+      vram_usage: ~4,8-4,9 GB em servico (card 78-80% c/ desktop; reserva 1920 MiB, cache de experts 0 slots)
       features:
         audio: false
         completion: false
@@ -768,14 +573,14 @@ models:
         thinking: true
         tools: true
         vision: true
-      note: "Producao desde 17/12/2026; pesos APEX I-Compact unc desde a noite de 17/12 (A/B do dono: IQ3_XXS -> Q3_K_XXS (+decode, 90-92% VRAM, rejeitado) -> I-Compact). Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado do Strata (elastico: 8192 celulas na VRAM, resto em RAM pinada); variante q4_0+hadamard (-0,6 GB de RAM) reservada pro A/B apertado. Samplers 1.0/0.95/20 fixos no engine; samplers de request derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, desktop fora do card): 71-78 t/s decode — cache de experts no card compra decode quando o desktop nao disputa a VRAM."
+      note: 'Producao desde 17/12/2026; pesos APEX I-Compact unc desde a noite de 17/12 (A/B do dono: IQ3_XXS -> Q3_K_XXS (+decode, 90-92% VRAM, rejeitado) -> I-Compact). Config em strata-<model>.json (formato herdado pelo poly). KV int8 = default recomendado do Strata (elastico: 8192 celulas na VRAM, resto em RAM pinada); variante q4_0+hadamard (-0,6 GB de RAM) reservada pro A/B apertado. Samplers 1.0/0.95/20 fixos no engine; samplers de request derrubados pelo stripParams. Bench #9394 (RTX 3060 6GB, Windows, desktop fora do card): 71-78 t/s decode — cache de experts no card compra decode quando o desktop nao disputa a VRAM.'
     tags:
-      - vis
-      - think
-      - tools
+    - vis
+    - think
+    - tools
   d1-2b:
     name: Liquid d1-2B
-    description: "System One decision model da LiquidAI (2B, familia lfm3, com encoder de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse) e candidato a juiz do laya-snake. CPU-only."
+    description: System One decision model da LiquidAI (2B, familia lfm3, com encoder de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse) e candidato a juiz do laya-snake. CPU-only.
     cmd: '${llama_server} --port ${PORT}
 
       --model ${models_dir}/lfm3-d1-2b/d1-2B-Q8_0.gguf
@@ -801,17 +606,17 @@ models:
     health_check_timeout: 90
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - decisions
+      - decisions
       tools: false
       reranker: false
       context: 8192
     metadata:
-      size: "~2.05 GB (Q8_0: backbone 1.85 + mmproj 0.19)"
+      size: '~2.05 GB (Q8_0: backbone 1.85 + mmproj 0.19)'
       context: 8192
-      vram_usage: "~0 GB VRAM (CPU-only, doutrina decision da casa)"
+      vram_usage: ~0 GB VRAM (CPU-only, doutrina decision da casa)
       source: LiquidAI/d1-2B-GGUF (Q8_0, backbone 1846240576 + mmproj 203031584 bytes; PR ggml-org/llama.cpp
       kv_cache: n/a
       features:
@@ -829,22 +634,7 @@ models:
       context_length: 8192
       embedding_length: 2048
       quantization: Q8_0
-      note: >-
-        INSTALADO 27/out (PR #31275 buildado localmente no branch fleet-liquid antes
-        do merge upstream — tracker vigia o merge). SMOKE VERIFICADO: /v1/systemone
-        com o payload real do laya-snake em 0.10s — respostas tipadas choice
-        (turn_right 0.696 + probabilities {straight 0.200, turn_left 0.104}) e noul
-        0.320 (+ usage). Server detecta decision type lfm3-d1 automaticamente.
-        Vision encoder incluso (mmproj) — decisões visual possiveis, AINDA nao
-        UNLISTED até segunda ordem — d1-3b (seletor LoRA do diffuse) e julia-1 (ex-juiz do
-        snake, APOSENTADO 11/11 — snake em refactor) foram os validados em produção. Este entra só depois de re-rodar o harness
-        selecao_nway.py (skill llama-snake-decision-models) no caso do seletor e do
-        testchat de juiz no caso do snake — um juiz ruim selecionável é armadilha
-        ativa, conforme doutrina.
-        decision da casa; GPU 0.10s e CPU = mesmo resultado bit a bit). Pesos em
-        ~/.llama-models/lfm3-d1-2b/ (backbone + mmproj Q8_0).
-# APOSENTADO COM HONRAS 25/nov/2026 (dono — sem uso). Pesos deletados; lane unlisted, fragment + receita intactos.
-# Restaurar = re-download (ggml-org/GLM-OCR-GGUF) + remover 'unlisted: true'.
+      note: 'INSTALADO 27/out (PR #31275 buildado localmente no branch fleet-liquid antes do merge upstream — tracker vigia o merge). SMOKE VERIFICADO: /v1/systemone com o payload real do laya-snake em 0.10s — respostas tipadas choice (turn_right 0.696 + probabilities {straight 0.200, turn_left 0.104}) e noul 0.320 (+ usage). Server detecta decision type lfm3-d1 automaticamente. Vision encoder incluso (mmproj) — decisões visual possiveis, AINDA nao UNLISTED até segunda ordem — d1-3b (seletor LoRA do diffuse) e julia-1 (ex-juiz do snake, APOSENTADO 11/11 — snake em refactor) foram os validados em produção. Este entra só depois de re-rodar o harness selecao_nway.py (skill llama-snake-decision-models) no caso do seletor e do testchat de juiz no caso do snake — um juiz ruim selecionável é armadilha ativa, conforme doutrina. decision da casa; GPU 0.10s e CPU = mesmo resultado bit a bit). Pesos em ~/.llama-models/lfm3-d1-2b/ (backbone + mmproj Q8_0).'
   glm-ocr:
     name: GLM-OCR
     description: GLM's vision-language OCR model for complex document understanding and text extraction.
@@ -853,10 +643,10 @@ models:
     unlisted: true
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       tools: false
       reranker: false
       context: 131072
@@ -881,17 +671,11 @@ models:
         image: false
       note: 'vram detalhe: ~2GB (model + mmproj + cache) | GLM OCR multimodal: model 0.95GB + mmproj 0.48GB + cache; Q8_0 Specialized OCR model — use prompts like ''OCR'', ''OCR markdown'', ''Table Recognition:''. NOT a general VLM. Complements LFM2.5-VL-450M (general vision) for document extraction.'
       context: 131072
-# Julia-2 (SupersonicLabs) — decision model 1.06B (text/JSON/image/audio), 19/dez/2026
-# Nao roda em llama.cpp/ik/vLLM (arch julia2 e custom, so o runtime PyTorch deles le).
-# Lane = wrapper HTTP (llama-swap/julia2_lane.py) no venv do Wan2GP (torch cu128).
-# Pesos: ~/.llama-models/decision-models/Julia-2/ (oficial: model.safetensors bf16 2.14GB
-# + int8/ 1.39GB + runtime/ + tokenizer/ + configs).
-# CPU-only por doutrina decision da casa; TTL 3600 como os outros decision.
   julia-2:
     name: Julia-2 (decision)
-    description: "Supersonic Labs Julia-2 (1.06B decision model): structured decisions (choice/noul/score) over text, JSON, images and audio in one pass; returns calibrated probabilities (no generation). Served by the julia2 PyTorch runtime wrapper."
+    description: 'Supersonic Labs Julia-2 (1.06B decision model): structured decisions (choice/noul/score) over text, JSON, images and audio in one pass; returns calibrated probabilities (no generation). Served by the julia2 PyTorch runtime wrapper.'
     tags:
-      - decision
+    - decision
     cmd: 'env -u PYTHONPATH ${julia2_py} ${julia2_server} --host 127.0.0.1 --port ${PORT} --model-dir ${models_dir}/decision-models/Julia-2 --precision bf16 --device cpu --modalities text,image,audio --max-len 32768
 
       '
@@ -901,17 +685,17 @@ models:
     health_check_timeout: 120
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - decisions
+      - decisions
       tools: false
       reranker: false
       context: 32768
     metadata:
       size: ~3.4 GB (bf16 2.14GB + int8 1.39GB + runtime/tokenizer)
       context: 32768
-      vram_usage: "~0 GB VRAM (CPU-only, doutrina decision da casa)"
+      vram_usage: ~0 GB VRAM (CPU-only, doutrina decision da casa)
       source: SupersonicLabs/Julia-2 (oficial; bf16 + int8 + runtime PyTorch julia2; Apache-2.0)
       kv_cache: n/a
       features:
@@ -934,8 +718,8 @@ models:
     name: LFM3 1.7B
     description: LiquidAI LFM3 1.7B descensurado (Heretic, KL 0.0094 / refusals 3-100 vs 92-100 do original — par KL+recusas verificado), gerico edge da nova geracao tri-hybrid (13 short-conv + 5 SWA + 6 global attn), 256K de contexto nativo, raciocinio dual-mode. Substituto drop-in do GGUF oficial (mesmo tamanho/quant).
     tags:
-      - think
-      - tools
+    - think
+    - tools
     cmd: '${llama_server} --port ${PORT}
 
       --model ${models_dir}/lfm3-1.7b/Vortecks_LFM3-1.7B-Heretic-Abliterated-Q6_K_S.gguf
@@ -987,16 +771,16 @@ models:
     health_check_timeout: 900
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 262144
     metadata:
       size: ~1.4 GB (Q6_K_S bartowski)
       context: 262144
-      vram_usage: "~4.1 GB VRAM pico no slot único @262144 (KV q4_0)"
+      vram_usage: ~4.1 GB VRAM pico no slot único @262144 (KV q4_0)
       source: Vortecks/LFM3-1.7B-Heretic-Abliterated-GGUF (static, sem imatrix; Q8_0, 1846237728 bytes exatos; upstream safetensors BF16 do mesmo repo)
       kv_cache: q4_0/q4_0
       features:
@@ -1014,33 +798,12 @@ models:
       context_length: 262144
       quantization: Q6_K_S
       note: 'Smoke 27/10 (llama.cpp b3282-19ff817fb; LFM3 chegou HOJE via merges #31252/#31257 — pull + rebuild local). ctx NATIVO 262144 deployado (escada: f16 KV @262K = 3.0GB CUDA OOM; q4_0 = pico 4.14GB com folga). Decode 75 t/s, prompt 631 t/s (Q8_0, GPU sozinha). Tool calling: 4 get_weather/ get_local_time simultaneos, JSON limpo, finish=tool_calls, template embedded (--jinja, sem template da casa). DUAL-MODE REAL do vendor: o modelo pensa SEMPRE e o template tem toggle enable_thinking — plain pino false (respondera direto, reasoning 0 verificado), [handle-think-EXTINTO 12/nov/2026] pin true; raciocinio nativo estilo distill ("We need to..." — PT OK direto no plain). Samplers do fabricante (chat geral): temp 0.1 / top_k 50 / repetition_penalty 1.1 (math usa 1.0/0.95/20 na mao do client). Escorregada factual tipica de 1.7B (SP/Minas numa frase) — papel prompter/enhance, nao enciclopedia. GGUF em ~/.llama-models/lfm3-1.7b/. Substituição candidata do lfm2.5-2.6b (régua maison 67.0) — re-discussão de aposentadorias pendente os resultados. 29/10: slots 5x64K (-parallel 5, -c 327680, KV q4_0 mantido, -b/-ub do paralelo) para multi-agentes — slots 5x64K est. ~4.4GB dentro dos 4.8GB livres da 3050 | 01/11: REDUZIDO a 3 slots a pedido do dono (3x~107K por agente; o KV total 327680 nao muda); smoke slots 29/10 (da era 5) OK (spawn saudavel, pico ~4.8GB usados/1058 MiB livres, 5 reqs paralelas atendidas em batch 0.2s wall). 30/10: SWAP p/ GGUF Heretic-Abliterated (static, Vortecks) — pedido do usuario, drop-in Q8_0->Q8_0. KL 0.0094 + refusals 3/100 (par completo, KL baixo SOZINHO nao vale). GGUF oficial LFM3-1.7B-Q8_0.gguf mantido no dir p/ rollback imediato. 16/11: --parallel 1 @262144 (slot único) — pedido do dono, multi-slot aposentado; capabilities.context/metadata.context = 262144.'
-# ---- LFM3 Audio 2B - llama.cpp (corpo heretic, id canonico) ----
-# Corpos em 3 camadas: stock LiquidAI Q8_0 (27-31/out, apagado 31/out) -> Pollard Q6_K
-# (quant fiel dos pesos oficiais, 31/out-05/dez, apagado por decreto 05/dez) ->
-# heretic 2.0 ARA Q6_K (05/dez). ID canonico sem sufixo de proveniencia por decreto.
-# Corpo atual: maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF, Q6_K 1427636032
-# bytes. Card do editor: heretic 2.0.0 ARA trial 301/315, KL 0.0761 vs base,
-# refusals 19/100 (base 98/100), degenerate repetition 1/100; so o text backbone
-# muda - audio encoder/projector/depthformer/LiquidCodec byte-identicos ao base.
-# SEGURANCA 05/dez: gguf-radar scan CLEAN, tokenizer.chat_template 0/100, template
-# sha256 8769fc2a IGUAL ao do Pollard em disco (control) - template oficial da
-# familia intacto; notes INFO do radar sao condicionais de voz do template do
-# vendor (audio_out, defer_loading, CONTINUE_FINAL_MESSAGE_TAG).
-# Quant Q6_K standard. IQ agressivo PROIBIDO nesta familia: IQ4_XS quebrou em
-# 29/out a emissao do wrapper XML de tool call (parser do cliente nao acha o bloco).
-# out: [text, audio] 05/dez: flip nativa do modo duplex do testchat (_duplex_lanes
-# exige audio em input E output_modalities). A flip de 20/nov viveu SO no runtime e
-# nunca foi commitada (arqueologia 05/dez: 96 commits de gerado sem audio na out);
-# agora vive NOS FRAGMENTS e sobrevive a build.
-# Restore do corpo (hf, nao huggingface-cli):
-#   hf download maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF LFM3-Audio-2B-Q6_K.gguf --local-dir ~/.llama-models/lfm3-audio-2b/
-# mmproj-F16 oficial LiquidAI 570846400 bytes, herdado da era stock (byte-exato vs tree).
   lfm3-audio-2b:
     name: LFM3 Audio 2B
-    description: "Audio 2B da LiquidAI: texto ou audio 16 kHz entra, texto ou fala sai. ASR nativa, translate, QA de recordings e tool calling. NAO pensa. Fala-saida via llama-tts; realtime oficial no upstream, swap ainda sem proxy da rota."
+    description: 'Audio 2B da LiquidAI: texto ou audio 16 kHz entra, texto ou fala sai. ASR nativa, translate, QA de recordings e tool calling. NAO pensa. Fala-saida via llama-tts; realtime oficial no upstream, swap ainda sem proxy da rota.'
     tags:
-      - tools
-      - audio
+    - tools
+    - audio
     proxy: http://127.0.0.1:${PORT}
     checkEndpoint: /health
     cmd: '${llama_server} --port ${PORT}
@@ -1080,19 +843,19 @@ models:
     health_check_timeout: 900
     capabilities:
       in:
-        - text
-        - audio
+      - text
+      - audio
       out:
-        - text
-        - audio
+      - text
+      - audio
       tools: true
       reranker: false
       context: 32768
     metadata:
-      size: '~1.43 GB Q6_K + 0.57 GB mmproj-F16'
+      size: ~1.43 GB Q6_K + 0.57 GB mmproj-F16
       context: 32768
-      vram_usage: "~3.9 GB VRAM pico @32K estimado, KV q4_0"
-      source: "maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF, Q6_K, 1427636032 bytes + mmproj-F16 oficial LiquidAI, 570846400 bytes, herdado da era stock"
+      vram_usage: ~3.9 GB VRAM pico @32K estimado, KV q4_0
+      source: maternion/LFM3-Audio-2B-Heretic2-Abliterated-GGUF, Q6_K, 1427636032 bytes + mmproj-F16 oficial LiquidAI, 570846400 bytes, herdado da era stock
       kv_cache: q4_0/q4_0
       features:
         completion: true
@@ -1109,15 +872,13 @@ models:
       context_length: 32768
       quantization: Q6_K
       note: 'Historia operacional: quirks provados na era stock 27/out valem por ser a mesma familia e o mesmo template - ASR pt impecavel em voz real de 45s com 2.2s e 77 t/s, NAO-thinking nas 3 condicoes, ASR via system prompt Perform ASR, ASR e QA ficam no idioma certo mas matematica pura pode responder em italiano, voz PT sai com sotaque EN do checkpoint (veredicto fechado, nao re-investigar), realtime nao proxeado pela swap. Smoke 05/dez do corpo heretico via swap: chat pt com par fatorial e fatoracao correto 3.4s, tools 4 de 4 com JSON limpo 1.0s, ASR pt real 133 palavras 2.6s, ping pt sane - bateria verde.'
-# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos restaurados do HD: thinking/Q4_K_M 21.166.255.008 + mmproj-f16 1.119.575.840 + mmproj-4x 910.491.648 + DSpark Q4_K_M 237.004.800 (MATCH HF).
-# Engine: VANILLA llama.cpp (Strata nao suporta minicpm; ik sem projector minicpmv4_7).
   minicpm-v-4.7-35b:
     name: MiniCPM-V 4.7 35B-A3B
-    description: "OpenBMB MiniCPM-V 4.7 35B-A3B (backbone LM qwen35moe, confirmado no metadata) — GGUF OFICIAL openbmb thinking/: reasoning trace ON por default e desligavel via enable_thinking (diferente do NanoPlus aposentado, sempre-think). Multi-image, video, OCR com early token compression (LLaVA-UHD v4), 131K de contexto. Deploy VANILLA (a familia MiniCPM da casa e vanilla, como a lane ocr-1.0)."
+    description: 'OpenBMB MiniCPM-V 4.7 35B-A3B (backbone LM qwen35moe, confirmado no metadata) — GGUF OFICIAL openbmb thinking/: reasoning trace ON por default e desligavel via enable_thinking (diferente do NanoPlus aposentado, sempre-think). Multi-image, video, OCR com early token compression (LLaVA-UHD v4), 131K de contexto. Deploy VANILLA (a familia MiniCPM da casa e vanilla, como a lane ocr-1.0).'
     tags:
-      - vis
-      - tools
-      - think
+    - vis
+    - tools
+    - think
     cmd: '${llama_server} --port ${PORT}
 
       --model ${models_dir}/minicpm-v-4.7/thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf
@@ -1158,7 +919,7 @@ models:
     filters:
       stripParams: temperature, top_p
       setParamsByID:
-        "minicpm-v-4.7-35b":
+        minicpm-v-4.7-35b:
           chat_template_kwargs:
             enable_thinking: true
           temperature: 0.7
@@ -1167,19 +928,19 @@ models:
     health_check_timeout: 600
     capabilities:
       in:
-        - text
-        - image
+      - text
+      - image
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
     metadata:
-      size: "~21.17 GB (Q4_K_M-thinking) + 1.12 GB mmproj f16 (em RAM) + 0.24 GB dspark Q4_K_M (pendente de wiring)"
+      size: ~21.17 GB (Q4_K_M-thinking) + 1.12 GB mmproj f16 (em RAM) + 0.24 GB dspark Q4_K_M (pendente de wiring)
       context: 131072
-      vram_usage: "~3.8 GB VRAM medidos (target+KV+buffers; bare 03/12); experts ~18G em page-cache mmap EVICTAVEL (RAM anon ~0)"
-      source: "openbmb/MiniCPM-V-4.7-35B-A3B-gguf (thinking/Q4_K_M + mmproj-model-f16) + openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf (dspark-Q4_K_M)"
-      kv_cache: "q4_0/q4_0"
+      vram_usage: ~3.8 GB VRAM medidos (target+KV+buffers; bare 03/12); experts ~18G em page-cache mmap EVICTAVEL (RAM anon ~0)
+      source: openbmb/MiniCPM-V-4.7-35B-A3B-gguf (thinking/Q4_K_M + mmproj-model-f16) + openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf (dspark-Q4_K_M)
+      kv_cache: q4_0/q4_0
       features:
         completion: true
         tools: true
@@ -1196,85 +957,44 @@ models:
       quantization: Q4_K_M
       license: Apache-2.0 (openbmb)
       note: 'CAPITULO 2 FECHADO (manha 03/dez/2026, passo 4): a primeira era a quant IsValorum APEX-I-NanoPlus (aposentada 21/nov: always-think, enable_thinking NAO desligava). O GGUF OFICIAL thinking/ resolve o think (trace ON, kwarg desliga de verdade). TRILHA DA MANHA (bare tests): (1) o ik carrega o LM (qwen35moe ok) mas o mtmd dele NAO conhece o projector minicpmv4_7 ("unknown projector type") — visao impossivel no ik ate o ikawrakow add upstream; (2) o -cmoe do ik PINNA os experts (18.43G pinned: aloca minutos e estoura RAM com desktop aberto; GGML_CUDA_NO_PINNED=1 existe mas o vanilla e melhor aqui); (3) no vanilla, o --fit ABORTA com -ot setado ("tensor_buft_overrides already set by user") — fit e -ot sao excludentes; (4) o draft dspark precisa ~2G VRAM e o fit nao mede o extra — por ora SEM DRAFT (o dspark-Q4_K_M esta no disco, pendente: calibrar -ngl manual com espaco pro draft, ou esperar o upstream dar fit+ot). DEPLOY VALIDADO (bare 03/12): health ok, gen 1s (page cache quente), VRAM 3764 MiB, resposta no reasoning (thinking/ com cap baixo de tokens: usar max_tokens generoso), experts em page cache evictavel (free -g: 22G buff/cache, zero pinned). O aviso do vanilla "--load-mode none para melhor performance" E IGNORADO deliberadamente: com 18G de experts, mmap page-cache evictavel vale mais que anon rapido. Samplers da era NanoPlus (0.7/0.9/1.05, min_p da casa). mmproj-4x (0.91 GB) no disco como opcao de detalhe fino (downsample 4x; default 16x). RESTORE: hf download openbmb/MiniCPM-V-4.7-35B-A3B-gguf "thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf" "mmproj-model-f16.gguf" "mmproj-model-f16-4x.gguf" --local-dir ~/.llama-models/minicpm-v-4.7/ + hf download openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf dspark-MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf REATIVADO 19/dez/2026 (embaixador OpenBMB): medido prefill 83 t/s, decode 17->29 t/s (quente), VRAM 4182-4477 MiB (72-77%). DSpark NAO CABE: KV do draft pede 1280 MiB CUDA @131K; a 64K falha (failed to allocate compute pp buffers); -ngld 0 idem. -t 20 pior (prefill 43.7, decode 16-18; fica o default 6 threads).'
-# -----------------------------------------------------------
-# MiniCPM5-15B-A2.5B (OpenBMB) — upstream llama.cpp
-# Fragment novo 03/dez/2026 (dono: "INSTALA"). Arch minicpm5_moe — MoE 15B
-# total / 2.5B ativos (28 blocos, 160 experts top-16 + 1 shared, 1 bloco
-# denso líder, GQA 32Q/2KV, rope 5M, ctx nativo 524.288, vocab 130.560,
-# SEM tensors MTP). Exige llama.cpp b12847+: merge #32644 (e18d1b215) +
-# parser minicpm5 de tool calls (#24889) no build fleet-liquid 03/dez
-# (strings: 40x minicpm5_moe na libllama 1.1.0).
-# GGUF oficial openbmb/MiniCPM5-15B-A2.5B-GGUF (Q4_K_M 9.115.883.936 bytes
-# verificados exatos contra a tree; samplers do vendor EMBUTIDOS no GGUF:
-# temp 1.0 / top_p 0.95). Template GGUF 9060B: kwarg enable_thinking
-# (false injeta bloco think vazio; true abre think) e SEM reasoning_effort
-# — sem escada, declarar nada em reasoningEfforts. Thinking ON por DEFAULT
-# medido (reasoning_content nao-vazio sem pin de kwarg — NAO pinar).
-# Shape 262K na 3050: -ngl 99 + --n-cpu-moe 28 (experts na RAM) + -nkvo
-# (KV q4_0/q4_0 na RAM, ~3.75 GB de RAM @262K) — ~1.2 GB VRAM idle e
-# ~2.4 GB com draft. Load @262144 de primeira, sem escalada de degraus.
-# DSpark draft (openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF 0.42B/862.4 MB BF16,
-# arch dflash, block_size 7, tokenizer identico): CARREGA no upstream
-# b12951 (adding speculative implementation draft-dspark, n_max=7,
-# sample_from_anchor=true, target_features via device buffer) MAS o A/B
-# medido no regime chat (n=1 por lado, mesmos prompts/flags, contadores):
-# plain 24.8 tok/s vs draft 22.0 tok/s (-11%); aceitacao 29.6%, 2.07
-# tok/verif; P1 longa 20.5 vs 24.4, P2 media 26.5 vs 25.6 — NEUTRO p/
-# negativo, draft ESTACIONADO no disco. Re-arm (3 linhas no cmd):
-#   --model-draft ${models_dir}/minicpm5-15b-a2.5b/MiniCPM5-15B-A2.5B-DSpark.gguf
-#   --spec-type draft-dspark
-#   --spec-draft-n-max 7 --spec-draft-p-min 0 --n-gpu-layers-draft 99
-# Alavancas no re-arm: aceitacao cai com target quantizado (card vendor
-# recomenda baixar --spec-draft-n-max p/ 2); draft Q8_0 via llama-quantize
-# --pure se os pp buffers estourarem (precedente minicpm-ocr-1.0: draft
-# BF16 862 MB aqui ainda cabeu; o de 1.2 GB da Spark-X2.6 OOMou na casa).
-# Segurança: gguf-radar indisponivel (symlink órfão de env antigo) —
-# compensado com header probe da casa: arch/template/tensors auditados e
-# sizes verificados byte-exato contra a tree HF nos 2 GGUFs.
-# Smoke 03/dez/2026 (build fleet-liquid b12950+): load 262K OK, chat PT-BR
-# fatoração/fatorial correto, reasoning 3833 chars, 24.8 tok/s; probe
-# tools: 2 chamadas paralelas get_weather validas (finish=tool_calls).
-# STAGED 03/dez noite (dono: "baixe, mexa no fragment, NAO builde - eu cutuco amanha"):
-#   ESCADA DE FLAGS 05/dez (dono: "flags em teoria", regua informal 3 gens x 200 tok, bare spawn):
-#     -n-cpu-moe 28 (thread padrão nproc=20)  = 32.5 t/s media (31.1/31.8/34.6)
-#     idem + -t 10 -tb 16                     = 27.6 t/s (threads explícitos PUXAM no mc5 - fora)
-#     idem + --moe-cache-mib 1024             = 25.9 t/s (cache mss = PCIe > compute CPU - fora)
-#     -t10/16 + n-cpu-moe 26                  = 29.5 t/s (+7% da subida de experts)
-#     ESCADA 3: thread-padrao + n-cpu-moe 26  = 34.5 t/s media (29.6 frio/36.9/37.1 warm) VENCEDOR
-#     thread-padrao + n-cpu-moe 24            = 33.6 t/s (fica, não vence)
-#     thread-padrao + n-cpu-moe 22            = OOM boot (floor 26-24). cmd: n-cpu-moe 26.
-#   pesos APEX-I-Compact mudler 6.87GB (-25% vs Q4_K_M 9.12) RADAR CLEAN baixados em
-#   ~/.llama-models/minicpm5-15b-a2.5b-apex/. Lane SEGUE Q4_K_M @192K+KV-GPU+ub512 (539/29.33).
-#   MANHA: build + smoke + regua A/B (Q4_K_M vs APEX-I-Compact) no sinal do dono.
-# LADDER 03/dez tarde (HERMES, testado c/ autorizacao do dono, unit-spawn sem tocar a lane deles):
-#   R1 (-nkvo off, 262K): BOOTOU 88.5% VRAM — decode 29.56 (+19%) MAS browser = zona de morte.
-#   R1c (ADOTADO): --ctx 262144 + -nkvo off + -ub 512: pp 676.6 (ADOTADO pela noite, dono: subir no talo!). Antes era: 539.4 (3.2x!) / tg 29.33 N=3, VRAM 4.04GB=82%.
-#   R1d APEX @262K (03/dez noite, dono pediu teste do ctx): BOOTOU — pp 676.6 (o maior da casa!)/tg 30.24,
-#   VRAM 5.31GB=86.4% = NO LIMITE (dono tolera a 86 COM PLACA SOZINHA; browser = ~93 = morte). O 262K = o
-#   modo-placa-limpa; o 192K = a producao com navegador. Os dois provados; o comutador = o --ctx-size no cmd.
-#   O -nkvo era o gargalo do decode (os KV reads de host por token) e o -ub 128 o do prefill.
-# -----------------------------------------------------------
   minicpm5-15b-a2.5b:
     name: MiniCPM5 15B A2.5B
-    description: "OpenBMB's 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default."
-    cmd: |
-      ${ik_llama_server} --port ${PORT}
+    description: 'OpenBMB''s 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default.'
+    cmd: '${ik_llama_server} --port ${PORT}
+
       --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Quality.gguf
+
       --jinja
+
       --parallel 1
+
       --ctx-size 262144
+
       -ngl 99
+
       -cmoe
+
       --defer-experts
+
       --prefetch-experts
+
       --cache-type-k q4_0
+
       --cache-type-v q4_0
+
       --flash-attn on
+
       -b 512
+
       -ub 512
+
       --min-p 0
+
       --metrics
+
       -ctx-ckpt-i 0
+
+      '
     filters:
       stripParams: temperature, top_p
       setParamsByID:
@@ -1285,17 +1005,17 @@ models:
     health_check_timeout: 600
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 262144
     metadata:
-      size: '~10.5 GB'
+      size: ~10.5 GB
       context: 262144
-      vram_usage: '~4.7 GB VRAM @262K, -cmoe (medido 19/dez, A/B)'
-      source: 'mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Quality, sha 7c4be2c2 byte-provado local 18/dez; base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)'
+      vram_usage: ~4.7 GB VRAM @262K, -cmoe (medido 19/dez, A/B)
+      source: mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Quality, sha 7c4be2c2 byte-provado local 18/dez; base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)
       kv_cache: q4_0/q4_0
       features:
         completion: true
@@ -1312,26 +1032,7 @@ models:
       embedding_length: 2048
       context_length: 524288
       quantization: APEX-I-Quality
-      note: >-
-        PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD;
-        quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez
-        (unit-spawn da sessao irma, autorizacao do dono): R1d APEX @262K BOOTOU pp 676.6
-        t/s (o maior da casa!) / tg 30.24. ESCADA DE FLAGS 05/dez (régua informal, 3 gens
-        x 200 tok): -n-cpu-moe 28 threads-padrao = 32.5 | -t 10 -tb 16 = 27.6 (FORA:
-        o house-standard do 26B NAO transfere pro 15B/2.5B) | + moe-cache-mib 1024 =
-        25.9 (MISS via PCIe < compute CPU, FORA - 2 confirmaçoes) | threads-padrao +
-        -n-cpu-moe 26 = 34.5 med / 37.0-37.1 warm VENCEDOR (+6% baseline; +25% vs era
-        Q4_K_M) | n-cpu-moe 24 = 33.6 | 22 = OOM de boot. VRAM medida 3958 MiB @262K.
-        Rename a2.5b 05/dez (fragment/footer/webui row/dirs local+HD). Gen 0.9 s com
-        cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%:
-        re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ +
-        minicpm5-15b-a2.5b/ (DSpark 0.86 GB).
-        TROCA DE QUANT 18/dez (A/B mesmo binario build 5474, mesma cmd, prompt 3372 tok):
-        I-Compact 40.3 t/s decode / 568 t/s prefill / 4419 MiB VRAM / RAM 14.6G vs
-        I-Quality 32.2 t/s (-20%) / 442 t/s (-22%) / 4696 MiB / RAM 17.4G. I-Quality = 0 Q3:
-        experts Q6_K (blocos 1-4,23-27), Q5_K (5-9,18-22), IQ4_XS (10-17); Compact tinha 18/27
-        camadas em Q3_K. Escolhido pelo dono 18/dez: qualidade>velocidade, nada de Q3. sha 7c4be2c2.
-# [REATIVADO 19/dez/2026 — embaixador OpenBMB] pesos Q8_0 restaurados: ~/.llama-models/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf (1153529216, HF MATCH)
+      note: 'PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD; quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez (unit-spawn da sessao irma, autorizacao do dono): R1d APEX @262K BOOTOU pp 676.6 t/s (o maior da casa!) / tg 30.24. ESCADA DE FLAGS 05/dez (régua informal, 3 gens x 200 tok): -n-cpu-moe 28 threads-padrao = 32.5 | -t 10 -tb 16 = 27.6 (FORA: o house-standard do 26B NAO transfere pro 15B/2.5B) | + moe-cache-mib 1024 = 25.9 (MISS via PCIe < compute CPU, FORA - 2 confirmaçoes) | threads-padrao + -n-cpu-moe 26 = 34.5 med / 37.0-37.1 warm VENCEDOR (+6% baseline; +25% vs era Q4_K_M) | n-cpu-moe 24 = 33.6 | 22 = OOM de boot. VRAM medida 3958 MiB @262K. Rename a2.5b 05/dez (fragment/footer/webui row/dirs local+HD). Gen 0.9 s com cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%: re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ + minicpm5-15b-a2.5b/ (DSpark 0.86 GB). TROCA DE QUANT 18/dez (A/B mesmo binario build 5474, mesma cmd, prompt 3372 tok): I-Compact 40.3 t/s decode / 568 t/s prefill / 4419 MiB VRAM / RAM 14.6G vs I-Quality 32.2 t/s (-20%) / 442 t/s (-22%) / 4696 MiB / RAM 17.4G. I-Quality = 0 Q3: experts Q6_K (blocos 1-4,23-27), Q5_K (5-9,18-22), IQ4_XS (10-17); Compact tinha 18/27 camadas em Q3_K. Escolhido pelo dono 18/dez: qualidade>velocidade, nada de Q3. sha 7c4be2c2.'
   minicpm5-1b:
     name: MiniCPM5 1B
     description: Dense 1B Transformer built for on-device deployment, designed for local assistants, coding agents, tool-use workflows, and hybrid reasoning.
@@ -1379,9 +1080,9 @@ models:
     ttl: 60
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
@@ -1406,16 +1107,12 @@ models:
       context_length: 131072
       embedding_length: 1536
       quantization: Q8_0
-# MiniCPM5-2B (OpenBMB) — GGUF oficial Q8_0; 19/dez/2026 (embaixador OpenBMB)
-# Dense 2B (42 camadas, GQA 16Q/2KV head_dim 128, ctx nativo 131072, vocab 130560)
-# arch llama (roda em vanilla/ik). Hybrid thinking (enable_thinking), tool calls.
-# Samplers do vendor: temp 1.0 / top_p 0.95 / min_p 0.
   minicpm5-2b:
     name: MiniCPM5 2B
-    description: "OpenBMB MiniCPM5-2B (dense 2B) — on-device agent model for local assistants, coding agents, tool-use and reasoning; 131K context; hybrid thinking."
+    description: OpenBMB MiniCPM5-2B (dense 2B) — on-device agent model for local assistants, coding agents, tool-use and reasoning; 131K context; hybrid thinking.
     tags:
-      - tools
-      - think
+    - tools
+    - think
     cmd: '${llama_server} --port ${PORT}
 
       --model ${models_dir}/minicpm5-2b/MiniCPM5-2B-Q8_0.gguf
@@ -1458,16 +1155,16 @@ models:
     ttl: 60
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
     metadata:
       size: ~2.68 GB (Q8_0)
       context: 131072
-      vram_usage: '~4.9 GB VRAM @131K (85%), --fit-target 900 (medido 19/dez)'
+      vram_usage: ~4.9 GB VRAM @131K (85%), --fit-target 900 (medido 19/dez)
       source: openbmb/MiniCPM5-2B-GGUF (Q8_0, 2679710688) + DSpark BF16 652730240 disponivel
       kv_cache: q8_0/q8_0
       features:
@@ -1485,97 +1182,9 @@ models:
       embedding_length: 2048
       quantization: Q8_0
       note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
-# Pack of Pups (Loyal AI; base Qwen4-35B-A3B) — 35B MoE ternario (3B ativos) + Engram 20.5B, 19/dez/2026
-# GGUF PTQ1_S do DogukanUrker (repack bit-exact do pack Loyal; PTQ1_S = PTQ1_0 128 trits base-3
-# + step 2-bit/4 pesos). Roda SO no fork PrismML-eng llama.cpp (commit 751851bfd + patch do repo):
-# ${prism2_llama_server}. Nao roda em vanilla/ik (PTQ1_S + hadamard explicit-post sao do patch).
-# 6GB (RTX 3050): 40/40 layers de experts na CPU (--n-cpu-moe 40), ctx 65536, KV q4_0; VRAM 4.9GB
-# (85%); Engram 4.5GB no SSD via --lazy-mode on -ot per_layer_token_embd=CPU.
-# Medido 19/dez: load 18s; prefill 258 t/s (2890 tok); decode 11.2-11.5 t/s (N=2).
-# O card (3060 12GB, n-cpu-moe 11, 262K) da 37 t/s decode / 300-430 prefill / 11.8GB VRAM.
-  pack-of-pups:
-    name: Pack of Pups 35B-A3B (PTQ1_S)
-    description: "Loyal AI's Pack of Pups — 35B ternary MoE on Qwen4-35B-A3B (40 layers x 256 experts, 9 active, plus 20.5B Engram). Bit-exact PTQ1_S GGUF repack; runs on the PrismML llama.cpp fork."
-    tags:
-      - tools
-      - think
-    cmd: |
-      ${prism2_llama_server} --port ${PORT}
-      -m ${models_dir}/pack-of-pups-ptq1s/pack-of-pups-PTQ1_S.gguf
-      -ngl 99
-      --n-cpu-moe 40
-      -c 65536
-      -fa on
-      --jinja
-      -np 1
-      --load-mode mmap
-      --lazy-mode on
-      -ot per_layer_token_embd=CPU
-      --cache-type-k q4_0
-      --cache-type-v q4_0
-      -b 2048
-      -ub 512
-      --temp 1.0
-      --top-p 0.95
-      --top-k 20
-      --min-p 0.0
-      --reasoning on
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          temperature: 1.0
-          top_p: 0.95
-    ttl: 0
-    health_check_timeout: 600
-    capabilities:
-      in:
-        - text
-      out:
-        - text
-      tools: true
-      reranker: false
-      context: 65536
-      reasoning: true
-      reasoning_efforts:
-        - off
-        - low
-        - high
-        - xhigh
-    metadata:
-      size: "17.13 GB (PTQ1_S: experts 32.2B ternary + Engram PTQ1_0 + Q8_0 attn/shared)"
-      context: 65536
-      vram_usage: "~4.9 GB VRAM @64K, n-cpu-moe 40 (medido 19/dez)"
-      source: "DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF (sha fa440f1d..., 17.131.740.704 bytes; repack bit-exact de LoyalAI/Pack-of-Pups; Apache-2.0)"
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: qwen4exp
-      parameters: 35000000000
-      active: 3000000000
-      embedding_length: 2048
-      context_length: 262144
-      quantization: PTQ1_S
-      note: 'NOVO 19/dez/2026. Nao roda em vanilla/ik: precisa do fork PrismML-eng llama.cpp (commit 751851bfd + patch runtime/pack-of-pups-ptq1s-prism.patch do repo do DogukanUrker) — binario prismml-eng-llama.cpp/build/bin/llama-server. No 6GB, --n-cpu-moe 40 (todos experts CPU) e ctx 65536 (KV q4_0 0.74GB): prefill 258 t/s, decode ~11.3 t/s; VRAM 4.9GB. Sem MTP/visao (o release Loyal nao tem). Samplers Loyal: temp 1.0/top_p 0.95/top_k 20/min_p 0. Nao validado ainda em benchmark de qualidade (o card do arquivo tambem nao rodou).'
-# -------------------------------------------
-# QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
-# Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
-# Experts ~20GB (IQ1_M) em RAM via -cmoe; PLE (26.8 GiB) streama do SSD
-# (--ngram-ssd DEFAULT-ON neste fork para arch qwen4exp); dense/KV/routers na GPU.
-# MTP draft externo quimmedes Q4_0 (2.2 GB). Arch qwen4exp — o -ssd full streaming
-# ABORTA nesse arch (GGML_ASSERT get_usage NULL, medido 27/out no Groot, mesma arch).
-# Descendente de: experimento Groot-65B-A6B (distill deste modelo, _disabled).
-# -------------------------------------------
   qwen38-flash-next-1m:
     name: Qwen3.8 Flash Next 1M
-    description: "Teste do grandão — 125B/6B MoE do Qwen (linhagem qwen4exp, distill do Groot). Lane experimental: viabilidade de decode 4-8 t/s com experts IQ1_M residentes em RAM."
+    description: 'Teste do grandão — 125B/6B MoE do Qwen (linhagem qwen4exp, distill do Groot). Lane experimental: viabilidade de decode 4-8 t/s com experts IQ1_M residentes em RAM.'
     cmd: 'env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT}
 
       --model ${models_dir}/qwen38-flash-next-ud-iq1m/UD-IQ1_M/Qwen3.8-Flash-Next-UD-IQ1_M-00001-of-00003.gguf
@@ -1624,16 +1233,16 @@ models:
     unlisted: true
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 16384
     metadata:
-      size: "~74.5 GiB (UD unsloth, split 3) + 2.2 GiB MTP draft"
+      size: ~74.5 GiB (UD unsloth, split 3) + 2.2 GiB MTP draft
       context: 16384 (GGUF declara 262144 — teto da casa por RAM/VRAM)
-      vram_usage: 'a medir'
+      vram_usage: a medir
       source: unsloth/Qwen3.8-Flash-Next-GGUF (UD-IQ1_M) + quimmedes/Qwen3.8-Flash-Next-MTP-GGUF (Q4_0)
       kv_cache: q8_0/q8_0 (-kvu), draft q4_0
       features:
@@ -1657,8 +1266,8 @@ models:
     name: Whittle Qwen3.8 45B-A3B
     description: David Aylward (logic65) experimental research model, now retired. 45B MoE with 3B active, built from Qwen3.6-35B-A3B in the Qwen3.8-Flash-Next format. Healed community checkpoint targeting long-tail knowledge and long-context reasoning; text only.
     tags:
-      - think
-      - tools
+    - think
+    - tools
     cmd: env LD_LIBRARY_PATH=${env.HOME}/git/cafe-llama.cpp/build/bin ${cafe_server} --port ${PORT} --model ${models_dir}/whittle-45b/Whittle-Qwen-3.8-45B-A3B-Q4_K_M.gguf --ctx-size 131072 --jinja --parallel 1 --cache-type-k q4_0 --cache-type-v q4_0 --flash-attn on -cmoe -ngl 99 -b 512 -ub 128 --lazy-mode off --temp 0.7 --top-p 0.8 --top-k 20 --repeat-penalty 1.05 --reasoning-budget 8192 --metrics
     filters:
       stripParams: temperature, top_p
@@ -1672,9 +1281,9 @@ models:
     health_check_timeout: 900
     capabilities:
       in:
-        - text
+      - text
       out:
-        - text
+      - text
       tools: true
       reranker: false
       context: 131072
@@ -1699,22 +1308,6 @@ models:
       embedding_length: 2048
       quantization: Q4_K_M
       note: '35B body (Qwen3.6-35B destilado p/ qwen4exp: GDN+FA interval 4, hyper-connections, 180 experts) + os 76 experts podados do Qwen3.6-35B recolocados (256/layer, 8 ativos + shared) + tabela n-gram hashada 10B (8 heads x 4.880.000 rows). Heal 28/out/2026: LoRA rank-16 nos experts 180-255 + rank-8 nos attention/SSM output (professor Qwen3.8-27B, 411 steps); ensinou niveis de reasoning-effort (xhigh default / low / medium via kwarg reasoning_effort — low ~18% menos tokens, mesma acuracia GSM8K). Medidas do autor NESSE Q4_K_M: HumanEval/HE+ 75.6/72.6, MBPP+ 65.9, tool-use 96/96, MATH-60 44 com 1690 tok/resposta, long-tail 111/252 vs 94 do 35B (p<0.001 — os experts restaurados compram vocabulario); GSM-50 40 vs 44 do 35B (queda real); healed PopQA 77/288 vs 54 do splice. Sem MTP (bloco max 39 nos 1022 tensores), sem vision/mmproj. RECEITA ATUAL: -cmoe -ngl 99 --lazy-mode off = receita comprovada da familia (whittle-35b ONYX: 391 ok, 19-23 t/s em 18/out); experts+tabela em page cache file-backed do SO (PERSISTE pos-restart — pedagio de recycle menor que o -ssd). REVERT 04/nov noite (dono): -ssd + knobs (--ssd-predict/--ssd-io-threads 4/ --ssd-cache-mb 4096) testado e REJEITADO — pedagio frio de ~137s pos-boot (fill SSD-bound, GPU 6%, fans parados, prompt_tokens 0 ate completar) e prefill de testchat travando 160s+; insuportavel interativamente. MEDIDO NO -cmoe (04/nov, pos-revert): 1a request pos-recycle = 15.5s (page cache do SO aquecido), 2a = 2.7s/40 tok; VRAM 4.03 GiB (66%), RAM 5.8 GiB usada. Numeros do -ssd (historia): boot 94s, 14.6 t/s decode aquecido, TTFT 2.8s, 4/4 tools, think toggle real, sem kpool crash (mesmo build onde o groot-65B mrd crasha — conversao do autor passa). KV q4_0/q4_0 intocado (regra do dono). Tabela n-gram = load-bearing: quantizada junto no Q4_K_M do autor (as medidas do card SAO nesse arquivo); nunca droppar linhas. --lazy-mode off OBRIGATORIO. Sampler da autora: 0.7/0.8/top_k 20/rp 1.05 — greedy decodifica em loop. PRATICA: ping de aquecimento apos todo boot da lane (config reload recicla e cobra o pedagio de novo). ttl 0 = nao desloca sozinha. Lane fast: DECIDIDO CONTRA pelo dono (04/nov noite): RAM pinada do 45B ficaria na boca da banda (~24-25/31) e o dono preferiu nao arriscar — sem lane ik planejada; se um dia reconsiderar, o candidato e Q3_K_M 19.85 GiB com -ot parcial 0-5 (receita whittle-35b-fast em _disabled). APOSENTADO COM HONRAS 05/nov/2026: gguf deletado por decreto do dono, substituido pelo nex-n2.5-mini como lane de computer-use. Restore: hf download whittleOrg/Whittle-Qwen-3.8-45B-A3B-GGUF Whittle-Qwen-3.8-45B-A3B-Q4_K_M.gguf --local-dir ~/.llama-models/whittle-45b/.'
-# Hooks: ações na inicialização do llama-swap
-# preload: carrega modelos síncronamente antes de aceitar requests
-# Ideal para vLLM (startup lento = 30-90s sem warm-up)
-# NOTA: preloads desabilitados temporariamente — ocupam GPU e bloqueiam swap pra SGLang
-# Para reabilitar: descomente as linhas preload abaixo
-# hooks:
-#   on_startup:
-#     preload: []
-# - "qwen3.5-0.8b-vllm"
-# - "lfm2.5-1.2b-vllm"
-# ============================================
-# SCHEDULER (routing.scheduler, v279+)
-# Prioridade de fila: interativo acima de batch.
-# q435 = agente interativo (opencode/phone); mc5 = agente leve (Pi).
-# Não impede evict (isso é do router); só ordena a fila.
-# ============================================
 routing:
   scheduler:
     use: fifo
@@ -1723,290 +1316,28 @@ routing:
         priority:
           qwen4-35b-a3b: 10
           minicpm5-15b-a2.5b: 1
-
-# ============================================
-# SWAP MATRIX (v202+)
-# ============================================
-# O solver determina automaticamente qual combinação de modelos
-# pode rodar simultaneamente e quais descarregar quando necessário.
-#
-# ⚠️ REGRA CRÍTICA DE COEXISTÊNCIA:
-# Embedding e reranker (nomic, lfmemb, lfmcol) são CPU-only (~0.5GB total)
-# e NÃO consomem VRAM. Devem coexistir com QUALQUER LLM — leve ou pesado.
-# Todos os sets que agrupam LLMs DEVEM incluir as vars de embedding/reranker
-# no & (AND). Se uma var de embedding falta de um set, o solver trata
-# o embedding e o LLM como mutuamente exclusivos, causando ping-pong
-# de eviction (embedding evicta LLM cost 9+, LLM evicta embedding cost 1).
-#
-# Exemplo: heavy: "(qw36 | orn35) & (nomic | lfmemb | lfmcol)"
-# Veja references/new-model-workflow.md §6 para detalhes completos.
-# ============================================
-
 matrix:
   vars:
-    # Modelos pequenos
-    # q4: qwen3.5-4b  # removed Oct 11 2026 — qwen3.5-4b aposentado por decreto user (agents-a1-4b assume como padrão); handle órfão crasha config
-    # a1: agents-a1-4b  # OUTROU em Oct 12 2026 — régua disk N=5 fechada 124.4 (std 12.66; 03 zerado 1x, 01 tool_use 0 nas 5) — neohorse assumiu o trono 4B com dados (137.8)
-    # q4x: qwen3.5-4b-262k  # disabled Sep 20 2026 — user: cafe fica pros MoEs, 4B segue no prod upstream/ik; ctx alto não importa nesse modelo
-    # m5a: minicpm5-1b-agentic  # disabled
-    # lfm8: lfm2.5-8b-a1b  # REMOVED Sep 10 2026 — GGUF deleted (bench 16/105, user confia no 2.6b); fragment em _removed/
-    # lfm26: lfm2.5-2.6b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/
-    # nb42: nanbeige4.2-3b  # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso deletado; restore: re-download owao Q4_K_M + descomentar  # ATIVO RE 30/nov — forjado do zero pelo dono (looped 3B, ik KV-lógico @131K); card: LCB-v6 72.5
-    # nb43: nanbeige4.3-3b  # APOSENTADA 16/dez/2026 (dono: sem uso futuro; par2 no HD) — classe sp26/nb42
-    # s5h: s5-nano-heretic  # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, pesos deletados; restore: re-download mradermacher + descomentar  # ATIVO 30/nov — S5-nano (maritaca, PT-BR) + ablação heretic v1.2.0 (KL 0.0408, visão/MTP intatos); ik canônico A/B 08/nov
-    # Especialista logica formal (webAI, base Granite 4.2-3B da IBM) — lane nova, nao substitui
-    # twp: twil-lm3-pro  # APOSENTADO 31/10/2026 (dono) — GGUF deletado, fragment _disabled/ + HELPER; restore: re-download webAI Q6_K + mv fragment
-    # Portal 2 personality cores (degenerate, Q8_0, LFM2.5) — publicados no HF 10/nov
-    # adventure continua fora (sem judge formal; staging local em ~/git/ai/portal-cores)
-    # spc: portal-core-space  # APOSENTADO 27/11/2026 pós-aula (dono) — pesos fora de novo; fragment unlisted, receita intacta
-    # fct: portal-core-fact  # APOSENTADO 25/nov/2026 (dono — publicado no HF) — pesos deletados; fragment unlisted, receita intacta
-    # Empero Qwen3.8 distillations REMOVED Sep 10 2026 — GGUFs deleted (eq2: sem caso de uso; eq4: nunca surpreendeu), fragments em _removed/
-    # Pollard memory-fit Qwen2.5-Coder-1.5B (FIM, imatrix, CPU-only)
-    # qpfim: qwen2.5-coder-1.5b-pollard  # APOSENTADO 10/dez/2026 (dono: "aposenta tudo") — FIM CPU-only saiu; fragment _retired/; pesos (qwen2.5-coder-1.5b-pollard-new, 874 MB) espelhados no HD byte-exato; restore: mv fragment _retired/ → models/ + rsync pesos HD→SSD + descomentar
-    # k2fim: k2-horizon-3.7b-pollard-fim  # _disabled 16/out — pesos deletados (aperto SSD)
-    # k2p: k2-horizon-3.7b-pollard  # _disabled 16/out — idem
-    # k2: k2-horizon-36b  # _disabled 16/out — pasta k2-horizon-36b deletada
-    # g12p: gemma4-12b-pollard  # REMOVED Oct 1 2026 — GGUF Pollard deletado (disk 95%); restore: mv _disabled/ → models/
-    # GPT-2 124M — museum piece (2019 original, completion-only, ctx 1024)
-    # gpt2: gpt-2-124m  # desativado 17/09 (disk; restore: _disabled)
-    # gpt2xl: gpt-2-xl  # DISABLED Oct 3 2026 - GGUF deleted (pedido user); fragment em _disabled/; restore: descomentar + mv fragment
-    # Manacá 1B Instruct — PT-BR do zero (LNCC × NII/LLM-jp), pesquisa experimental
-    # man1: manaca-1b-instruct  # DISABLED Oct 3 2026 - GGUF deleted (pedido user); fragment em _disabled/; restore: descomentar + mv fragment
-    # inst: instella-moe-16b  # disabled
-    # Vision
-    # ocr: glm-ocr  # APOSENTADO 25/nov/2026 (dono — sem uso) — pesos deletados; fragment unlisted, receita intacta
-    # MiniCPM-OCR 1.0 (OpenBMB out/2026, arch qwen35) — doc parse (text/table/formula)
-    # DSpark draft (arch dflash) acoplado no cmd (nao carrega standalone)
-    mocr: minicpm-ocr-1.0  # REATIVADO 19/dez/2026 (embaixador OpenBMB; pesos do HD + DSpark ativo)
-    # uocr: unlimited-ocr  # disabled Aug 2026 — unused
-    # qwvl: qwen3-vl-4b  # REMOVED Sep 10 2026 — GGUF deleted (A/B lfm2.5-vl-3b pendente pro enhance do H3); fragment em _removed/
-    # lfmvl3: lfm2.5-vl-3b  # APOSENTADO 27/out/2026 a pedido do dono — fragment em _disabled/; A/B p/ enhance do H3 cancelado junto
-    # MiniCPM-V 4.7 (out/2026): denso 1B (Q8_0, ~2.2GB VRAM) + MoE 35B-A3B (mix oficial, experts RAM)
-    # PR #29416 (M-RoPE rope.section_order): cafe v0.76 (13/Out) mergeou; ik ainda sem
-    # mcv1: minicpm-v-4.7-1b  # APOSENTADO 21/out 2026 — GGUF deletado, fragment em _removed/; o 35b (mcv35) fica
-    mcv35: minicpm-v-4.7-35b  # REATIVADO 19/dez/2026 (embaixador OpenBMB)
-    # lfm24: lfm2.5-24b-a2b  # APOSENTADO 24/nov/2026 (dono, "com honras" — 2ª aposentadoria; reativado 17/nov sem serventia recorrente) — fragment _disabled/, GGUF APEX-I-NanoPlus deletado (~7.6G); restore: fragment + re-download IsValorum/LFM2.5-24B-A2B-APEX-I-NanoPlus-GGUF (imatrix m9ter1a)
-    # lfm24f: (deletado 17/nov — a -fast ik virou o default unico)
-    # Novos donos da fleet pós-laguna (21/out 2026) — papéis do sprach
-    # orn35: APOSENTADA 16/11/2026 (dono) — ornith-1.5-35b-heretic em _disabled/, GGUFs deletados; papel code do sprach sem dono por enquanto
-    # orn35f: idem (lane fast ik da mesma aposentadoria)
-    # flint11: flint-v1.1-40b  # APOSENTADO 03/dez (dono: nao vai acostumar) — Flint v1.1 APEX-I-MiniPlus-V2.1 40B MoE cafe -cmoe 262K MAX-first; backup provado no HD (rsync + sha d2ea16ae, indice duplo); fragment em _disabled com epitaph; pertencia ao pesados-session
-    mc5: minicpm5-15b-a2.5b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
-    q435: qwen4-35b-a3b  # ATIVO 03/dez — Qwen4-35B-A3B flagship aberto (qwen4exp A3B, engram+MTP, visão, 1M nativo); vanilla -cmoe UD-IQ2_M
-    # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
-    # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
-    # grootf: (integrado no groot 17/nov — a -fast vira o id unico; ver epitaph no git)
-    # qw38c: qwen3.8-flash-coder  # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop de path, R73k reasoning queimado; think-on code vazio) — fragment _disabled/ + epitaph; GGUF deletado
-    # qw38cf: qwen3.8-flash-coder-fast  # aposentado junto (fast ik; tool parser resolvido pelo sharp, o fix permanece)
-    # flintf: flint-40b-a2b-fast  # APOSENTADO 27/out/2026 pelo dono ("nao vale vs resto") — lanes desativadas; fragment em _disabled/; rm do GGUF pendente de OK (destrava disco pro Groot 65B)
-    # flint: flint-40b-a2b  # APOSENTADO junto 27/out/2026
-    # groot: groot-19b-a3b  # REMOVIDO 27/out/2026 — lane cafe -cmoe lenta demais na regua do dono; fragment em _removed/
-    # grootf: (fundido no groot 27/out/2026 — o dono pediu id sem sufixo; unico backend ativo e o ik)
-    # groot: groot-19b-a3b  # APOSENTADO 28/out/2026 pelo dono — bug de re-serialização do parser de tool calls do ik; fragment em _disabled/; GGUF deletado (re-download via HF, fonte no fragment)
-    # groot: groot-19b-a3b  # APOSENTADO (final, 1 semana reativado sem serventia) 11/nov/2026 pelo dono — semSmoke: retirado direto da régua; fragment + -fast em _disabled/; GGUF 12GB deletado (libera disco pro Groot 65B)
-    # qw38d: qwen38-27b-defiance  # RETIRADO 25/out/2026 c/ honras — testchat: 3.2 t/s sofrivel; 2ª aposentadoria da família (1ª ago/26 'too slow'); GGUF deletado (REINSTALAR-DEFIANCE-2026-10-25.md)
-    # qw38df: qwen38-27b-defiance-fast  # RETIRADO junto — MTP 4.3 t/s não salvou na régua do dono; fragment em _disabled/
-    # bs2: bonsai2-9b  # APOSENTADO 31/10/2026 (dono) — GGUFs (PTQ1_0 + PQ2_0-MTP + mmproj) deletados, fragments _disabled/; papel query do sprach morre com ele
-    # g4: gemma4-e2b  # REMOVED Sep 10 2026 — GGUF QAT deleted (maturidade em outros modelos); fragment em _removed/
-    # ling: ling-3.0-tiny  # disabled Aug 2026 — doom loop in Pi agentic bench
-    # Pesados (offload)
-    # aw: agentworld-35b  # disabled Aug 2026
-    # orn15: MERGED no heretic 05/10 (fragment em _disabled/ornith-1.5-35b-onyx-old.yaml; GGUF deletado)
-    # glm: glm-4.7-flash  # REMOVED Sep 09 2026 — GGUF deleted (14.6GB), cloud/OpenRouter cobre fallback; fragment em models/_removed/
-    # q36: qwen3.6-35b-a3b-heretic  # APOSENTADO 02/nov 2026 (dono) — vocab identico ao ornith (248.320, headers GGUF); GGUFs deletados; fragment em _removed/; reinstall: HF Qwen/Qwen3.6-35B-A3B + quant APEX-I-Mini (mudler/positron)
-    # Baseline de codigo APEX I-Compact (sem heretic, sem MTP) + variante cafe; Oct 1 2026
-    # qc30/qc30f: REMOVED Oct 06 2026 — qwen3-coder aposentado (cafe + fast; GGUF 14.7GB deleted).
-    # N=5 canônico: 118.0/155 (piso 106). Fragments em _removed/
-    # q36hc: MERGED em q36 05/10 (o "-cafe" virou o heretic oficial; o ik é -fast em _disabled/)
-    # occ: occamy-1.0  # REMOVED Sep 27 2026 — bench 141.4±4.4 N=5, abaixo do ornith; GGUF deleted 15.4GB; fragment em _removed/
-    # k2: k2-horizon-36b  # _disabled 16/out — pasta k2-horizon-36b deletada; NORMAL era cafe 0.75 @131K
-    # k2h: k2-horizon-7b  # REMOVED Sep 16 2026 — errático em chat (idioma/identidade, tool-loop instável); GGUF a decidir; fragment em _removed/
-    # nex25: nex-n2.5-mini  # REMOVED Sep 10 2026 — GGUF deleted (21GB); rejeitado na régua: 34/75 phase1, think-loop em tasks c/ deliverable, MAS 25/25 no 06-sec web-only (nicho web-research); re-avaliar se mudler soltar APEX/ONYX; fragment em _removed/
-    # Bonsai 1-bit disabled Aug 2026 — user request
-    # bonsai1: bonsai-27b-1bit
-    # neo4: neohorse-1-4b  # removed Oct 11 2026 — neohorse aposentado + GGUF fora; handle órfão crasha o config (matrix refs unknown model)
-    # Qwen3.8-27B dense 1-bit disabled Aug 2026 — too slow, user never uses
-    # qw38: qwen3.8-27b
-    # qw38p: qwen3.8-27b-pollard  # removed Aug 30 2026 — 2.75 tok/s, superseded by bonsai-27b (10x faster, same class)
-    # Qwen3.8-27B GSQ-RCO IQ2_S-mtp removed Sep 20 2026 — 3.6 t/s ainda lento demais pro uso; GGUF deleted; fragment em _disabled/
-    # q38g: qwen3.8-27b-gsq
-    # Bonsai removed Sep 20 2026 — user nunca usa; GGUF deleted; fragment em _disabled/
-    # REATIVADO 07/nov — vanilla (kernels Q1_0 upstream + ngram-mod), dense 27B binário 1.125 bpw, 131K
-    # b27: bonsai-27b  # APOSENTADO 12/nov/2026 (dono) — probe 2048 reprovado; fragment _disabled/ + epitaph; GGUFs em disco (4.2GB)
-    # Tradução
-    # tg: translategemma-4b  # APOSENTADO 10/dez/2026 (dono) — role [model.translate] do sprach morre junto; fragment _retired/; pesos espelhados no HD (2.49 G, MATCH); restore: mv fragment + rsync + descomentar
-    # Português jurídico (Qwen3.5-9B LoRA, instruct)
-    # athenas: athenas-symbiote-9b  # disabled
-    # Audio
-    # asr: qwen3-asr-0.6b  # disabled
-    # ASR (speech-to-text) do Kilo Code — CPU-only, 0 VRAM. Fica em grupo AND
-    # PROPRIO em todos os sets (ver as sets abaixo): assim ele nunca evicta um
-    # LLM vivo e nunca e evictado por um. Diferente do grupo OR (lfmcol|eg2),
-    # onde os dois embeddings sao alternativas um do outro.
+    mocr: minicpm-ocr-1.0
+    mcv35: minicpm-v-4.7-35b
+    mc5: minicpm5-15b-a2.5b
+    q435: qwen4-35b-a3b
     pkstt: parakeet-tdt-0.6b-v3
-    # Embedding
-    # nomic: nomic-embed-text-v2-moe  # REMOVED Sep 10 2026 — obsoleto vs nemotron-3-embed (2048 dims); fragment em _removed/
-    # lfmemb: lfm2.5-embedding-350m  # DE-REATIVADO DE VOLTA 27/11/2026 pós-aula (dono) — GGUF fora de novo; colbert+eg2 cobrem embed
-    # nemb: nemotron-3-embed-1b  # REMOVIDO 12/nov/2026 (dono) — peso fora do disco; recovery: conversão manual, receita no header do download-models.sh (REAÇÃO: 09/nov LUC-148/149)
-    # Multimodal embedding (Google, 740M, texto+img+audio+video, 768d MRL, Apache 2.0)
     eg2: embeddinggemma-2
-    # Reranker (late-interaction, CPU-only)
-    # lfmcol: lfm2.5-colbert-350m  # APOSENTADO 10/dez/2026 (dono) — reranker late-interaction; arquivo unico lfm2.5-embed/LFM2.5-ColBERT-350M-Q8_0.gguf espelhado no HD (378 MB, MATCH); sets rerank_*/embed_only comentados junto; restore: mv fragment + rsync gguf + descomentar
-    # Decision models (System One scorers, /v1/systemone) — exclusive no
-    # matrix (fora de sets). HISTORICO: laya DESINSTALADO 20/out (recall@3 21%);
-    # julia-1 APOSENTADO 11/nov/2026 (dono: snake em refactor, sem uso) —
-    # fragment em _disabled/, GGUF 144M apagado (ggml-org/Julia-1-GGUF re-download).
-    # MiniCPM-OCR-Jev (OpenBMB) — scorer 0-1 de qualidade de candidatos OCR
-    # (2 scores via pooled output, UMA passada). CPU-only (doutrina decision).
-    # Uma pergunta fixa (prompt no template do GGUF), rota /v1/systemone.
-    mojev: minicpm-ocr-jev  # REATIVADO 19/dez/2026 (embaixador OpenBMB; pesos do HD)
-    # sp26: spark-x2.6-4b  # APOSENTADO 10/dez/2026 (dono) — pesos JA AUSENTES do SSD (lane zumbi: fragment apontava GGUF inexistente local); espelho HD models/llama-models/spark-x2.6-4b/ (9.5 G); default do sprachspiel migrado p/ cyber-tiel-coder; restore: rsync HD + mv fragment + descomentar
-    # raon: raon-1-nano  # APOSENTADO 25/nov/2026 (dono) — pesos deletados; fragment unlisted, receita intacta
-    # raonmini: raon-1-mini-preview  # APOSENTADO 15/nov/2026 (dono, sem uso) — fragment _disabled/ + pesos fora (16 GB); raon-1-nano permanece
-    # saluki27: saluki-27b  # REMOVIDO 12/nov/2026 tarde (dono, orçamento disco p/ H3-Image) — foi reativado hoje de manhã; recovery: fragment _disabled/ + hf download ConwayResearch/Underdog-Saluki-27B-1.0
-    # bs2t: bonsai2-27b  # RE-APOSENTADO 12/nov/2026 à noite — degenera em word-salad com system prompt >=4k chars (bissecção provada; git history p/ prova) — PRISML fork fica em ~/git/prismml-eng-llama.cpp
-    # tq3d: qwen3.5-4b-3d-coder  # APOSENTADO 12/nov/2026 (dono) — probe 2048 reprovado 2/7 + fidelidade multimodal nula; fragment _disabled/ + epitaph; restore no epitaph
-    # nbe4: nemotron-bolt-e4b  # APOSENTADO 31/10/2026 (dono) — GGUFs (UD-Q4_K_XL 5.1G + dflash draft) deletados, fragment _disabled/; restore: re-download unsloth (GATED)
-    lfm317: lfm3-1.7b  # ATIVO 27/out: LFM3 1.7B dual-mode (plain + [handle-think-EXTINTO 12/nov/2026]), slots 5x64K ~4.4GB na 3050. 30/out: entrou SEM var — solver tratava como exclusivo e cada FIM do pollard o despeja (ping-pong cravado no journal 30/out 14:53)
-    # lfm3lp: lfm3-loop-1.7b  # REMOVIDO 02/dez/2026 (dono) — extinção total ("como se nunca tivesse existido"): fragment git rm + surgery scripts fora + GGUF deletado  # 28/nov: candidato depth-loop (tuned oficial + janela 8-11 x2 alpha 0.5, training-free); eval A/B vs lfm317 pendente; var OBRIGATORIA (licao 30/out: sem var = exclusivo no solver = ping-pong)
-    # sn9: sensenova-loop-9b  # RETIRADO de novo 17/nov ~23:20 (prefill O(n^2) em CPU mata agente; epitaph em _disabled/) 
-    # sn9v: sensenova-loop-9b-vision  # RETIRADO junto # fragment em _disabled/
-
-    # 05/dez/2026: POLITICA NOVA de aposentadoria: fragments -> models/_retired/, linha sai do footer inteira
-    # (vars/sets/evict), pesos deletados so com backup byte-exato provado no HD. Hoje: lag, mcv47, orn9h.
-    # (mcv47 e orn9h nao tinhan refs ativas no footer - so o historico comentado.)
+    mojev: minicpm-ocr-jev
+    lfm317: lfm3-1.7b
   sets:
-    # LLM pequeno + Vision + Embedding (gpt2 desativado 17/09, disk)
-    # small_vision: "(spc | fct) & (lfmcol | eg2) & pkstt"  # APOSENTADO 25/nov/2026 (dono): spc/fct fora — sem lane vision pequena no set  # 24/nov: lfm24 aposentado (dono) | 12/nov: nemb saiu (REMOVIDO, dono)  # 11/11: +mcv47 (aposentado 21/nov, GGUF removido — mcv47 retirado do set) | 10/11: +spc/fct (portal cores publicados no HF) | 12/11: tq3d aposentado
-
-    # LLM pequeno + Embedding (sem vision)
-    # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
-    # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "lfm317 & eg2 & pkstt"  # 10/dez: -sp26 -qpfim -lfmcol (aposentados c/ honras) | 16/dez: -nb43 (aposentada c/ honras - dono) | 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
-
-    # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "lfm317 & pkstt"  # 10/dez: -sp26 (aposentadoria c/ honras) | 16/dez: -nb43 (aposentada) | 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
-
-    # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
-    # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
-
-    # Vision models (sozinhos ou com embedding/reranker)
-    # vision_only: "ocr"  # APOSENTADO 25/nov/2026: glm-ocr aposentado (dono); mcv35 aposentado 21/nov; mocr _disabled 02/nov — sem lane vision no set
-    # vision_embed: "ocr & (lfmcol | eg2) & pkstt"  # APOSENTADO 25/nov/2026 junto com glm-ocr
-
-    # Modelos médios + Embedding/Reranker
-    # g12: gemma4-12b  # REMOVED Sep 10 2026 — era o "ouvido" do m3 --ref-audio; Music 3 pausado, ref-audio não usado; fragment em _removed/
-    # medium: REMOVIDO 21/out 2026 — a lane existia só para o laguna; com ele fora, o heavy cobre (lfm24 é MoE 24B/2.45B ativo, não precisa de lane "média"). Para ressuscitar: descomentar
-    # medium: "(lfm24) & (lfmcol | eg2)" # k2 _disabled 16/out (pesos deletados); q36 REMOVED Oct 8 2026 — aposentado (user decision); qc30 REMOVED Oct 6 2026 — coder aposentado; g12p REMOVED Oct 1 — disk
-
-    # Modelos pesados (offload) + Embedding/Reranker + CPU completion
-    # qw38 removed Aug 2026 — model disabled
-    # bonsai1 removed Aug 2026 — user request (reactivated as bonsai, Sep 2026)
-    # bonsai/bonsai2 removed Sep 20 2026 — fragments em _disabled/, GGUFs deleted
-    # glm removed Sep 09 2026 — see vars note
-    # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
-    # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(mc5 | q435) & eg2 & pkstt"  # 18/dez: -ctiel -ink (aposentados c/ honras, pesos fora)  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
-
-    # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
-    # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
-    # bs2_embed: "bs2 & (lfmcol | eg2) & pkstt"  # APOSENTADO 31/10/2026 junto do bs2 (papel query do sprach); k2/k2p/k2fim _disabled 16/out; q36 REMOVED Oct 8; orn15 merged no heretic
-
-    # Tradução (leve, cabe com embedding/reranker)
-    # translate_embed removed (hmt uninstalled)
-    # translate_only: "tg"  # APOSENTADO 10/dez/2026 (dono) — set morre com o tg
-
-    # External TTS (separate process, same GPU)
-
-    # Embedding/Reranker sozinho (RAG indexing, semantic search, reranking)
-    # AND entre todos os CPU-only: coexistem (zero VRAM) — OR evitaria em ping-pong
-    embed_only: "eg2 & pkstt"  # 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula | 31/10: lfmemb aposentado | 09/11: +nemb reativado | 12/nov: nemb REMOVIDO
-
-    # Reranker sozinho (late-interaction reranking, CPU-only)
-    # rerank_only: "lfmcol"  # APOSENTADO 10/dez/2026 (dono) — set morre com o colbert
-
-    # Reranker + Embedding (two-stage retrieval: dense → rerank)
-    rerank_embed: "eg2 & pkstt"  # 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula (OR vira single member) | 31/10: lfmemb aposentado | 09/11: +nemb | 12/nov: nemb REMOVIDO
-
-  # Custo de eviction (modelos mais caros pra recarregar = prioridade pra ficar)
+    small_embed: lfm317 & eg2 & pkstt
+    small_only: lfm317 & pkstt
+    heavy: (mc5 | q435) & eg2 & pkstt
+    embed_only: eg2 & pkstt
+    rerank_embed: eg2 & pkstt
   evict_costs:
-    # MiniCPM-V 4.7: barato de recarregar (1B 2.2GB GPU; 35B MoE ~11GB RAM, page cache)
-    mcv35: 4  # reativado 19/dez/2026
-    # b27: 4   # APOSENTADO 12/nov/2026 (dono) — GGUFs preservados em disco
-    # saluki27: 5  # REMOVIDO 12/nov
-    # tq3d: 2  # APOSENTADO 12/nov/2026 (dono) — restore no epitaph do fragment
-    # orn15: 9  # merged no heretic 05/10
-    # glm: 9  # REMOVED Sep 09 2026 — model deleted
-    # q36: 9  # APOSENTADO 02/nov 2026
-    # k2: 9  # _disabled 16/out (pesos deletados)
-    # qc30: 7  # REMOVED Oct 06 2026
-    # occ: 9  # REMOVED Sep 27 2026 — model deleted
-    # nex25: 9  # REMOVED Sep 10 2026
-    # qw38: 7  # disabled Aug 2026 — Qwen3.8-27B removed
-    # qw38p: 7  # removed Aug 30 2026 — Pollard superseded by bonsai-27b
-    # q38g: 8  # removed Sep 20 2026
-    # bonsai: 8  # removed Sep 20 2026
-    # bonsai2: 9  # re-instalado Oct 10 2026 — handle inativo até bench; 27B denso denso = caro de recarregar
-    # neo4: 2  # APOSENTADO 21/out 2026
-    # a1: 2  # OUTDO Oct 12 2026 (régua disk fechada 124.4)
-    # g4: 3  # REMOVED Sep 10 2026 — model deleted
-    # a ser evictado se ainda assim houver conflito de coexistencia.
+    mcv35: 4
     pkstt: 1
-    # ocr: 3  # APOSENTADO 25/nov/2026 (dono)
-    mocr: 3  # reativado 19/dez/2026
-    mojev: 1  # reativado 19/dez/2026
-    # qwvl: 3  # REMOVED Sep 10 2026
-    # lfmvl3: 3  # APOSENTADO 27/out/2026
-    # q4: 2  # removed Oct 11 2026 junto do modelo (aposentadoria qwen3.5-4b)
-    # a1: 2  # OUTDO Oct 12 2026 — régua disk 124.4 fechada; neohorse retomou
-    # q4x: 2  # disabled Sep 20 2026
-    # lfm8: 2  # REMOVED Sep 10 2026
-    # lfm26: 2  # APOSENTADO 21/out 2026
-    # lfm24: 4  # APOSENTADO 24/nov/2026 (dono) — lane removida, peso sai
-    # orn35: 9  # APOSENTADA 16/11/2026
-    # orn35f: 9  # idem
-    # qw38c: 9  # APOSENTADO 15/nov/2026 (dono)
-    # flint11: 9  # APOSENTADO 03/dez (backup no HD externo provado)  # 40B MoE 16.5G + experts RAM page-cache — classe ctiel/ink
-    mc5: 9  # 15B MoE 9.1G + experts RAM + KV RAM — classe ctiel/ink/flint11
-    q435: 9  # 35B-A3B 26.6GB + engram file-backed — classe ctiel/ink/mc5 (reload = page cache)
-    # qw38cf: 9  # aposentado junto
-    # flintf: 9  # APOSENTADO 27/out/2026
-    # flint: 9  # APOSENTADO 27/out/2026
-    # groot: 7  # APOSENTADO 28/out/2026 pelo dono — bug de re-serialização do parser de tool calls do ik (args unescape, quebrava agêntico no Kilo); fragment em _disabled/; GGUF deletado
-    # groot: 7  # aposentadoria final 11/nov/2026 — reativado 04/nov sem serventia; semSmoke
-    # qw38d: 7  # RETIRADO 25/out/2026
-    # qw38df: 7  # RETIRADO 25/out/2026
-    # bs2: 4  # APOSENTADO 31/10/2026 junto do modelo (ternary 9B + fork Prism; reload médio)
-    # lfm24f: 6  # (o fast/challenger ik — mesmo custo de reload; fora dos sets, vivendo só no A/B)
-    # twp: 2  # APOSENTADO 31/10/2026 junto do modelo
-    # eq2: 2  # REMOVED Sep 10 2026
-    # eq4: 3  # REMOVED Sep 10 2026
-    # qpfim: 1  # APOSENTADO 10/dez/2026 (dono)
-    lfm317: 2  # 1.7B Q8 ~2GB GPU
-    # lfm3lp: 2  # REMOVIDO 02/dez/2026 (extinção do loop)  # 1.7B looped Q8 ~2.1GB GPU
-    # spc: 1   # APOSENTADO 25/nov/2026 (dono)
-    # fct: 2   # APOSENTADO 25/nov/2026 (dono)
-    # sn9: 2  # retirado junto 17/nov
-    # sn9v: 4  # RETIRADO junto
-    # g12p: 3  # REMOVED Oct 1 2026 — GGUF Pollard deletado (disk 95%)
-    # gpt2: 1  # desativado 17/09 (disk; restore: _disabled)
-    # gpt2xl: 3  # DISABLED Oct 3 2026 - gpt2xl removido
-    # nomic: 1  # REMOVED Sep 10 2026
-    # lfmemb: 1  # DE-REATIVADO 27/11/2026 pós-aula junto do modelo (antes: APOSENTADO 31/10/2026)
-    # nemb: 1  # APOSENTADO 21/out 2026
-    # nemb: 1  # REMOVIDO 12/nov/2026 (estava REATIVADO 09/nov)
+    mocr: 3
+    mojev: 1
+    mc5: 9
+    q435: 9
+    lfm317: 2
     eg2: 1
-    # lfmcol: 1  # APOSENTADO 10/dez/2026 (dono)
-    # tg: 2  # APOSENTADO 10/dez/2026 (dono)
-    # Decision models (juizes /v1/systemone) - recarregam em ~2s, evictam primeiro
-    # laya: 1  # DESINSTALADO 20/out/2026
-    # julia: 1  # APOSENTADO 11/nov/2026 (dono: snake em refactor)
-    # sp26: 2  # APOSENTADO 10/dez/2026 (dono)  # 3,54 GB denso — reload barato
-    # nb42: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 2,4 GB looped — reload barato, classe do sp26
-    # 16/dez: nb43 aposentado (a linha do budget saiu com a aposentadoria) — classe do sp26/lfm317
-    # s5h: 2  # APOSENTADO 02/dez/2026 (dono, c/ honras)  # 3,1 GB c/ mmproj na RAM — reload barato, classe do sp26
-    # raon: 2  # APOSENTADO 25/nov/2026 (dono)
-    # raonmini: 6  # APOSENTADO 15/nov
-    # groot: 9  # APOSENTADO 24/nov/2026 (dono, "pode ser que volte") — GGUFs deletados; ver groot-19b.yaml em _disabled/
-    # grootf: 9  # integrado no groot 17/nov (a -fast vira o id unico)
-    # nbe4: 3  # APOSENTADO 31/10/2026 junto do modelo (5,06 GB denso — reload medio)
