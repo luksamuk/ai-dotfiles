@@ -1,6 +1,21 @@
 # Claude Code
 
-## Posição atual (17/nov/2026): uso SOMENTE via `claude-local`
+> ## AVISO — REMOVIDO DA MÁQUINA (19/dez/2026)
+>
+> O Claude Code (CLI) e o Claude Desktop foram **desinstalados do Navi** em
+> 19/dez/2026, junto com o wrapper `claude-local` (não existe mais em
+> `~/.local/bin`).
+>
+> Motivo: o Claude Code apagou arquivos do projeto do desenvolvedor Niko Veit
+> (Strata) durante um release — "Claude deleted files before my release today!
+> Madness" (https://x.com/coldniko/status/2134335326973808648). Foi a gota
+> d'água depois do histórico de coleta de dados documentado abaixo.
+>
+> Os arquivos deste diretório (`claude-local`, `settings.json`, este README)
+> ficam no repositório **apenas como registro histórico** do que era usado.
+> Nada aqui está instalado. **Não reinstalar.**
+
+## Posição histórica (17/nov/2026 — superada pelo aviso acima): uso SOMENTE via `claude-local`
 
 O Claude Code da Anthropic contém código que coleta dados do usuário (timezone,
 proxy, conexões de AI Lab) e injeta no prompt sem consentimento, com
