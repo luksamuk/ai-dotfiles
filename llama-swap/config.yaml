@@ -235,187 +235,6 @@ models:
       embedding_length: 1536
       quantization: Q4_K_M
       note: 'Arch raon1nano (KRAFTON Raon-1): dense "MoE-to-dense" — 3.1B total (1.5B efetivo; a diferença é a tabela de per-layer embedding 256d do vocab 259.840). Hibrido: 18 layers Raon Delta Attention (gated delta-rule, estado fixo — família DeltaNet) + 6 Gated MLA layers (kv_lora_rank 512, ~7 KiB/token total). Raon-mHC 4 streams, NoPE, tied embeddings. Backend ik_llama.cpp main 894f64ed (24/nov, com #2977/#2979/#2982/#2984) (arch raon1nano nativa: PR #2903, fix CUDA/MTP #2962, MLA opts #2799/#2804, SiTU fundido #2763). mainline e café NÃO têm o arch (PR comunitário #31107 fechado sem merge). MTP suportado pelo ik — house decision segue: non-MTP primeiro, A/B de MTP (GGUF _MTP) pendente de go do dono. Migrado do fork krafton (raon-1-nano-preview b1-4d72ff0) em 24/nov/2026. Smoke ik 24/nov: load OK @262144 ctx, VRAM 4453 MiB; prefill 1888 t/s @4434 tok; decode 78.1 t/s; TTFT 0.15s warm; tool calling OK via swap (get_weather, finish=tool_calls); VRAM +~500MiB vs fork (3937→4453). _sampling vendor (card "Sampling parameters"): thinking é DEFAULT e desabilitar não é recomendado — plain handle pins enable_thinking true, [handle-think-EXTINTO 12/nov/2026] fica como alias compatível com os mesmos pins. General: temp 0.1 + presence_penalty 1.5; Agentic/code: temp 1.0 + pp 0 (não há terceiro handle por política da frota — quem usa agentic sobrescreve no cliente). _Smoke 11/nov/2026 (swap, fork krafton-llama.cpp b1-4d72ff0, shallow clone raon-1-nano-preview): 77.5 t/s decode (swap timings @ctx 262144, Q4_K_M ngl 99), prompt 674 t/s; VRAM 3937/6144 MiB (64%) com o residido carregado no ctx total — sobra ~2.2GB. Tool calling OK no 1º request (finish=tool_calls, get_weather com city correto). Reasoning: template emite thinking por default; reasoning_content presente nos 3 smokes. CLI CPU-only: 29.6 t/s. GGUF header: arch raon1nano, ctx 262144, pre=raon, NFC. MTP vendor existe (variante _MTP dos GGUF, nextn fork commit 11/nov) —      Snake 1-shot via Pi (11/nov/2026, prompt idêntico pro spark, sem ciclo externo de bugfix): entregou 2 arquivos em ~50s (effort medium), mas o HTML quebra no PARSE (ternário do keydown sem valor final) e o draw multiplica cell 2x (snake em pixels xcell) → tela preta, jogo inoperante. Autorevisão: zero — velocidade sem verificação. A/B de speedup pendente de go do dono. V2 (bug report externo): consertou o parse (if/else) + as unidades do draw (part.x direto); Parse OK — MAS o jogo ficou turn-based: move() só roda em keydown/click, sem setInterval/rAF, speed decorativo. Gameplay v2 pendente do dono.'
-# 16/dez/2026: PolyStrata aposentada com prejuizo confirmado (degradava a saida;
-# esta lane NAO usava basinkv no poly — KV engine-managed — mas o dono mandou
-# todo mundo pro ik junto). Receita ik restaurada de _retired/cyber-tiel-coder-ik.yaml
-# (escada ik fechada 15/nov: 131K 3.48GB -> 200K 3.87GB -> 262K NATIVO 4.26GB medido;
-# hadamard KV provado na familia qwen35moe; MTP draft externo na CPU -ngld 0,
-# aceitacao 75-90%) + threads explicitos da regra da casa (-t 10 -tb 16) +
-# -ctx-ckpt-i 0 (checkpoint de contexto ON no default do ik custa VRAM crescente
-# com o ctx usado). NOTA 13/12: a lane ik perdeu o bake-off pra poly (502 de VRAM
-# no prompt 27k); o motivo de voltar agora e outro: a saida do poly degradada.
-# Stress de 32k no boot-test antes de declarar 262K seguro; se 502, degrau 200K.
-# Rollback: _disabled/cyber-tiel-coder.yaml (poly 13/12, guardas+sampler_lock no
-# json strata runtime).
-  cyber-tiel-coder:
-    name: Cyber-Tiel-Coder
-    description: "Cyber-Tiel-Coder 35B-A3B: de volta ao ik_llama.cpp — menos dependencia de magia do wrapper, MTP draft externo na CPU, hadamard KV q4_0 (provado na familia qwen35moe), vendor coder samplers 0.6/0.95/20/0.05 sticky via stripParams. O finetune codista (base huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated) com visao via mmproj Q8_0 em RAM."
-    health_check_timeout: 900
-    capabilities:
-      context: 262144
-      in:
-        - text
-        - image
-      out:
-        - text
-      reranker: false
-      tools: true
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          chat_template_kwargs:
-            enable_thinking: true
-    cmd: |
-      ${ik_llama_server} --port ${PORT}
-      --model ${models_dir}/cyber-tiel-coder/Cyber-Tiel-Coder-35B-A3B.APEX-I-MiniPlus-V2.1.gguf
-      --mmproj ${models_dir}/cyber-tiel-coder/mmproj-Q8_0.gguf
-      --no-mmproj-offload
-      --jinja
-      -ngl 99
-      -cmoe
-      --ctx-size 262144
-      -t 10 -tb 16
-      --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.05
-      --repeat-penalty 1.0
-      --reasoning-budget 8192
-      --parallel 1
-      --parallel-tool-calls
-      --cache-type-k q4_0 --cache-type-v q4_0
-      --k-cache-hadamard
-      --v-cache-hadamard
-      --flash-attn auto
-      -b 512 -ub 128
-      --defer-experts
-      --prefetch-experts
-      -md ${models_dir}/cyber-tiel-coder/mtp-Cyber-Tiel-Coder-35B-A3B.gguf
-      -ngld 0
-      --spec-type mtp:n_max=1,p_min=0.0
-      --metrics
-      -ctx-ckpt-i 0
-      -ctx-ckpt 4
-      --ctx-ckpt-spill-dir ${models_dir}/ckpts-spill
-      --ctx-ckpt-live-n 2
-      --log-file ${ik_logs}/cyber-tiel-coder
-    ttl: 0
-    metadata:
-      architecture: qwen35moe
-      context: 262144
-      context_length: 262144
-      embedding_length: 2048
-      engine: "ik_llama.cpp rebuild 16/dez main 7b101f5d (fix #3199 imagens; inclui #3177/#3187/#3182; imagem 200 em ~15s medido)"
-      kv_cache: q4_0/q4_0 + hadamard
-      native_context: 262144
-      parameters: 35000000000
-      quantization: APEX-I-MiniPlus
-      size: "~15.7 GB (pesos 13,74 + mmproj Q8_0 0,61 + mtp draft 1,38)"
-      source: "IsValorum/Cyber-Tiel-Coder-35B-A3B-APEX-I-MiniPlus-V2.1-GGUF (sha256 56d755b3; mtp 34f22d95) — mesmos pesos servidos pelo poly 13-15/12"
-      spec_decode: "MTP draft externo (-md mtp-Cyber-Tiel-Coder-35B-A3B.gguf; -ngld 0 = draft inteiro na CPU; aceitacao ~42% vista nos tests do poly, 75-90% no escada ik 15/nov)"
-      vram_usage: "~4.26 GB @262K (medido 15/nov, build antigo; re-medir no boot do build 16/dez)"
-      features:
-        audio: false
-        completion: true
-        embedding: false
-        image: false
-        insert: false
-        thinking: true
-        tools: true
-        vision: true
-      note: "TROCA 16/12/2026: engine polystrata -> ik por degradacao de saida confirmada. Sem basinkv nesta arch (qwen36) — o KV do poly era engine-managed, e o hadamard do ik cumpre o papel de fidelidade do cache quantizado. Guardas do poly NAO portam (reasoning_budget 8192 nativo do ik ficou no cmd). 1 fio = 1 alias: efforts declarados so se o template do ctiel tiver contract proprio (auditado 16/nov: off/low/medium/xhigh de comportamento distinto)."
-    tags:
-      - think
-      - tools
-# 17/dez/2026: LANE DE PRODUCAO do inkling-2-mini no engine Strata upstream (Niko1221/Strata
-# 0.2.33, MIT), binario dedicado strata-inkling 0.1.83 compilado da fonte (CUDA sm_86).
-# Pesos: o GGUF cru do mudler (APEX-I-Nano unc, GGUF-Q3_K, o mesmo do ik) lido nativo, sem
-# requant; vision em shard proprio .strata (Inkling-2-Mini-Vision-v2, 636.551.168 bytes,
-# strata-engine/Inkling-2-Mini-Strata commit 5623ceb4) lido em CPU; tokenizer do pack poly
-# copiado para inkling-2-mini-apex-unc/strata-tokenizer. Sem camada PolyStrata (sem BasinKV,
-# sem conversation cache, sem requant de runtime). Config viva:
-# ~/git/strata/terminal/strata-inkling-2-mini-unc.json.
-# Ajuste de memoria (17/dez, desktop ~0.65 GB na dGPU): --vram-reserve-mib 2450 +
-# --ram-experts-gb 6 + --kv auto (= fp8 no CUDA, offload automatico) + --max-context 131072
-# + --chunk 416 (--chunk desliga o auto=256 da regra GGUF small card; ctx 128K liberou
-# +73 experts na GPU e cortou o KV host de 2924 para 842-887 MiB de RAM).
-# Medido no bench (4K, gen 1): baseline 262K/chunk256 = 92,5 t/s prefill, decode 18,7;
-# ctx128/chunk256 = 129,6 t/s (84,7%); ctx128/chunk416 = 156,5 t/s, decode 18,6, pico
-# 85,9%; ctx128/chunk512 = 166,8 t/s mas 87,7% (estoura o teto); reserva 1920/chunk256 =
-# 132,5 t/s, 86,2%; --cpu-threads 16 = sem efeito. Na lane (serve, reserva 2450):
-# prefill 144-148 t/s em 12-22K, pico 5271-5276 MiB (85,8%), RAM 20-21 GB (10 livres).
-# Arena de experts host 10,38 GB pinada (pool InkTier 0,87 GiB; 289 experts GPU + 2783 host).
-# Sem draft: DFlash2 sidecar nao instalado; DSpark nao porta no Strata-inkling.
-# Samplers vendor TML sticky (1.0/1.0/0) no engine + stripParams temperature/top_p no proxy.
-# Rollback: _disabled/inkling-2-mini-ik.yaml (ik 16/dez, 262K, 3.6 GB).
-# 18/dez/2026: PESOS trocados: I-Nano (mudler, GGUF-Q3_K) -> VAL-APEX-I-MiniPlus V2.1 abliterated
-# do IsValorum (12,98 GB; tensor-map auditado 704/704 contra o GGUF real: gate_up IQ3_S nas 12
-# externas + IQ3_XXS no miolo; down Q5_0 externas + IQ4_NL miolo; atencao Q4_K/Q6_K/Q8_0;
-# router/loop/norms F32; politica 0% 2-bit; base abliterated de thinkingmachines/Inkling-2-Mini).
-# Fonte: IsValorum/Inkling-2-Mini-Abliterated-APEX-I-MiniPlus-V2.1-GGUF (sha256 daa17967...).
-# Bench 18/dez (desktop 1,14 GB, ctx128/chunk416/reserva2450): prefill 125,5 t/s, decode 14,7,
-# pico 85,3% (100 experts GPU + pool 0,34 GiB); I-Nano no mesmo estado: 108,5 / 17,3 / 85,3% (117).
-# I-Compact (14,1 GB) rejeitado: tronco Q4_K 3,27 GB -> 0 experts na GPU, prefill 41 t/s, pico 91%.
-# I-Nano fica no disco como rollback rapido (o --native no json aponta o MiniPlus).
-  inkling-2-mini:
-    name: Inkling-2-Mini
-    description: "Thinking Machines' open-weights MoE model: 26B parameters, 5.4B active, with looped layers that run the central blocks three times. Built for local chat, coding and image understanding, with a 131K-token context. Handles: thinking on by default."
-    health_check_timeout: 900
-    capabilities:
-      context: 131072
-      in:
-        - text
-        - image
-      out:
-        - text
-      reranker: false
-      tools: true
-    filters:
-      stripParams: temperature, top_p
-    cmd: '${strata_py} ${strata_dir}/serve/server.py
-
-      --engine strata
-
-      --config ${strata_dir}/strata-inkling-2-mini-unc.json
-
-      --tokenizer ${models_dir}/inkling-2-mini-apex-unc/strata-tokenizer
-
-      --port ${PORT}
-
-      '
-    ttl: 0
-    metadata:
-      architecture: inkling2_loop
-      context: 131072
-      context_length: 131072
-      embedding_length: 2304
-      engine: "Strata 0.2.33 strata-inkling 0.1.83 (fonte local, CUDA sm_86, 17/dez)"
-      kv_cache: fp8
-      native_context: 1048576
-      parameters: 26200000000
-      quantization: VAL-APEX-I-MiniPlus
-      reasoningEfforts:
-        'off': 'none'
-        'low': 'low'
-        'medium': 'medium'
-        'high': 'high'
-        'xhigh': 'xhigh'
-      size: "~12.98 GB (VAL-APEX-I-MiniPlus) + 0.64 GB vision"
-      source: "IsValorum/Inkling-2-Mini-Abliterated-APEX-I-MiniPlus-V2.1-GGUF (sha256 daa17967..., 12,98 GB; abliterated de thinkingmachines/Inkling-2-Mini) + Inkling-2-Mini-Vision-v2.strata (strata-engine/Inkling-2-Mini-Strata commit 5623ceb4) + tokenizer do pack poly da casa"
-      spec_decode: "sem draft (DFlash2 sidecar opcional do strata-inkling, nao instalado; DSpark nao porta)"
-      vram_usage: "~4.5 GB VRAM + ~17 GB RAM"
-      features:
-        audio: false
-        completion: true
-        embedding: false
-        image: false
-        insert: false
-        thinking: true
-        tools: true
-        vision: true
-      note: "TROCA 18/12/2026: pesos I-Nano (mudler) -> VAL-APEX-I-MiniPlus V2.1 Abliterated (IsValorum; mapa de 704 tensores verificado contra o GGUF real; 0% 2-bit; experts gate_up IQ3_S nas externas + IQ3_XXS no miolo, down Q5_0 externas + IQ4_NL miolo; atencao Q4_K/Q6_K/Q8_0; router e controles do loop F32). Bench 18/12 mesmo desktop (1,14 GB): MiniPlus prefill 125,5 t/s, decode 14,7, pico 85,3% (100 experts GPU); I-Nano 108,5 / 17,3 / 85,3% (117). Reserva 2500 no json. KV split do boot: 83456 tokens na VRAM + 47616 no host (767 MiB RAM); teste de contexto (18/12, prefill 30020 tokens) => 121,9 t/s e VRAM PLANA 5275->5276 MiB (85,9%), sem crescimento com o contexto. I-Nano segue no disco como rollback. TROCA 17/12/2026: engine ik -> Strata (strata-inkling 0.1.83, binario da fonte em build-q4/src/inkling2; sem camada PolyStrata). Pesos: GGUF cru do mudler (APEX-I-Nano unc) lido nativo, sem requant; vision em shard proprio .strata (636 MB, leitor CPU); tokenizer do pack poly copiado para inkling-2-mini-apex-unc/strata-tokenizer. Config: strata-inkling-2-mini-unc.json (--kv auto = fp8; --vram-reserve-mib 2400; --ram-experts-gb 6). Medido 17/12 (pre-ajuste): boot ~35-50s; prefill 131 t/s @8K; decode ~17 t/s @8K; VRAM 5206 MiB (84,7%); RAM 22 GB usados (8 livres). 17/12 sweep de prefill (bench 4K, gen 1): --max-context 131072 + --chunk 416 (reserva 2450) => prefill 144-148 t/s em 12-22K pela lane (bench 156,5 t/s; baseline 92,5 = +69%), decode 18,6, pico 5271-5276 MiB (85,8%); ctx128/chunk256 = 129,6 t/s, 84,7%; ctx128/chunk512 = 166,8 t/s mas 87,7% (estoura); --cpu-threads 16 sem efeito. KV host @131072: ~78848 VRAM + ~52224 host (842 MiB RAM). Arena de experts host 10,38 GB pinada; pool InkTier 0,87 GiB (289 experts GPU + 2783 host). Reserva 3072: 81,6% de VRAM, decode 14-15 t/s (rejeitada). Samplers vendor TML sticky (1.0/1.0/0) via flags/engine; stripParams temperature/top_p. Loop 24 blocos, 128 experts 8 ativos. Rollback: _disabled/inkling-2-mini-ik.yaml."
-    tags:
-      - vis
-      - think
-      - tools
 # -----------------------------------------------------------
 # APOSENTADO COM HONRAS 02/dez/2026 (dono) — unlisted: lane registrada, pesos
 # deletados (S5-nano-heretic.IQ4_XS 2.45 GB + mmproj F16 0.63 GB).
@@ -1428,11 +1247,9 @@ matrix:
     # Novos donos da fleet pós-laguna (21/out 2026) — papéis do sprach
     # orn35: APOSENTADA 16/11/2026 (dono) — ornith-1.5-35b-heretic em _disabled/, GGUFs deletados; papel code do sprach sem dono por enquanto
     # orn35f: idem (lane fast ik da mesma aposentadoria)
-    ctiel: cyber-tiel-coder  # ATIVO 15/nov — Cyber-Tiel-Coder 35B (peculiar-ragdoll, finetune cybersec da ornith-1.5 abliterated) + MiniPlus IsValorum; MTP draft externo
     # flint11: flint-v1.1-40b  # APOSENTADO 03/dez (dono: nao vai acostumar) — Flint v1.1 APEX-I-MiniPlus-V2.1 40B MoE cafe -cmoe 262K MAX-first; backup provado no HD (rsync + sha d2ea16ae, indice duplo); fragment em _disabled com epitaph; pertencia ao pesados-session
     mc5: minicpm5-15b-a2.5b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
     q435: qwen4-35b-a3b  # ATIVO 03/dez — Qwen4-35B-A3B flagship aberto (qwen4exp A3B, engram+MTP, visão, 1M nativo); vanilla -cmoe UD-IQ2_M
-    ink: inkling-2-mini  # ATIVO 28/nov — Strata headless; entra no heavy para preservar processo+prompt cache durante serviços CPU-only
     # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
     # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
     # grootf: (integrado no groot 17/nov — a -fast vira o id unico; ver epitaph no git)
@@ -1546,7 +1363,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(ctiel | ink | mc5 | q435) & eg2 & pkstt"  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
+    heavy: "(mc5 | q435) & eg2 & pkstt"  # 18/dez: -ctiel -ink (aposentados c/ honras, pesos fora)  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -1606,8 +1423,6 @@ matrix:
     # orn35: 9  # APOSENTADA 16/11/2026
     # orn35f: 9  # idem
     # qw38c: 9  # APOSENTADO 15/nov/2026 (dono)
-    ctiel: 9  # 35B MoE (16.8GB c/ draft+mmproj) — reload caro, classe orn35
-    ink: 9  # 26B MoE looped via Strata (11.4GB + KV host) — reload caro, mesma classe do ctiel
     # flint11: 9  # APOSENTADO 03/dez (backup no HD externo provado)  # 40B MoE 16.5G + experts RAM page-cache — classe ctiel/ink
     mc5: 9  # 15B MoE 9.1G + experts RAM + KV RAM — classe ctiel/ink/flint11
     q435: 9  # 35B-A3B 26.6GB + engram file-backed — classe ctiel/ink/mc5 (reload = page cache)
