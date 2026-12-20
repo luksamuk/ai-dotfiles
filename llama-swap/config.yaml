@@ -1182,6 +1182,74 @@ models:
       embedding_length: 2048
       quantization: Q8_0
       note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
+  muse-glimmer-1.5-30b:
+    name: Muse Glimmer 1.5 30B (INT4 QAD)
+    description: Muse Glimmer 1.5 30B (dense, Meta Superintelligence Labs) no llama.cpp master (suporte 1.5), quant INT4 QAD oficial (Q4_K 15,69 GB). -ngl 18, ctx 32768, --parallel 1, -fa on. Lane TEMPORARIA de teste.
+    cmd: '${llama_server} --port ${PORT}
+
+      --model ${models_dir}/muse-glimmer-1.5-30b-int4/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+
+      --jinja
+
+      --parallel 1
+
+      --ctx-size 32768
+
+      -ngl 18
+
+      --flash-attn on
+
+      --no-webui
+
+      --metrics
+
+      '
+    ttl: 0
+    health_check_timeout: 300
+    capabilities:
+      in:
+      - text
+      out:
+      - text
+      tools: true
+      reranker: false
+      context: 32768
+      reasoning: true
+      reasoning_efforts:
+      - low
+      - medium
+      - high
+      - xhigh
+    metadata:
+      architecture: muse_glimmer
+      context: 32768
+      context_length: 1048576
+      quantization: INT4 QAD (Q4_K; experts... dense; 15,69 GB)
+      engine: 'llama.cpp master 681ace6c6 (build 4886, 1.2.0-dev; suporte Muse Glimmer 1.5 #35153)'
+      kv_cache: f16 (SWA 2048 nas 39 locais; 13 globais)
+      parameters: 29600000000
+      reasoning_effort_levels:
+      - low
+      - medium
+      - high
+      - xhigh
+      supports_reasoning: true
+      size: 15,69 GB (INT4 QAD Q4_K) + mmproj INT4 1,66 GB
+      source: meta-models/Muse-Glimmer-1.5-30B-GGUF :Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf (15.686.273.440 B)
+      vram_usage: ~5,5-5,7 GB (ngl 18, ctx 32768, sem Hyprland)
+      features:
+        completion: true
+        tools: true
+        thinking: true
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: false
+      note: 'LANE TEMPORARIA de teste (20/dez/2026, dono). Vao apagar depois. Testado: chat pelo template ok (''ok'' + reasoning), prompt 65 t/s, decode 4,9 t/s @ ctx 32768. Tour: llama.cpp (build 4886) e cafe (build 13877) funcionam; ik so texto cru (jinja nao parseia o template ATEM). IsValorum V3 NanoPlus (base e abliterated) quebrados — apagados.'
+    tags:
+    - think
+    - tools
   qwen38-flash-next-1m:
     name: Qwen3.8 Flash Next 1M
     description: 'Teste do grandão — 125B/6B MoE do Qwen (linhagem qwen4exp, distill do Groot). Lane experimental: viabilidade de decode 4-8 t/s com experts IQ1_M residentes em RAM.'
