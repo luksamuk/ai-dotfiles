@@ -1,0 +1,68 @@
+# NemoChonk-Nano-95B-A7B Compact (Mistral 5; 95,2B total / 6,7B ativos) — Strata strata-nemochonk 0.1.85 (ncx runtime, .strata v3.1, fonte local sm_86) — 20/dez/2026
+# Pack .strata 35,53 GiB (Compact: experts 2,92 bpw, dense 8,19 bpw). 6 GB VRAM + 31 GiB RAM -> tier NVMe
+# (~9 GiB dos experts lidos do SSD; 25,2 GiB pinned RAM via --ram-gib do wrapper).
+# Teto medido (madrugada 20/dez, SEM Hyprland): ctx 4096, --tmax 8 (chunk do prefill), --spec 0 (histórico do spec off;
+# o spec decode fica off de qualquer forma: experts na VRAM < 40%). ctx 5120+ estoura o load (d_gdp_wy/d_logits).
+# Medido: decode ~11,6 t/s @4K, prompt ~17 t/s (28 tok). Load ~20-25 s.
+# Vision não habilitado (shard baixado; em CPU custa 1,62 GiB de RAM). DMTP5 draft OFF (0.2.35: net slower em CUDA).
+# OBS: só cabe com o desktop fora da GPU (Hyprland usa ~0,1-0,5 GiB) — 22 MiB usados e' o teto pratico.
+nemochonk-compact:
+  name: NemoChonk-Nano-95B-A7B Compact
+  description: "Mistral 5 NemoChonk-Nano-95B-A7B Compact (95.2B total / 6.7B ativos) no engine Strata strata-nemochonk 0.1.85 (ncx runtime, compilado da fonte, CUDA sm_86), pack .strata v3.1. Contexto 4096, tier NVMe (parte dos experts lida do SSD)."
+  health_check_timeout: 900
+  capabilities:
+    context: 4096
+    in:
+    - text
+    out:
+    - text
+    reranker: false
+    tools: true
+    reasoning: true
+    reasoning_efforts:
+    - off
+    - low
+    - high
+    - max
+  cmd: |
+    ${strata_py} ${strata_dir}/serve/server.py
+    --engine strata
+    --config ${strata_dir}/strata-nemochonk-compact.json
+    --tokenizer ${models_dir}/nemochonk-nano-95b-a7b-preview-strata/tokenizer-serve
+    --port ${PORT}
+  ttl: 0
+  metadata:
+    architecture: nemochonk
+    context: 4096
+    context_length: 4096
+    engine: "Strata 0.2.35 strata-nemochonk 0.1.85 (ncx runtime, build local sm_86, 20/dez/2026)"
+    kv_cache: bf16
+    native_context: 1048576
+    parameters: 95200000000
+    active: 6700000000
+    quantization: "Compact (.strata; experts 2.92 bpw, overall 3.21 bpw)"
+    reasoning_effort_levels:
+    - off
+    - low
+    - high
+    - max
+    supports_reasoning: true
+    size: "35.53 GiB pack (+ DMTP5 1.00 GiB + Vision 1.62 GiB baixados)"
+    source: "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata (Compact sha 27d47907..., 38.153.666.560 B; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
+    spec_decode: "off (--spec 0; spec auto so com >=40% experts na VRAM)"
+    vram_usage: "5.36 GiB em servico (22 MiB ociosos; sem Hyprland)"
+    vram_breakdown: "trunk 4.33 + context 0.78 + state 0.07 (ctx 4096) + scratch 0.09 + experts pool 0.46"
+    pinned_ram: "~25.2 GiB (pinned via --ram-gib do wrapper)"
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    note: "Teste de madrugada 20/dez/2026: NemoChonk Compact no Strata 0.2.35 (ncx, pack .strata). Engine strata-nemochonk (target ncx) buildado da fonte em ~/git/strata/build-nemochonk/ncx (cmake -S engine/src/nemochonk -B build-nemochonk -DCMAKE_CUDA_ARCHITECTURES=86). Config em ~/git/strata/terminal/strata-nemochonk-compact.json. Teto de VRAM: ctx 4096/tmax 8; Hyprland morto era condicao pro load. Manifesto dos arquivos criados: ~/.hermes/cache/scratch/nemochonk-test-manifest.md"
+  tags:
+  - think
+  - tools
