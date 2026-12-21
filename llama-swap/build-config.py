@@ -86,7 +86,7 @@ ORIGINAL_ORDER = [
     "cyber-tiel-coder",      # APOSENTADA 18/dez/2026 (dono) — _retired, pesos fora; backup HD models/llama-models/cyber-tiel-coder/ (era: 15/nov qwen35moe finetune ornith-1.5 + MiniPlus IsValorum, MTP externo, ik 262K)
     "cyber-tiel-coder-fast", # lane fast ik proposital (--fit, MTP draft externo, hadamard; 131K; fora dos sets)
     "flint-v1.1-40b",        # 02/dez: Flint v1.1 APEX-I-MiniPlus-V2.1 (40B MoE), cafe -cmoe 131K; v1.0 APEX I-Compact aposentado 27/out
-    "inkling-2-mini",         # APOSENTADA 18/dez/2026 (dono) — _retired, pesos fora; backup HD models/llama-models/inkling-2-mini-apex-unc/ (era: 17-18/dez Strata strata-inkling + I-MiniPlus Abliterated, ctx 128K)
+    "inkling-2-mini",         # REATIVADA 21/dez/2026 (dono) — Strata strata-inkling + I-MiniPlus Abliterated, ctx 128K (pesos restaurados do HD); era APOSENTADA 18/dez (_retired, pesos fora)
     # "inkling-2-mini-strata",  # APOSENTADA 30/nov: Strata headless (serve.server do control, engine 0.1.71, GSQ IQ3_S) — 128K; backend salvo em components/, model deletado; fragment em _disabled/inkling-2-mini-strata.yaml
     # "qwen3.8-flash-coder",        # APOSENTADO 15/nov/2026 (dono) — reprovado no gate agentic (doom-loop, R73k; think-on code vazio); fragment _disabled/ + epitaph; GGUF deletado
     # "qwen3.8-flash-coder-fast",   # aposentado junto
