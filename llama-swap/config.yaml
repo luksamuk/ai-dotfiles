@@ -872,91 +872,6 @@ models:
       context_length: 32768
       quantization: Q6_K
       note: 'Historia operacional: quirks provados na era stock 27/out valem por ser a mesma familia e o mesmo template - ASR pt impecavel em voz real de 45s com 2.2s e 77 t/s, NAO-thinking nas 3 condicoes, ASR via system prompt Perform ASR, ASR e QA ficam no idioma certo mas matematica pura pode responder em italiano, voz PT sai com sotaque EN do checkpoint (veredicto fechado, nao re-investigar), realtime nao proxeado pela swap. Smoke 05/dez do corpo heretico via swap: chat pt com par fatorial e fatoracao correto 3.4s, tools 4 de 4 com JSON limpo 1.0s, ASR pt real 133 palavras 2.6s, ping pt sane - bateria verde.'
-  minicpm-v-4.7-35b:
-    name: MiniCPM-V 4.7 35B-A3B
-    description: 'OpenBMB MiniCPM-V 4.7 35B-A3B (backbone LM qwen35moe, confirmado no metadata) — GGUF OFICIAL openbmb thinking/: reasoning trace ON por default e desligavel via enable_thinking (diferente do NanoPlus aposentado, sempre-think). Multi-image, video, OCR com early token compression (LLaVA-UHD v4), 131K de contexto. Deploy VANILLA (a familia MiniCPM da casa e vanilla, como a lane ocr-1.0).'
-    tags:
-    - vis
-    - tools
-    - think
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm-v-4.7/thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf
-
-      --mmproj ${models_dir}/minicpm-v-4.7/mmproj-model-f16.gguf --no-mmproj-offload
-
-      --jinja
-
-      -ngl 999
-
-      -ot "ffn_(gate|up|down)_exps=CPU"
-
-      --ctx-size 131072
-
-      --parallel 1
-
-      --temp 0.7
-
-      --top-p 0.9
-
-      --top-k 100
-
-      --min-p ${default_min_p}
-
-      --repeat-penalty 1.05
-
-      --cache-type-k q4_0
-
-      --cache-type-v q4_0
-
-      --flash-attn on
-
-      -b 2048 -ub 1024
-
-      --metrics
-
-      '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        minicpm-v-4.7-35b:
-          chat_template_kwargs:
-            enable_thinking: true
-          temperature: 0.7
-          top_p: 0.9
-    ttl: 0
-    health_check_timeout: 600
-    capabilities:
-      in:
-      - text
-      - image
-      out:
-      - text
-      tools: true
-      reranker: false
-      context: 131072
-    metadata:
-      size: ~21.17 GB (Q4_K_M-thinking) + 1.12 GB mmproj f16 (em RAM) + 0.24 GB dspark Q4_K_M (pendente de wiring)
-      context: 131072
-      vram_usage: ~3.8 GB VRAM medidos (target+KV+buffers; bare 03/12); experts ~18G em page-cache mmap EVICTAVEL (RAM anon ~0)
-      source: openbmb/MiniCPM-V-4.7-35B-A3B-gguf (thinking/Q4_K_M + mmproj-model-f16) + openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf (dspark-Q4_K_M)
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: true
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: qwen35moe
-      parameters: 35000000000
-      embedding_length: 2048
-      context_length: 131072
-      quantization: Q4_K_M
-      license: Apache-2.0 (openbmb)
-      note: 'CAPITULO 2 FECHADO (manha 03/dez/2026, passo 4): a primeira era a quant IsValorum APEX-I-NanoPlus (aposentada 21/nov: always-think, enable_thinking NAO desligava). O GGUF OFICIAL thinking/ resolve o think (trace ON, kwarg desliga de verdade). TRILHA DA MANHA (bare tests): (1) o ik carrega o LM (qwen35moe ok) mas o mtmd dele NAO conhece o projector minicpmv4_7 ("unknown projector type") — visao impossivel no ik ate o ikawrakow add upstream; (2) o -cmoe do ik PINNA os experts (18.43G pinned: aloca minutos e estoura RAM com desktop aberto; GGML_CUDA_NO_PINNED=1 existe mas o vanilla e melhor aqui); (3) no vanilla, o --fit ABORTA com -ot setado ("tensor_buft_overrides already set by user") — fit e -ot sao excludentes; (4) o draft dspark precisa ~2G VRAM e o fit nao mede o extra — por ora SEM DRAFT (o dspark-Q4_K_M esta no disco, pendente: calibrar -ngl manual com espaco pro draft, ou esperar o upstream dar fit+ot). DEPLOY VALIDADO (bare 03/12): health ok, gen 1s (page cache quente), VRAM 3764 MiB, resposta no reasoning (thinking/ com cap baixo de tokens: usar max_tokens generoso), experts em page cache evictavel (free -g: 22G buff/cache, zero pinned). O aviso do vanilla "--load-mode none para melhor performance" E IGNORADO deliberadamente: com 18G de experts, mmap page-cache evictavel vale mais que anon rapido. Samplers da era NanoPlus (0.7/0.9/1.05, min_p da casa). mmproj-4x (0.91 GB) no disco como opcao de detalhe fino (downsample 4x; default 16x). RESTORE: hf download openbmb/MiniCPM-V-4.7-35B-A3B-gguf "thinking/MiniCPM-V-4_7-35B-A3B-Q4_K_M-thinking.gguf" "mmproj-model-f16.gguf" "mmproj-model-f16-4x.gguf" --local-dir ~/.llama-models/minicpm-v-4.7/ + hf download openbmb/MiniCPM-V-4.7-35B-A3B-DSpark-gguf dspark-MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf REATIVADO 19/dez/2026 (embaixador OpenBMB): medido prefill 83 t/s, decode 17->29 t/s (quente), VRAM 4182-4477 MiB (72-77%). DSpark NAO CABE: KV do draft pede 1280 MiB CUDA @131K; a 64K falha (failed to allocate compute pp buffers); -ngld 0 idem. -t 20 pior (prefill 43.7, decode 16-18; fica o default 6 threads).'
   minicpm5-15b-a2.5b:
     name: MiniCPM5 15B A2.5B
     description: 'OpenBMB''s 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default.'
@@ -1319,7 +1234,6 @@ routing:
 matrix:
   vars:
     mocr: minicpm-ocr-1.0
-    mcv35: minicpm-v-4.7-35b
     mc5: minicpm5-15b-a2.5b
     q435: qwen4-35b-a3b
     pkstt: parakeet-tdt-0.6b-v3
@@ -1333,7 +1247,6 @@ matrix:
     embed_only: eg2 & pkstt
     rerank_embed: eg2 & pkstt
   evict_costs:
-    mcv35: 4
     pkstt: 1
     mocr: 3
     mojev: 1
