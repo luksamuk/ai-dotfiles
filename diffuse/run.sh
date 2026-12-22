@@ -128,7 +128,7 @@ cmd_list() {
 cmd_loras() {
     check_venv || exit 1
     cd "$SCRIPT_DIR"
-    uv run --no-sync -m diffuse --lora
+    uv run --no-sync -m diffuse --lora "$@"
 }
 
 cmd_status() {
@@ -246,7 +246,8 @@ case "${1:-help}" in
         cmd_list
         ;;
     loras)
-        cmd_loras
+        shift
+        cmd_loras "$@"
         ;;
     evict)
         cmd_evict

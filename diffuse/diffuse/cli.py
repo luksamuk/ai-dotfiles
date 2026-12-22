@@ -143,6 +143,45 @@ def print_models() -> None:
         print()
 
 
+def _model_installed(info: dict) -> bool:
+    """True se o modelo esta instalado em disco (regra do `diffuse list` e do `diffuse loras`)."""
+    from diffuse.paths import MODELS_DIR
+    model_dir = info.get("dir", "")
+    backend = info.get("backend_type", "")
+    if backend == "flux3_wan2gp":
+        # Weights live in the WanGP ckpts/ tree, not in diffuse models/
+        wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+        return (wgp / "flux3_image_klein_sd_int8_convrot.safetensors").exists()
+    elif backend == "krea2_wan2gp":
+        # Weights live in the WanGP ckpts/ tree (GonzaLomo DiT baixado à mão
+        # do Civitai)
+        wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+        return (wgp / "gonzalomo_krea2_v5_int8_convrot.safetensors").exists()
+    elif backend == "h3img_wan2gp":
+        # H3-Image oficial: distingue a instalação a LoRA pDMD 2-step +
+        # o DiT pruned_rank8 no ckpt (VAE e TE compartilhados)
+        wgp = Path.home() / "git" / "Wan2GP"
+        return (wgp / "ckpts" / "MiniMax-H3-Image-pruned_rank8_int8_convrot.safetensors").exists() \
+            and (wgp / "loras" / "minimax_h3" / "minimax_h3_pdmd_2nfe_bf16.safetensors").exists()
+    elif backend == "moss_wan2gp":
+        wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+        if info.get("dir") == "moss-image-base":
+            return (wgp / "moss_image_base_int8_convrot.safetensors").exists()
+        if info.get("dir") == "moss-image-kromoss":
+            return (wgp / "kromoss_int8_convrot.safetensors").exists()
+        if info.get("dir") == "moss-imagine":
+            return (wgp / "moss_imagine_int8_convrot.safetensors").exists()
+        if info.get("dir") == "moss-image-photoreal":
+            return (wgp / "moss_image_photoreal_int8_convrot.safetensors").exists()
+        return (wgp / "moss_image_sft_int8_convrot.safetensors").exists()
+    elif backend == "qwen21_turbo_wan2gp":
+        wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+        return (wgp / "qwen_image_21_turbo_7B_int8_convrot.safetensors").exists()
+    else:
+        p = MODELS_DIR / model_dir
+    return p.exists() and any(p.iterdir()) if p.exists() else False
+
+
 def print_list() -> None:
     """Print models grouped by category with dependencies, sizes, and shared components."""
     from diffuse.models import MODELS
@@ -159,41 +198,7 @@ def print_list() -> None:
             return f"{gb:.1f} GB"
         return f"{int(gb * 1024)} MB"
 
-    def _check_installed(info: dict) -> bool:
-        model_dir = info.get("dir", "")
-        backend = info.get("backend_type", "")
-        if backend == "flux3_wan2gp":
-            # Weights live in the WanGP ckpts/ tree, not in diffuse models/
-            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
-            return (wgp / "flux3_image_klein_sd_int8_convrot.safetensors").exists()
-        elif backend == "krea2_wan2gp":
-            # Weights live in the WanGP ckpts/ tree (GonzaLomo DiT baixado à mão
-            # do Civitai)
-            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
-            return (wgp / "gonzalomo_krea2_v5_int8_convrot.safetensors").exists()
-        elif backend == "h3img_wan2gp":
-            # H3-Image oficial: distingue a instalação a LoRA pDMD 2-step +
-            # o DiT pruned_rank8 no ckpt (VAE e TE compartilhados)
-            wgp = Path.home() / "git" / "Wan2GP"
-            return (wgp / "ckpts" / "MiniMax-H3-Image-pruned_rank8_int8_convrot.safetensors").exists() \
-                and (wgp / "loras" / "minimax_h3" / "minimax_h3_pdmd_2nfe_bf16.safetensors").exists()
-        elif backend == "moss_wan2gp":
-            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
-            if info.get("dir") == "moss-image-base":
-                return (wgp / "moss_image_base_int8_convrot.safetensors").exists()
-            if info.get("dir") == "moss-image-kromoss":
-                return (wgp / "kromoss_int8_convrot.safetensors").exists()
-            if info.get("dir") == "moss-imagine":
-                return (wgp / "moss_imagine_int8_convrot.safetensors").exists()
-            if info.get("dir") == "moss-image-photoreal":
-                return (wgp / "moss_image_photoreal_int8_convrot.safetensors").exists()
-            return (wgp / "moss_image_sft_int8_convrot.safetensors").exists()
-        elif backend == "qwen21_turbo_wan2gp":
-            wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
-            return (wgp / "qwen_image_21_turbo_7B_int8_convrot.safetensors").exists()
-        else:
-            p = MODELS_DIR / model_dir
-        return p.exists() and any(p.iterdir()) if p.exists() else False
+    _check_installed = _model_installed
 
     def _components_status(info: dict) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
         """(presentes, faltando) por componente. Mesmo mapeamento de caminho do _check_installed."""
@@ -270,7 +275,7 @@ def print_list() -> None:
     print()
 
 
-def print_loras() -> None:
+def print_loras(show_all: bool = False) -> None:
     """Print the LoRA inventory per model family: cataloged entries x files on disk.
 
     Cross-checks the unified catalog (~/.local/share/diffuse/loras_<root>.json —
@@ -278,6 +283,9 @@ def print_loras() -> None:
     ~/git/Wan2GP/loras/<root>/, and flags:
       - orphans: file installed with no catalog entry (invisible to the selector)
       - ghosts:  catalog entry with no file on disk (the selector would fail on it)
+
+    Por padrao so lista familias com pelo menos um modelo INSTALADO; `show_all`
+    (diffuse loras --all) mostra tambem as familias ocultas.
     """
     import json as _json
     from diffuse.models import MODELS
@@ -302,8 +310,15 @@ def print_loras() -> None:
         return
 
     total_files = total_cat = 0
+    hidden: list[str] = []
+    hidden_files = 0
     for root in sorted(fams):
         fam = fams[root]
+        # esconde familia cujos modelos estao TODOS fora do disco (ver --all)
+        if not show_all and not any(_model_installed(MODELS[m]) for m in fam["models"]):
+            hidden.append(root)
+            hidden_files += sum(len(list(d.glob("*.safetensors"))) for d in fam["dirs"])
+            continue
         # o lora_root nem sempre casa com o nome do catálogo (moss_image -> moss)
         aliases = {root, root.split("_")[0]}
         cats = []
@@ -369,6 +384,9 @@ def print_loras() -> None:
                 print(f"    id {str(e.get('id', '?')):>2}  {e.get('safetensors', '?')}")
 
     print(f"\nTotal: {total_files} files on disk, {total_cat} catalog entries.")
+    if hidden:
+        print(f"Ocultas ({len(hidden)} familias, {hidden_files} arquivos — modelo nao instalado): "
+              f"{', '.join(hidden)}. Use `diffuse loras --all` para ver.")
 
 
 def parse_args() -> argparse.Namespace:
@@ -416,6 +434,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--lora", action="store_true",
         help="List the LoRA inventory (catalog x files on disk, orphans/ghosts) and exit.",
+    )
+    p.add_argument(
+        "--lora-all", "--all", dest="lora_all", action="store_true",
+        help="With --lora: also show LoRA families whose model is not installed.",
     )
     p.add_argument(
         "--lora-selector", choices=["none", "llm", "reranker", "decision"], default=None,
@@ -625,7 +647,7 @@ def main() -> None:
         args.enhance = True  # implied
 
     if args.lora:
-        print_loras()
+        print_loras(show_all=args.lora_all)
         sys.exit(0)
 
     if args.list:
