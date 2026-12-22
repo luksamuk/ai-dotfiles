@@ -89,7 +89,7 @@ EOF
 read_fleet_ltx() { # $1=campo -> imprime valor do bloco ltx: do enhance-models.yaml
   awk -v field="$1" '
     /^ltx:/ {ins=1; next}
-    ins && $0 ~ "^  "field":" {sub("^[[:space:]]*"field":[[:space:]]*", ""); sub(/[[:space:]]*#.*$/, ""); print; exit}
+    ins && $0 ~ "^  "field":" {sub("^[[:space:]]*"field":[[:space:]]*", ""); sub(/[[:space:]]+#.*$/, ""); print; exit}
     ins && /^[^ #]/ && !/^  / {ins=0}
   ' "$LTX_FLEET_CFG" 2>/dev/null
 }
@@ -136,11 +136,14 @@ if [[ "$ENHANCE" == true ]]; then
   [[ -z "$ENHANCE_WITH" ]] && ENHANCE_WITH="qwen4-35b-a3b"
   ENHANCE_FALLBACK="$(read_fleet_ltx fallback)"
   [[ -z "$ENHANCE_FALLBACK" ]] && ENHANCE_FALLBACK="minicpm5-15b-a2.5b"
-  LIVE=$(curl -s --max-time 5 "$LLAMA_SWAP_BASE/v1/models" 2>/dev/null)
-  if ! echo "$LIVE" | grep -q "\"$ENHANCE_WITH\""; then
-    if [[ "$ENHANCE_WITH" != "$ENHANCE_FALLBACK" ]] && echo "$LIVE" | grep -q "\"$ENHANCE_FALLBACK\""; then
-      echo "=== Fleet: '$ENHANCE_WITH' fora do /v1/models — usando fallback '$ENHANCE_FALLBACK' ===" >&2
-      ENHANCE_WITH="$ENHANCE_FALLBACK"
+  if [[ "$ENHANCE_WITH" != ollama:* ]]; then
+    ENHANCE_BASE="${ENHANCE_WITH%%#*}"   # '#xhigh' e' effort (vai no payload), nao parte do id
+    LIVE=$(curl -s --max-time 5 "$LLAMA_SWAP_BASE/v1/models" 2>/dev/null)
+    if ! echo "$LIVE" | grep -q "\"$ENHANCE_BASE\""; then
+      if [[ "$ENHANCE_BASE" != "$ENHANCE_FALLBACK" ]] && echo "$LIVE" | grep -q "\"$ENHANCE_FALLBACK\""; then
+        echo "=== Fleet: '$ENHANCE_WITH' fora do /v1/models — usando fallback '$ENHANCE_FALLBACK' ===" >&2
+        ENHANCE_WITH="$ENHANCE_FALLBACK"
+      fi
     fi
   fi
   SYS="$BASE_SYSTEM"

@@ -17,7 +17,21 @@ import urllib.request
 import urllib.error
 
 LLAMA_SWAP_URL = os.environ.get("LLAMA_SWAP_URL", "http://localhost:12434")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 VLM_FALLBACK = os.environ.get("LTX_VLM_FALLBACK", "lfm3-vl-2b")
+
+
+def resolve_enhance_endpoint(model: str):
+    """Espelha o diffuse (enhance.py): 'ollama:<id>' vai pro daemon Ollama (11434);
+    qualquer outro id vai pro llama-swap (12434). Sufixo '#effort' (ex.:
+    qwen4-35b-a3b#xhigh) sai do nome e volta como terceiro item (reasoning_effort
+    verbatim, sem validacao; sem sufixo -> None e a chave nao entra no payload)."""
+    effort = None
+    if "#" in model:
+        model, _, effort = model.partition("#")
+    if model.startswith("ollama:"):
+        return OLLAMA_URL, model[len("ollama:"):], effort
+    return LLAMA_SWAP_URL, model, effort
 
 
 def resolve_think_variant(model: str) -> str:
@@ -124,7 +138,10 @@ def main():
     ap.add_argument("--nsfw", action="store_true")
     ap.add_argument("--show-enhanced", action="store_true")
     args = ap.parse_args()
-    args.model = resolve_think_variant(args.model)
+    _api_base, _model, _effort = resolve_enhance_endpoint(args.model)
+    args.api_base = _api_base
+    args.effort = _effort
+    args.model = resolve_think_variant(_model) if _api_base == LLAMA_SWAP_URL else _model
 
     has_vision, via = check_vision(args.model)
     images = [p for p in args.image if os.path.exists(p)]
@@ -180,7 +197,9 @@ def main():
         }
         raw = False
 
-    req = urllib.request.Request(f"{LLAMA_SWAP_URL}/v1/chat/completions", data=json.dumps(body).encode(),
+    if getattr(args, "effort", None):
+        body["reasoning_effort"] = args.effort
+    req = urllib.request.Request(f"{args.api_base}/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -206,7 +225,7 @@ def main():
         print(args.prompt)
     finally:
         # Evict automático: libera a VRAM do LLM antes da geração (mesma mecânica do diffuse)
-        if os.environ.get("LTX_EVICT", "1") != "0":
+        if os.environ.get("LTX_EVICT", "1") != "0" and getattr(args, "api_base", LLAMA_SWAP_URL) == LLAMA_SWAP_URL:
             try:
                 subprocess.run(["llama-swap-cli", "unload"], timeout=30,
                                capture_output=True)
