@@ -51,6 +51,7 @@
 #   minicpm-ocr-1.0       - MiniCPM-OCR 1.0 Q8_0 (~0.81 GB + 0.90 GB mmproj) - doc parse OCR EN/zh (text/table/formula)
 #   minicpm-ocr-jev       - MiniCPM-OCR-Jev Q8_0 (~2.01 GB + 0.67 GB mmproj) - OCR candidate quality scorer (decision model, CPU-only)
 #   minicpm-ocr-dspark    - MiniCPM-OCR DSpark draft Q8_0 (~0.33 GB) - speculative draft for minicpm-ocr-1.0 (not standalone)
+#   pingo-ptbr-edge      - Pingo pt-BR Edge TTS (repo inteiro, ~8.8 MB: wasm+lexicon+C+weights) - CPU-only, bridge node/wasm (nao e GGUF)
 #   nomic-embed-text-v2-moe - Nomic Embed v2 MoE Q4_K_M (~0.33 GB) - embedding, RAG/search
 #   nemotron-3-embed-1b - Nemotron 3 Embed 1B Q8_0 (~1.2 GB) - embedding, RAG/search (MANUAL CONVERSION)
 #   embeddinggemma-2    - EmbeddingGemma 2 Q8_0 (~0.31 GB + 0.55 GB mmproj) - embedding multimodal (texto+img+audio), RAG/search
@@ -275,6 +276,7 @@ declare -A MODELS=(
   # MiniCPM-OCR DSpark draft -- speculative draft head (arch dflash, block_size 15)
   # paired with minicpm-ocr-1.0 via --spec-type draft-dspark; not standalone
   ["minicpm-ocr-dspark"]="openbmb/MiniCPM-OCR-1.0-DSpark-gguf dspark-MiniCPM-OCR-1_0-Q8_0.gguf minicpm-ocr-dspark/dspark-MiniCPM-OCR-1_0-Q8_0.gguf"
+  # ["pingo-ptbr-edge"] — repo inteiro (nao e arquivo unico): arm dedicada no case (hf download do repo completo -> audio/pingo-ptbr-edge)
   # Nomic Embed v2 MoE -- embedding model for RAG/semantic search/similarity
   # 475M params (305M active), 768-dim with Matryoshka, 100+ languages
   # Q4_K_M only 328MB -- runs via /v1/embeddings with --embeddings --pooling mean
@@ -409,7 +411,7 @@ download_model() {
   
   if [[ -z "$repo_file" ]]; then
     echo "Error: Unknown model '$key'"
-    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, nanbeige4.3-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, qwen4-35b-a3b-icompact, qwen4-35b-a3b-icompact-mmproj, qwen4-35b-a3b-uncensored, qwen4-35b-a3b-uncensored-mmproj, all"
+    echo "Available: raon-1-nano, groot-19b, groot-19b-mmproj, qwen38-flash-next-1m, qwen38-flash-next-1m-mtp, cyber-tiel-coder, cyber-tiel-coder-mtp, cyber-tiel-coder-mmproj, inkling-2-mini, qwen3.5-4b, nanbeige4.2-3b, nanbeige4.3-3b, gemma4-e4b, gemma4-e2b, lfm2.5-vl-450m, lfm2.5-vl-1.6b-extract, lfm2.5-8b-a1b, lfm2.5-2.6b, qwen2.5-coder-1.5b-pollard, qwen3.6-35b-a3b, ornith-1.0-35b, kat-coder-v2.5-dev, agentworld-35b, agents-a1-35b, glm-4.7-flash, athenas-symbiote-9b, qwopus-35b, gpt-oss-20b, minicpm-v-4.6, qwen3-vl-4b, smolvlm2-500m-video, minicpm5-1b-agentic, smolllm3-3b, webworld-8b, qwopus-coder-9b, hy-mt2-1.8b, glm-ocr, minicpm-ocr-1.0, minicpm-ocr-jev, minicpm-ocr-dspark, openbonsai-qwen3.5-9b, nomic-embed-text-v2-moe, nemotron-3-embed-1b, mellum2-12b-thinking, ornstein-36-35b, laya, julia-1, qwen4-35b-a3b, qwen4-35b-a3b-shard2, qwen4-35b-a3b-mmproj, qwen4-35b-a3b-icompact, qwen4-35b-a3b-icompact-mmproj, qwen4-35b-a3b-uncensored, qwen4-35b-a3b-uncensored-mmproj, pingo-ptbr-edge, all"
     return 1
   fi
   
@@ -521,6 +523,7 @@ show_sizes() {
   echo "  glm-ocr             ~0.95 GB  (Q8_0) + 0.48 GB mmproj - OCR/document specialist"
   echo "  minicpm-ocr-1.0     ~0.81 GB  (Q8_0) + 0.90 GB mmproj - doc parse OCR EN/zh + DSpark draft paired"
   echo "  minicpm-ocr-jev     ~2.01 GB  (Q8_0) + 0.67 GB mmproj - OCR quality scorer (decision, CPU-only)"
+  echo "  pingo-ptbr-edge     ~8.8 MB   (repo inteiro: wasm 308 KB + lexicon 932 KB + C/esp32/weights) - TTS pt-BR 379k params, CPU-only, bridge node/wasm"
   echo "  nomic-embed-text-v2-moe  ~0.33 GB  (Q4_K_M) - Embedding, RAG/search/similarity"
   echo "  nemotron-3-embed-1b      ~1.2 GB   (Q8_0)   - Embedding, multilingual RAG (MANUAL CONVERSION)"
   echo "  nanbeige4.2-3b       ~2.40 GB  (Q4_K_M) - Looped Transformer 3B, thinking + XML tools (nanbeige fork)"
@@ -549,6 +552,17 @@ show_sizes() {
 # Main
 case "${1:-qwen3.5-4b}" in
 
+  "pingo-ptbr-edge")
+    # Repo inteiro (nao e arquivo unico): runtime node/wasm + C/esp32 + pesos.
+    pingo_dst="$MODELS_DIR/audio/pingo-ptbr-edge"
+    if [[ -f "$pingo_dst/web/public/pingo_edge.wasm" ]]; then
+      echo "  ✓ Already exists: $pingo_dst"
+    else
+      mkdir -p "$pingo_dst"
+      hf download semfence/pingo-ptbr-edge --local-dir "$pingo_dst"
+      echo "  ✓ Downloaded: $pingo_dst"
+    fi
+    ;;
   *)
     download_model "$1"
     ;;

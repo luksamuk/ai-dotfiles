@@ -130,6 +130,7 @@ ORIGINAL_ORDER = [
     "minicpm-ocr-1.0",          # ✅ Doc parse OCR (arch qwen35, mmproj 4x downsampler + DSpark draft acoplado) 28/out
     "minicpm-ocr-jev",          # ✅ OCR Jev scorer (decision CPU-only, arch qwen35 + pooling 3) 28/out
     "parakeet-tdt-0.6b-v3",     # ✅ ASR CPU-only (NVIDIA Parakeet TDT 0.6B v3) p/ o dicta do Kilo Code
+    "pingo-ptbr-edge",          # ✅ TTS pt-BR 379k params (semfence), CPU-only via bridge node/wasm 22/dez/2026
     # "lfm3-loop-1.7b",        # REMOVIDO 02/dez/2026 (dono) — extinção total: fragment git rm + surgery scripts fora + GGUF deletado; A/B vs lfm3-1.7b nunca fechou
     # "bonsai-27b",            # [APOSENTADO 12/nov/2026] — _disabled/ + epitaph (Bonsai-2 TPE ressuscitado como bonsai2-27b)
     # "saluki-27b",              # ✅ REATIVADO 12/nov — Underdog Saluki IQ2-mix, cafe, always-thinking; substitui o slot do Bonsai-2 TPE (re-aposentado: degenera com system >=4k, git history 5389e86)

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""pingo-bridge — rota OpenAI-compatible /v1/audio/speech para o semfence/pingo-ptbr-edge.
+
+Pingo pt-BR Edge: TTS pt-BR de 379.814 params (acustico 270k em 4 bits + vocoder
+FARGAN xxs 110k int8), CPU-only, feito para ESP32-S3. O runtime no host e o
+WebAssembly do proprio repo (web/public/pingo_edge.wasm, 308 KB) + o fonemizador
+dizione (lexicon.tsv 932 KB) em node >= 18 SEM dependencias; o bridge chama o
+js/cli.mjs do repo por requisicao (carga 0,08 s + sintese 37x tempo real).
+
+Padrao stt-bridge/woof-bridge da casa: processo unico, /health pro swap,
+POST /v1/audio/speech {input, voice, speed} e /v1/audio/voices no shape da casa.
+
+ROTAS
+  GET  /health            -> 200 ok
+  GET  /v1/audio/voices   -> {"aliases": {}, "voices": ["F_s4", "M_sm4"]}
+  POST /v1/audio/speech   -> WAV 16 kHz mono s16
+
+VOZES
+  F_s4 (feminina) | M_sm4 (masculina). Aliases OpenAI do playground do swap
+  (SpeechInterface hardcodeia os 6 nomes): coral/fable/nova/shimmer -> F_s4,
+  alloy/echo/onyx -> M_sm4.
+
+HIGIENE DE DISCO
+  WAV temporario em /dev/shm/pingo-edge, apagado no finally (nunca toca disco).
+
+AMBIENTE
+  PINGO_EDGE_DIR  checkout do repo (default ~/.llama-models/audio/pingo-ptbr-edge)
+  PINGO_NODE      binario node (default /usr/bin/node, fallback PATH)
+  PINGO_TMPDIR    temporarios (default /dev/shm/pingo-edge)
+  Uso: pingo-bridge --port PORT
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+REPO = os.environ.get("PINGO_EDGE_DIR", os.path.expanduser("~/.llama-models/audio/pingo-ptbr-edge"))
+CLI = os.path.join(REPO, "js", "cli.mjs")
+WAVDIR = os.environ.get("PINGO_TMPDIR", "/dev/shm/pingo-edge")
+_PORT = int(os.environ.get("PORT", "0") or 0)
+
+CANON = {"f_s4": "F_s4", "m_sm4": "M_sm4"}
+ALIAS = {"coral": "F_s4", "fable": "F_s4", "nova": "F_s4", "shimmer": "F_s4",
+         "alloy": "M_sm4", "echo": "M_sm4", "onyx": "M_sm4"}
+DEFAULT_VOICE = "F_s4"
+VOICES = ["F_s4", "M_sm4"]
+TIMEOUT = 180
+SLOTS = threading.BoundedSemaphore(4)
+
+
+def _node():
+    node = os.environ.get("PINGO_NODE", "")
+    if node:
+        return node
+    if os.access("/usr/bin/node", os.X_OK):
+        return "/usr/bin/node"
+    return shutil.which("node") or "node"
+
+
+def synth(text, voice, speed):
+    """Roda o cli.mjs do repo (um node por requisicao) e devolve os bytes do WAV."""
+    os.makedirs(WAVDIR, exist_ok=True)
+    tmp = os.path.join(WAVDIR, "pingo_%d_%d.wav" % (os.getpid(), int(time.time() * 1e6) % 1000000000))
+    try:
+        with SLOTS:
+            proc = subprocess.run(
+                [_node(), CLI, text, "-o", tmp, "--voice", voice, "--speed", "%g" % speed],
+                capture_output=True, timeout=TIMEOUT)
+        if proc.returncode != 0 or not os.path.exists(tmp):
+            msg = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
+            raise RuntimeError(msg[-400:] or "node exit %d" % proc.returncode)
+        with open(tmp, "rb") as fh:
+            return fh.read()
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def _send(self, code, payload, ctype="text/plain"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _json(self, code, obj):
+        self._send(code, json.dumps(obj).encode(), "application/json")
+
+    def do_GET(self):
+        base = self.path.split("?")[0]
+        if base == "/health":
+            return self._send(200, b"ok")
+        if base == "/v1/audio/voices":
+            return self._json(200, {"aliases": {}, "voices": VOICES})
+        self._send(404, b"not found")
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/v1/audio/speech":
+            return self._send(404, b"not found")
+        n = int(self.headers.get("Content-Length", 0) or 0)
+        if n > 2_000_000:
+            return self._json(413, {"error": "payload too large"})
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return self._json(400, {"error": "bad json"})
+        text = (body.get("input") or body.get("text") or "").strip()
+        if not text:
+            return self._json(400, {"error": "input vazio"})
+        if len(text) > 20000:
+            return self._json(400, {"error": "texto longo demais"})
+        raw_voice = str(body.get("voice") or DEFAULT_VOICE).strip().lower()
+        voice = CANON.get(raw_voice) or ALIAS.get(raw_voice) or DEFAULT_VOICE
+        try:
+            speed = float(body.get("speed") or 1.0)
+        except (TypeError, ValueError):
+            speed = 1.0
+        speed = min(2.0, max(0.5, speed))
+        try:
+            wav = synth(text, voice, speed)
+        except subprocess.TimeoutExpired:
+            return self._json(504, {"error": "sintese excedeu %ds" % TIMEOUT})
+        except Exception as exc:
+            msg = str(exc)
+            return self._json(400 if "only reads Brazilian Portuguese" in msg else 500, {"error": msg})
+        self._send(200, wav, "audio/wav")
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    global _PORT
+    argv = sys.argv[1:]
+    for i, a in enumerate(argv):
+        if a == "--port" and i + 1 < len(argv):
+            _PORT = int(argv[i + 1])
+        elif a.startswith("--port="):
+            _PORT = int(a.split("=", 1)[1])
+    port = _PORT or 8097
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,86 @@
+# ---- PINGO pt-BR EDGE | TTS pt-BR bridge python-stdlib + node/WASM (CPU-only) ----
+# Fonte: semfence/pingo-ptbr-edge (HF) — edicao "edge"/ESP32-S3 do pingo-ptbr.
+# 379.814 params: acustico 270.081 em 4 bits (131 KiB) + vocoder FARGAN xxs
+# 109.733 int8 (107 KiB). Pesos CC BY 4.0 (SemFence, Gustavo Toledo); codigo
+# Apache-2.0; partes FARGAN BSD-3-Clause (Xiph/Opus). Repo inteiro: 8,75 MB
+# (124 arquivos, SHA256SUMS 122/122 OK), checkout em
+# ~/.llama-models/audio/pingo-ptbr-edge/ (copia do repo: web/ + js/ + c/ +
+# weights/ + esp32/ + training/ + samples/).
+#
+# GATES: nao e GGUF nem arch llama.cpp (gates 2-3 N/A) e o upstream nao traz
+# server (gate 1 so via bridge) -> lane TTS no padrao provado woof-bridge /
+# stt-bridge: processo python-stdlib, /health, POST /v1/audio/speech,
+# /v1/audio/voices no shape da casa. Bridge em ~/git/ai-dotfiles/pingo-edge/pingo-bridge.
+# Runtime do host = o WebAssembly do proprio repo (web/public/pingo_edge.wasm
+# 308 KB + dizione lexicon 932 KB) em node >= 18 SEM dependencias; o bridge
+# chama o js/cli.mjs do repo por requisicao. O C puro (c/, make, libm only)
+# tambem compila e roda nesta maquina (./pingo_c ac_test_in.i32 out.s16) —
+# e o caminho do dia do ESP32.
+#
+# MEDIDO 22/dez/2026 (node v22.23.4, esta maquina):
+#   F_s4 4,75 s de audio em 0,13 s (37x tempo real), carga 0,08 s
+#   M_sm4 6,11 s de audio em 0,16 s (37x tempo real)
+#   bridge direto: POST /v1/audio/speech 200 em 0,25 s (3,76 s de audio, alias coral)
+#   parakeet (lane ASR da frota) transcreve de volta 100% verbatim as frases
+#   geradas; o sample oficial do vendor erra marca ("SemFence" -> "Senfencia",
+#   "Pingo" -> "pimbo") = timbre phone-call assumido no card.
+# Vozes: F_s4 (feminina) e M_sm4 (masculina); aliases OpenAI do playground
+# roteados no bridge (coral/fable/nova/shimmer -> F_s4; alloy/echo/onyx -> M_sm4).
+# Caveats: qualidade de pesquisa (treino sintetico, sem teste de escuta, WER
+# nao medido nesta edicao, 16 kHz mono, timbre metalico de telefone); sem
+# clonagem; texto longo e fatiado por frase/palavra pelo stream do pingo.js.
+# cmdStop usa classe de caractere (pingo-bridg[e]): o pkill -f literal casava com
+# wrappers de shell que citam o path do bridge (matou o proprio comando no
+# unload 22/dez) — a classe nao casa com o proprio texto do padrao.
+# CPU-only, 0 VRAM, 0,25 s por request -> assento `pgo` nos 5 sets ativos igual
+# ao pkstt; convive com lfm317/ink/mc5/q435/eg2/pkstt (provado: eg2+pingo
+# residentes juntos). Lane sem set no matrix (minicpm5-1b/2b, mocr, mojev,
+# d1-2b, julia-2, lfm3-*) e exclusiva e evicta pgo como evicta pkstt.
+# Restore: hf download semfence/pingo-ptbr-edge --local-dir ~/.llama-models/audio/pingo-ptbr-edge
+pingo-ptbr-edge:
+  name: Pingo pt-BR Edge
+  description: "Pingo pt-BR Edge is the microcontroller edition of Pingo pt-BR, a Brazilian Portuguese text-to-speech model from SemFence with 379,814 parameters. Built for ESP32-S3 and any CPU, it speaks with two voices in 16 kHz mono."
+  tags:
+  - tts
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: '${env.HOME}/git/ai-dotfiles/pingo-edge/pingo-bridge --port ${PORT}'
+  cmdStop: 'pkill -f "pingo-edge/pingo-bridg[e]"'
+  health_check_timeout: 120
+  ttl: 300
+  capabilities:
+    in:
+    - text
+    out:
+    - audio
+    tools: false
+    reranker: false
+    context: 0
+  metadata:
+    size: ~8.8 MB
+    context: 0
+    vram_usage: 0 (CPU-only)
+    source: semfence/pingo-ptbr-edge
+    kv_cache: n/a
+    features:
+      completion: false
+      tools: false
+      thinking: false
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      tts: true
+      image: false
+    architecture: pingo-edge
+    parameters: 379814
+    context_length: 0
+    embedding_length: 0
+    quantization: 4-bit/int8
+    license: 'CC BY 4.0 (pesos, SemFence/Gustavo Toledo); Apache-2.0 (codigo); BSD-3-Clause (FARGAN/Opus)'
+    note: 'TTS pt-BR edge: 379.814 params (acustico 4 bits + vocoder FARGAN xxs int8), CPU-only, 0 VRAM; 37x tempo real em node v22 (0,13 s para 4,75 s de audio). Rota provada pelo proxy da swap: POST /v1/audio/speech -> WAV 16 kHz mono 200; parakeet transcreve as frases geradas 100% verbatim. Vozes F_s4 e M_sm4; aliases coral/fable/nova/shimmer=F_s4 e alloy/echo/onyx=M_sm4. Pesos CC BY 4.0 (comercial ok), codigo Apache-2.0. Sem clonagem; timbre phone-call; WER nao medido nesta edicao; sem teste de escuta (autor sozinho). Checkout completo 8,75 MB (wasm 308 KB + lexicon 932 KB + c/ esp32/ training/ samples/ weights/). Coexistencia: pgo nos 5 sets ativos igual pkstt; lane sem set (minicpm5-1b/2b, mocr, mojev, d1-2b, julia-2, lfm3-*) e exclusiva e evicta pgo como evicta pkstt (provado em 22/dez: eg2+pingo residentes; minicpm5-1b no set vazio evictou pingo).'
+    caveats:
+    - Qualidade de pesquisa, timbre phone-call, 16 kHz mono, treino sintetico, WER nao medido nesta edicao
+    - Duas vozes fixas (F_s4, M_sm4) - sem clonagem
+    - Bridge python-stdlib chama node por requisicao (node >= 18 sem deps)
+    - So pt-BR; texto sem conteudo pronunciavel em pt-BR devolve 400

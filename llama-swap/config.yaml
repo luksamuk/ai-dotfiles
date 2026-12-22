@@ -574,6 +574,53 @@ models:
       - Converte o upload com ffmpeg - sem ffmpeg no PATH a transcrição falha com 500
       - Não é TTS e não serve /v1/audio/speech
       - CPU-only por desenho (a VRAM da casa é escassa, 6 GB) - troque PARAKEET_DEVICE=cuda se quiser
+  pingo-ptbr-edge:
+    name: Pingo pt-BR Edge
+    description: Pingo pt-BR Edge is the microcontroller edition of Pingo pt-BR, a Brazilian Portuguese text-to-speech model from SemFence with 379,814 parameters. Built for ESP32-S3 and any CPU, it speaks with two voices in 16 kHz mono.
+    tags:
+    - tts
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    cmd: ${env.HOME}/git/ai-dotfiles/pingo-edge/pingo-bridge --port ${PORT}
+    cmdStop: pkill -f "pingo-edge/pingo-bridg[e]"
+    health_check_timeout: 120
+    ttl: 300
+    capabilities:
+      in:
+      - text
+      out:
+      - audio
+      tools: false
+      reranker: false
+      context: 0
+    metadata:
+      size: ~8.8 MB
+      context: 0
+      vram_usage: 0 (CPU-only)
+      source: semfence/pingo-ptbr-edge
+      kv_cache: n/a
+      features:
+        completion: false
+        tools: false
+        thinking: false
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        tts: true
+        image: false
+      architecture: pingo-edge
+      parameters: 379814
+      context_length: 0
+      embedding_length: 0
+      quantization: 4-bit/int8
+      license: CC BY 4.0 (pesos, SemFence/Gustavo Toledo); Apache-2.0 (codigo); BSD-3-Clause (FARGAN/Opus)
+      note: 'TTS pt-BR edge: 379.814 params (acustico 4 bits + vocoder FARGAN xxs int8), CPU-only, 0 VRAM; 37x tempo real em node v22 (0,13 s para 4,75 s de audio). Rota provada pelo proxy da swap: POST /v1/audio/speech -> WAV 16 kHz mono 200; parakeet transcreve as frases geradas 100% verbatim. Vozes F_s4 e M_sm4; aliases coral/fable/nova/shimmer=F_s4 e alloy/echo/onyx=M_sm4. Pesos CC BY 4.0 (comercial ok), codigo Apache-2.0. Sem clonagem; timbre phone-call; WER nao medido nesta edicao; sem teste de escuta (autor sozinho). Checkout completo 8,75 MB (wasm 308 KB + lexicon 932 KB + c/ esp32/ training/ samples/ weights/). Coexistencia: pgo nos 5 sets ativos igual pkstt; lane sem set (minicpm5-1b/2b, mocr, mojev, d1-2b, julia-2, lfm3-*) e exclusiva e evicta pgo como evicta pkstt (provado em 22/dez: eg2+pingo residentes; minicpm5-1b no set vazio evictou pingo).'
+      caveats:
+      - Qualidade de pesquisa, timbre phone-call, 16 kHz mono, treino sintetico, WER nao medido nesta edicao
+      - Duas vozes fixas (F_s4, M_sm4) - sem clonagem
+      - Bridge python-stdlib chama node por requisicao (node >= 18 sem deps)
+      - So pt-BR; texto sem conteudo pronunciavel em pt-BR devolve 400
   qwen4-35b-a3b:
     name: Qwen4 35B-A3B
     description: Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram BF16 externa; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata.
@@ -1306,17 +1353,19 @@ matrix:
     q435: qwen4-35b-a3b
     ink: inkling-2-mini
     pkstt: parakeet-tdt-0.6b-v3
+    pgo: pingo-ptbr-edge
     eg2: embeddinggemma-2
     mojev: minicpm-ocr-jev
     lfm317: lfm3-1.7b
   sets:
-    small_embed: lfm317 & eg2 & pkstt
-    small_only: lfm317 & pkstt
-    heavy: (ink | mc5 | q435) & eg2 & pkstt
-    embed_only: eg2 & pkstt
-    rerank_embed: eg2 & pkstt
+    small_embed: lfm317 & eg2 & pkstt & pgo
+    small_only: lfm317 & pkstt & pgo
+    heavy: (ink | mc5 | q435) & eg2 & pkstt & pgo
+    embed_only: eg2 & pkstt & pgo
+    rerank_embed: eg2 & pkstt & pgo
   evict_costs:
     pkstt: 1
+    pgo: 1
     mocr: 3
     mojev: 1
     ink: 9
