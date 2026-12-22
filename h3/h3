@@ -38,7 +38,11 @@ SECONDS_WANT=""   # --seconds N: conversão pra frames (round half up, 24fps)
 STEPS=50
 SEED=""             # vazio = seed aleatório por geração (0-999999999, range do Wan2GP)
 GUIDANCE=1.0
-FLOW_SHIFT=6.0
+# DECRETO 05/nov: 12.0 em TUDO (video; audio 3.0 é interno do pipeline). Fontes:
+# scripts PAI PDD ("None keeps the ones of the checkpoint — 12.0 video, 3.0 audio"),
+# handler Wan2GP (ui_defaults flow_shift 12.0 pros dois heads), AMD Day-0 doc.
+# O 6.0 antigo era resíduo; shift 6 só vale p/ lightx2v-ModelTC 768p, linhagem não em uso.
+FLOW_SHIFT=12.0
 FLOW_SHIFT_SET=false
 DRY_RUN=""
 WEB=false
@@ -56,9 +60,9 @@ read_fleet_h3() { # $1=campo → imprime valor
   ' "$H3_FLEET_CFG" 2>/dev/null
 }
 ENHANCE_DEFAULT="$(read_fleet_h3 model)"
-[[ -z "$ENHANCE_DEFAULT" ]] && ENHANCE_DEFAULT="ornith-1.5-35b-heretic"
+[[ -z "$ENHANCE_DEFAULT" ]] && ENHANCE_DEFAULT="ornith-1.5-9b-heretic"
 H3_ENHANCE_FALLBACK="$(read_fleet_h3 fallback)"
-[[ -z "$H3_ENHANCE_FALLBACK" ]] && H3_ENHANCE_FALLBACK="ornith-1.5-35b-heretic"
+[[ -z "$H3_ENHANCE_FALLBACK" ]] && H3_ENHANCE_FALLBACK="ornith-1.5-9b-heretic"
 # Quem escolhe as LoRAs: espelha a chave `lora_selector` do diffuse (llm | decision).
 # decision (default): o LLM escreve o prompt, o seletor decide. llm: modo antigo, o LLM
 # emite a linha LORAS: e o seletor nao opina. O gate/eixo de papel so existem no decision.
@@ -66,6 +70,8 @@ LORA_SELECTOR="$(read_fleet_h3 lora_selector)"
 [[ -z "$LORA_SELECTOR" ]] && LORA_SELECTOR="decision"
 ENHANCE_WITH_VISION=false  # --enhance-with-vision: imagens vao inline no pedido de enhance
 RESOLUTION="1344x768"   # decreto user 23/out: resolucao de TREINO (o A/B mediu +65% de alta frequencia vs 832x480)
+RESOLUTION_SET=false    # --resolution explícito desliga o snap por AR de ref (decreto 05/nov)
+SCALING="1.0"           # --scaling F: fator de teste — reduz o canvas mantendo AR in-grid (decreto 06/nov)
 SHOW_ENHANCED=false
 VISION_DESCRIBE=true
 VLM_MODEL="lfm3-vl-2b"
@@ -94,13 +100,15 @@ NSFW_RESOLVER="${NSFW_RESOLVER:-$HOME/.local/share/h3/nsfw_lora_resolve.py}"
 # ── Seletor de LoRA (21/out/2026, herda a config do diffuse) ──
 # vazio = resolve do ~/.local/share/fleet/enhance-models.yaml (secao `h3`)
 LORA_SELECTOR=""; DECISION_MODEL=""; DECISION_THRESHOLD=""; DECISION_MAX=""
-LORA_SELECT=true       # DEFAULT (22/out): seletor roda sempre, espelhando o diffuse. --no-lora-select desliga
+LORA_SELECT=false      # DECRETO dono 09/nov: NENHUM lora por padrao — declaracao manual e o padrao
+                       # (--lora NOME[@FORCA]). O seletor automatico = OPT-IN via --lora-select.
+                       # --no-lora-select segue aceita (redundante, compatibilidade).
 FORCE_NSFW_LORA_IDS=""   # --force-nsfw-loras "1,2,3"
 
 # Turbo LoRA (destilação — reduz 80 steps pra 4-8)
 # Usar versão ComfyUI-pruned (compatível com Wan2GP). A versão diffusers original
 # tem keys diferentes (transformer_blocks/token_refiner) que o Wan2GP não reconhece.
-TURBO=true                  # DEFAULT (22/out): turbo resized rank_21, 4 steps, roda com int8+Veda (3m07s). --no-turbo desliga
+TURBO=false                 # DECRETO 05/nov/2026: full 50 steps = default (entrega); turbo virou OPT-IN via --turbo (rascunho). Histórico: 22/out~04/nov o default era turbo — 8-step Acc auto-attach em TODO run (sintoma reportado pelo dono)
 TURBO_STEPS=8                       # decreto user 22/out: 8 no FL2VA/T2V (o A/B mediu nitidez melhor com mais steps). Ref2VA nao tem turbo
 H3_PROFILE=5                        # Profile Wan2GP (5=VeryLowRAM_LowVRAM block-by-block; 4=grupos maiores, 2=RAM cache)
 SIDNEY=false
@@ -109,6 +117,20 @@ TURBO_STRENGTH="1.0"                # Decreto user 03/nov/2026: Acc-8Step em for
 # Único turbo compatível com o pruned Q4 (full-rank = MOSAICO — doutrina 30/09):
 TURBO_FILE_OVERRIDE=""
 TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"   # Acc-8Step Kijai pruned (decreto 21/out); reatribuído por modo abaixo
+
+# SULPHUR-era (24/nov/2026): lane FL2VA = Sulphur-3 int8 (sem RL-merge).
+# Override legado (restaurar FL2VA-convrot, exige re-download dos 20G):
+# H3_FL2VA_BACKEND=convrot h3 ...
+FL2VA_BACKEND="${H3_FL2VA_BACKEND:-s3_int8}"
+# variáveis do lane Sulphur (ver bloco SULPHUR normalização: só aplica quando REF2VA
+# não é o modo — caso contrário este backend não é usado de qualquer forma)
+# variáveis do lane Sulphur (ver bloco de normalização: só aplica fora do Ref2VA)
+NO_SULPHUR_NSFW=false
+# escapa: permite LoRAs NSFW mesmo na lane Sulphur (default: rejeitadas)
+ALLOW_NSFW_LORAS=false
+IS_S3_LANE=false
+# Lane Ref2VA Sulphur-3 (hybrid int8 convrot): ativada automaticamente quando há refs
+S3_REF2VA=false  # setado pela normalização quando REF2VA_MODE=true
 
 # Facial Realism LoRA (close-up de rosto — textura de pele, micro-expressões)
 # prithivMLmods/MiniMax-H3-Facial-Realism-CloseUp, cp2000, rank 16, trigger "Facial Realism"
@@ -119,7 +141,7 @@ FACIAL_FILE_OVERRIDE=""
 # VBVR — timeline/prompt-following (attn-only: qkv_proj+out_proj)
 VBVR=false
 VBVR_STRENGTH="1.0"
-VBVR_FILE="VBVR-H3-Pro-attn.safetensors"
+VBVR_FILE="H3_VBVR_Pro-V2.safetensors"   # decreto 06/nov: V2 (rank completo) substitui a V1 attn (A/B pendente — DOWNLOAD_MAP tem as duas)
 VBVR_FILE_OVERRIDE=""
 
 # NAFASP — Natural Face & Speech LoRA (vpakarinen): DEFAULT OFF (02/out, pedido do
@@ -252,7 +274,8 @@ while [[ $# -gt 0 ]]; do
     --lora-selector) LORA_SELECTOR="${2:-}"; shift 2 ;;
     --enhance-with-vision) ENHANCE=true; ENHANCE_WITH_VISION=true; shift ;;
     --vision-with) VLM_MODEL_OVERRIDE="$2"; shift 2 ;;
-    --resolution) RESOLUTION="$2"; shift 2 ;;
+    --resolution) RESOLUTION="$2"; RESOLUTION_SET=true; shift 2 ;;
+    --scaling) SCALING="$2"; shift 2 ;;
     --window-size) WINDOW_SIZE="$2"; shift 2 ;;
     --window-overlap) WINDOW_OVERLAP="$2"; shift 2 ;;
     --show-enhanced) SHOW_ENHANCED=true; shift ;;
@@ -283,6 +306,10 @@ while [[ $# -gt 0 ]]; do
     --singularity) echo "Erro: Singularity foi apagado em 22/out (atenua LoRA de identidade). Re-baixe de WarmBloodAban/Minimax-h3_Singularity se precisar." >&2; exit 1 ;;
     --turbo) TURBO=true; TURBO_EXPLICIT=true; shift ;;   # turbo resized rank_21: compativel com int8+Veda (medido 22/out, 3m07s)
     --no-turbo) TURBO=false; shift ;;
+    --sulphur) echo "Nota: a lane FL2VA já É Sulphur-3 (desde 24/nov). Flag aceita por retrocompat." >&2; shift ;;
+    --no-sulphur-nsfw) NO_SULPHUR_NSFW=true; shift ;;
+    --allow-nsfw-loras) ALLOW_NSFW_LORAS=true; shift ;;
+    --s3-ref2va) shift ;;  # default na lane Ref2VA desde 24/nov (flag mantida por retrocompat)
     --turbo-strength) TURBO_STRENGTH="$2"; shift 2 ;;
     --turbo-file) TURBO_FILE_OVERRIDE="$2"; TURBO=true; shift 2 ;;
     --no-singularity) SINGULARITY=false; shift ;;   # fallback: base FL2VA rank8 antiga (Ref2VA antiga apagada 22/out)
@@ -361,7 +388,11 @@ Opções gerais:
   --seed N           Seed (default: aleatório, 0-999999999; passe N pra fixar)
   --guidance N       Guidance scale (default: 1.0)
   --flow-shift N     Flow shift (default: 12.0)
-  --resolution WxH   Resolução (default: 832x480). Ex: 480x256, 416x224
+  --resolution WxH   Resolução do vídeo (default: 1344x768). Com --image-start/--image-end
+                      SEM resolução explícita, o tamanho deriva do AR da imagem com snap
+                      pra res de TREINO do Veda (retrato → 768x1024, quadrado → 1024x768,
+                      paisagem → 1344x768; decreto 05/nov). --resolution explícito desliga
+                      o snap. Ref2VA (--ref-img) preserva 1344x768 e nunca deriva
   --enhance          Expande prompt via LLM (llama-swap)
   --enhance-with M   LLM específico para enhance (default: qwen3.5-4b)
                      Use prefixo ollama: para modelos via Ollama (porta 11434):
@@ -376,7 +407,20 @@ Opções gerais:
   --no-vision-describe  Pula a descrição visual via VLM (qwen3-vl-4b)
   --max-image-mp N    Max megapixels por imagem (default: 1.0). Imagens maiores
                      são redimensionadas para /tmp mantendo aspect ratio.
-  --dry-run          Mostra as configurações e encerra sem gerar
+  --turbo            Ativa o Turbo Acc-8Step (Kijai pruned) — RASCUNHO: força 1.0,
+                      8 steps, flow-shift 12.0 (schedule do checkpoint, PDD/PAI).
+                      Default é SEM turbo (full 50 steps = entrega)
+   --no-turbo         Explícito: roda sem LoRA de destilação (default hoje)
+  --sulphur           (legado) Lane FL2VA = Sulphur-3 RL int8 convrot desde 24/nov.
+                      NSFW ligado por default; LoRAs NSFW H3 são REJEITADAS
+                      (escape: --allow-nsfw-loras).
+  --no-sulphur-nsfw   Lane sem o modo NSFW
+  --allow-nsfw-loras  Permite LoRAs NSFW do catálogo H3 na lane
+  --s3-ref2va         (padrão desde 24/nov) Lane Ref2VA = Sulphur-3 hybrid int8 convrot.
+                      Sem flag nenhuma, --ref-img/--ref-video já usam ele. NSFW on,
+                      zero LoRA automática, turbo = Ref2VA Acc-8Step. O H3 Ref2VA
+                      original foi deletado.
+  --dry-run           Mostra as configurações e encerra sem gerar
   --nsfw              Modo NSFW PURO (decreto 02/out): ZERO LoRA automatica — com
                      --enhance o LLM escolhe pelo catálogo ranked; sem enhance,
                      use --nsfw-lora/--force-nsfw-loras/--lora, senão roda base
@@ -401,6 +445,11 @@ Opções gerais:
   --lora NOME[@FORÇA] Carrega qualquer LoRA (repeatable; aceita apelido ou trecho do
                      nome). Ex.: --lora nafasp@0.6
   --list-loras        Lista LoRAs disponíveis com descrições e sai
+  --lora-select        OPT-IN: roda o seletor automático (decision d1-2b, corte 0.5).
+                       SEM lora é o PADRÃO (decreto 09/nov) — declare com --lora
+                       NOME[@FORÇA]. Combinável com --nsfw (o enhance separado).
+  --no-lora-select     (redundante desde 09/nov — o padrão já é nenhum lora;
+                       mantida por compatibilidade).
   --web              Abre interface web (Gradio UI)
   -h, --help         Esta ajuda
 
@@ -428,7 +477,7 @@ Enhance:
   --no-vision-describe para pular essa etapa.
 
 Modelos (symlinked em ckpts/):
-  Transformer:  MiniMax-H3-FL2VA-pruned_int8_convrot.safetensors (21 GB)
+  Transformer:  Sulphur-3 int8 convrot RL (sulphur3-int8-convrot.safetensors, 21 GB) — lane FL2VA, 24/nov/2026
   Text Encoder: qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf (5 GB)
   VAEs:         MiniMax-H3-video_vae_fp16 + audio_vae_fp32 (5.5 GB)
 
@@ -469,18 +518,48 @@ esac
 
 # ── --list-loras: catálogo didático ───────────────────────────────────────
 if [[ "$LIST_LORAS" == true ]]; then
-  echo "=== LoRAs em loras/minimax_h3/ ==="
-  echo ""
-  while IFS= read -r f; do
-    base=$(basename "$f" .safetensors)
-    desc=$(lora_desc "$base")
-    if [[ -n "$desc" ]]; then
-      printf '  %-64s %s\n' "$base" "$desc"
-    else
-      printf '  %s\n' "$base"
-    fi
-  done < <(ls -1 "$WAN2GP_DIR/loras/minimax_h3/"*.safetensors 2>/dev/null)
-  echo ""
+  /usr/bin/python3 - "$WAN2GP_DIR/loras/minimax_h3" <<'PYEOF'
+import sys, os, json
+d = sys.argv[1]
+mirror = {}
+p = os.path.expanduser('~/.local/share/h3/loras_minimax_h3.json')
+try:
+    j = json.load(open(p))
+    items = j if isinstance(j, list) else j.get('loras') or j.get('items') or []
+    for e in items:
+        if isinstance(e, dict) and e.get('safetensors'):
+            mirror[e['safetensors']] = e
+except Exception as err:
+    print(f'(aviso: catálogo não legido: {err})', file=sys.stderr)
+notes = {
+ 'natural_face_speech_h3_lora_v1_500': 'NAFASP: OFF por padrão (--nafasp liga @0.6)',
+ 'minimax-h3-facial-realism-closeup-cp2000': 'Facial Realism cp2000: poros/textura de pele [use --facial]',
+ 'h3_character_swap_pro4500_1000': 'CHARACTER SWAP: troca do ref-video [use --replace]',
+ 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy': 'TURBO FL2VA Acc-8Step (decreto 02/nov)',
+ 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy': 'TURBO Ref2VA Acc-8Step (decreto 02/nov)',
+ 'minimax_h3_fl2va_pdd_8step_lora_bf16': 'PDD FL2VA 8-step [prefira --pdd]',
+ 'minimax_h3_ref2va_pdd_8step_lora_bf16': 'PDD Ref2VA 8-step [prefira --pdd]',
+ 'minimax_h3_pdmd_2nfe_bf16': 'LoRA pDMD 2-step da lane de IMAGEM (h3-image diffuse) — fora do seletor de vídeo',
+ 'H3_VBVR_Pro-V2': 'VBVR Pro V2: utilidade MANUAL por decreto (03/nov: seleção automática é ruim; use --vbvr)',
+ 'VBVR-H3-Pro-attn': 'VBVR Pro attn: utilidade MANUAL por decreto (use --vbvr)',
+}
+print('=== LoRAs em loras/minimax_h3/ ==='); print()
+for f in sorted(x for x in os.listdir(d) if x.endswith('.safetensors')):
+    base = f[:-len('.safetensors')]
+    e = mirror.get(f)
+    if e:
+        s = e.get('strength_autor')
+        s = ('%.2f' % float(s)).rstrip('0').rstrip('.') if s is not None else '?'
+        cat = e.get('categoria') or '-'
+        tag = 'nsfw' if e.get('nsfw') else 'sfw'
+        desc = ' '.join((e.get('desc_llm') or '').split())
+        print(f"  {base}")
+        print(f"      força rec: {s} | {cat} | {tag} :: {desc[:230]}{'…' if len(desc) > 230 else ''}")
+    else:
+        note = notes.get(base)
+        print(f"  {base}" + (f"  [{note}]" if note else "  [sem CUR no catálogo]"))
+print()
+PYEOF
   echo "Uso: --lora NOME[@FORÇA]  (repeatable; aceita apelido ou trecho do nome)"
   echo "Ex.: h3 \"...\" --lora nafasp@0.6"
   echo "Nota: nafasp tá OFF por padrão (--nafasp liga, @0.6). Não há mais LoRA turbo (geometria rank8 não tem aceleradora); PDD tem flag própria (--pdd)."
@@ -665,6 +744,108 @@ if [[ ${#REF_IMAGES[@]} -gt 0 ]]; then
   REF_IMAGES=("${RESOLVED_REFS[@]}")
 fi
 
+# ── Resolução: derive do AR da ref COM SNAP pra res de treino (decreto 05/nov) ──
+# Achado: o Wan2GP deriva a dimensão do vídeo do AR da image_start com o fit_canvas
+# default 0 (server config ausente) — orçamento de pixels do canvas + AR da imagem
+# → 928x1120 off-grid no run 20:43 (prova: √(1344·768 / 928·1120) + log Veda).
+# Decreto do dono: derive pode, MAS com snap pra size de TREINO do predictor Veda
+# (plans.py: geometria transposta H<->W também é treinada). Ref2VA (--ref-img) NÃO
+# passa por aqui: o flag "I" preserva as dimensões do decreto e é comportamento vivo.
+SNAP_RESOLUTION_AND_CROP() {
+  # uso: SNAP_RESOLUTION_AND_CROP <var_destino> <caminho_da_imagem>
+  # seta a var com o path final e ATUALIZA RESOLUTION (sem subshell: chamada direta)
+  local __var="$1" img_path="$2"
+  [[ -z "$img_path" ]] && { printf -v "$__var" '%s' ""; return 0; }
+  local dims
+  dims=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$img_path" 2>/dev/null || true)
+  if [[ -z "$dims" ]]; then printf -v "$__var" '%s' "$img_path"; return 0; fi
+  local w h
+  w="${dims%x*}"; h="${dims#*x}"
+  # 1) snap da resolução (a menos de --resolution explícito)
+  if [[ "$RESOLUTION_SET" != true ]]; then
+    local snap
+    snap=$(python3 -c "
+import math
+w, h = $w, $h
+ar = w / h
+canvas_area = 1344 * 768   # decreto 23/out: orçamento de pixels da lane
+# Res de treino do H3 (A/B da casa) + transpostas (plans.py: transposição é treinada)
+CANDS = [(1344,768), (1280,704), (1024,768), (960,544), (832,480), (480,256)]
+cands = CANDS + [(h_, w_) for (w_, h_) in CANDS]
+best = min(cands, key=lambda s: (abs(math.log((s[0]/s[1]) / ar)), abs(s[0]*s[1] - canvas_area)))
+print(f'{best[0]}x{best[1]}')
+" 2>/dev/null)
+    if [[ -n "$snap" && "$snap" != "$RESOLUTION" ]]; then
+      echo "=== Resolução: derivando do AR da image (${w}x${h}) com snap in-grid → $snap (decreto 05/nov) ===" >&2
+      RESOLUTION="$snap"
+    fi
+  fi
+  # 2) center-crop do ANCHOR pro AR da resolução decidida — com o fit_canvas=0 do
+  #    Wan2GP, a resolução passada é só ORÇAMENTO: o AR da imagem SEMPRE domina o
+  #    tamanho final do vídeo (prova: run 21:31 saiu 800x992 com budget 768x1024).
+  #    Croppando o anchor pro AR-alvo, o derive interno cai EXATO na res de treino.
+  local tw th
+  tw="${RESOLUTION%x*}"; th="${RESOLUTION#*x}"
+  local crop
+  crop=$(python3 -c "
+import math
+w, h = $w, $h
+tw, th = $tw, $th
+target_ar = tw / th
+img_ar = w / h
+if abs(img_ar - target_ar) < 0.005:
+    print('0')
+else:
+    if img_ar > target_ar:      # imagem mais larga: corta laterais
+        cw = max(2, int(h * target_ar) // 2 * 2)
+        print(f'{cw}:{h}:{(w - cw) // 2}:0')   # formato w:h:x:y do crop filter
+    else:                       # imagem mais alta: corta topo/base
+        ch = max(2, int(w / target_ar) // 2 * 2)
+        print(f'{w}:{ch}:0:{(h - ch) // 2}')
+" 2>/dev/null)
+  if [[ "$crop" == "0" || -z "$crop" ]]; then printf -v "$__var" '%s' "$img_path"; return 0; fi
+  local cropped_path
+  cropped_path=$(python3 -c "
+import os, hashlib
+ext = os.path.splitext('$img_path')[1].lower()
+if ext not in ('.jpg', '.jpeg', '.png', '.webp', '.bmp'): ext = '.jpg'
+tag = hashlib.md5(f'$img_path:$RESOLUTION'.encode()).hexdigest()[:8]
+print(f'/tmp/h3_crop_{tag}{ext}')
+")
+  echo "  Cortando anchor pro AR $RESOLUTION: ${w}x${h} → crop ${crop}" >&2
+  if ! ffmpeg -y -i "$img_path" -vf "crop=$crop" -q:v 2 "$cropped_path" 2>/dev/null; then
+    echo "    Aviso: falha no crop do anchor, seguindo com a imagem original (resolução final pode derivar off-grid)" >&2
+    printf -v "$__var" '%s' "$img_path"; return 0
+  fi
+  H3_TEMP_IMAGES+=("$cropped_path")
+  printf -v "$__var" '%s' "$cropped_path"
+}
+
+# FL2VA anchors: snap + crop (Ref2VA preserva -- não tocar)
+[[ -n "$IMAGE_START" ]] && SNAP_RESOLUTION_AND_CROP IMAGE_START "$IMAGE_START"
+[[ -n "$IMAGE_END" ]] && SNAP_RESOLUTION_AND_CROP IMAGE_END "$IMAGE_END"
+
+# ── SCALING (decreto 06/nov): fator de teste sobre a resolução decidida ─────
+# Mantém o AR do snap (logo o derive interno do Wan2GP continua EXATO — o anchor
+# já foi croppado pra esse AR) e divide as duas dimensões, alinhadas ao bloco 16.
+# Uso: --scaling 0.5 pra andar rápido em testes (4x menos tokens ≈ ~4x mais rápido).
+if [[ "$SCALING" != "1.0" ]]; then
+  _scaled=$(python3 -c "
+import math
+tw, th = ${RESOLUTION%x*}, ${RESOLUTION#*x}
+s = float('$SCALING')
+if s >= 1:
+    print(f'{tw}x{th}')
+else:
+    print(f'{max(256, round(tw*s/16)*16)}x{max(256, round(th*s/16)*16)}')
+" 2>/dev/null)
+  if [[ -n "$_scaled" && "$_scaled" != "$RESOLUTION" ]]; then
+    echo "=== Scaling ${SCALING}: ${RESOLUTION} → ${_scaled} (modo teste; tamanho menor é off-grid de treino, o Veda tileia pelo AR) ===" >&2
+    RESOLUTION="$_scaled"
+  fi
+fi
+
+
 # ── Detectar modo ─────────────────────────────────────────────────────────
 FL2VA_MODE=false
 REF2VA_MODE=false
@@ -690,6 +871,39 @@ fi
 if [[ "$SINGULARITY" == true && "$W4A8" == true ]]; then
   echo "Erro: --singularity é incompatível com --w4a8 (heads destilados pro base)."
   exit 1
+fi
+
+# ── Lane FL2VA = Sulphur-3 int8: normalização (roda ANTES do model-file block) ──
+# O lane FL2VA hoje é o Sulphur int8. Ref2VA permanece no H3 original.
+[[ "$REF2VA_MODE" == true ]] && S3_REF2VA=true
+if [[ ( "$REF2VA_MODE" != true && "$FL2VA_BACKEND" == "s3_int8" ) || "$S3_REF2VA" == true ]]; then
+  IS_S3_LANE=true
+  # (SULPHUR flag aposentada — lane é Sulphur por definição)
+  if [[ "$PDD" == true ]]; then
+    echo "Aviso: --pdd é para o H3 FL2VA original — ignorado na lane Sulphur (S3 já é RL-refinado)." >&2
+    PDD=false
+  fi
+  # VEDA ligado por default na lane Sulphur (igual às lanes H3); desligue com --no-veda
+  if [[ "$TURBO" == true ]]; then
+    :  # Validado 24/nov/2026: Acc-8Step na lane S3-int8 renderiza bem (dono confirmou).
+  else
+    TURBO=false
+  fi
+  if [[ "$NO_SULPHUR_NSFW" == true ]]; then
+    NSFW=false
+  else
+    NSFW=true
+    if [[ "$S3_REF2VA" == true ]]; then echo "=== Lane Ref2VA (Sulphur-3 hybrid int8 convrot): NSFW ligado por padrão (desligue com --no-sulphur-nsfw) ==="; else echo "=== Lane FL2VA (Sulphur-3 int8 convrot RL): NSFW ligado por padrão (desligue com --no-sulphur-nsfw) ==="; fi
+  fi
+  # Lane pura: zero LoRAs automáticas no Sulphur. Só entra algum se você pedir
+  # explicitamente (--lora / --nsfw-lora / --force-nsfw-loras / --lora-select[or]).
+  if [[ ${#LORA_RAW[@]} -eq 0 && ${#NSFW_LORAS[@]} -eq 0 && -z "$FORCE_NSFW_LORA_IDS" && "$LORA_SELECT" != true && "$LORA_SELECTOR" == "decision" ]]; then
+    LORA_SELECTOR=none
+    echo "==== Lane Sulphur: seletor de LoRAs DESLIGADO (RL-LoRA do S3 segue ativa por default) — use --lora/--lora-select para optar ===="
+  fi
+  if [[ ${#LORA_RAW[@]} -gt 0 ]]; then
+    echo "Aviso: LoRAs passadas via --lora em cima do Sulphur — H3 LoRAs NÃO foram validadas no S3 (geometria igual, pesos diferentes). Prossiga por risco próprio." >&2
+  fi
 fi
 
 # ── Verificar que os modelos existem em disco ────────────────────────────
@@ -720,12 +934,22 @@ elif [[ "${H3_GGUF:-0}" == "1" ]]; then
   VIDEO_VAE="$CKPTS_DIR/MiniMax-H3-video_vae_fp16.safetensors"
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
 elif [[ "$REF2VA_MODE" == true ]]; then
-  MODEL_FILE="$CKPTS_DIR/MiniMax-H3-Ref2VA-pruned_int8_convrot.safetensors"
+  if [[ "$S3_REF2VA" == true ]]; then
+    # Lane Ref2VA Sulphur-3 (hybrid int8 convrot; SulphurAI/Sulphur-3 experimental/, 24/nov)
+    MODEL_FILE="$CKPTS_DIR/Sulphur-3_Ref2VA-hybrid_mid_int8_convrot_keepB0-1-49.safetensors"
+  else
+    MODEL_FILE="$CKPTS_DIR/MiniMax-H3-Ref2VA-pruned_int8_convrot.safetensors"
+  fi
   TEXT_ENCODER="$CKPTS_DIR/Qwen3-VL-32B-Instruct/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"
   VIDEO_VAE="$CKPTS_DIR/MiniMax-H3-video_vae_fp16.safetensors"
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
 else
-  MODEL_FILE="$CKPTS_DIR/MiniMax-H3-FL2VA-pruned_int8_convrot.safetensors"
+  if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then
+    # lane FL2VA = Sulphur-3 int8 (sem RL-merge) — decisão do dono 24/nov/2026
+    MODEL_FILE="$CKPTS_DIR/sulphur3-int8-convrot.safetensors"
+  else
+    MODEL_FILE="$CKPTS_DIR/MiniMax-H3-FL2VA-pruned_int8_convrot.safetensors"
+  fi
   TEXT_ENCODER="$CKPTS_DIR/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"
   VIDEO_VAE="$CKPTS_DIR/MiniMax-H3-video_vae_fp16.safetensors"
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
@@ -744,11 +968,21 @@ if [[ "$VEDA" == true ]]; then
     MODEL_FILE="$CKPTS_DIR/Minimax-h3_Singularity_ref2va_Pruned_v1.3_int8.safetensors"
     if [[ "$REF2VA_MODE" == true ]]; then MODEL_TYPE="minimax_h3_ref2va_sing"; else MODEL_TYPE="minimax_h3_fl2va_sing"; fi
   elif [[ "$REF2VA_MODE" == true ]]; then
-    MODEL_TYPE="minimax_h3_ref2va_veda_local"
-    MODEL_FILE="$CKPTS_DIR/MiniMax-H3-Ref2VA-pruned_rank8_int8_convrot.safetensors"
+    if [[ "$S3_REF2VA" == true ]]; then
+      MODEL_TYPE="minimax_h3_s3_ref2va_veda"
+      MODEL_FILE="$CKPTS_DIR/Sulphur-3_Ref2VA-hybrid_mid_int8_convrot_keepB0-1-49.safetensors"
+    else
+      MODEL_TYPE="minimax_h3_ref2va_veda_local"
+      MODEL_FILE="$CKPTS_DIR/MiniMax-H3-Ref2VA-pruned_rank8_int8_convrot.safetensors"
+    fi
   else
-    MODEL_TYPE="minimax_h3_fl2va_veda_local"
-    MODEL_FILE="$CKPTS_DIR/MiniMax-H3-FL2VA-pruned_rank8_int8_convrot.safetensors"
+    if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then
+      MODEL_TYPE="minimax_h3_s3_int8_veda"
+      MODEL_FILE="$CKPTS_DIR/sulphur3-int8-convrot.safetensors"
+    else
+      MODEL_TYPE="minimax_h3_fl2va_veda_local"
+      MODEL_FILE="$CKPTS_DIR/MiniMax-H3-FL2VA-pruned_rank8_int8_convrot.safetensors"
+    fi
   fi
   TEXT_ENCODER="$CKPTS_DIR/Qwen3-VL-32B-Instruct/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
@@ -766,6 +1000,7 @@ done
 # ── Construir prompt types e model_type ──────────────────────────────────
 if [[ "$REF2VA_MODE" == true ]]; then
   MODEL_TYPE="minimax_h3_ref2va_pruned"
+  [[ "$S3_REF2VA" == true ]] && MODEL_TYPE="minimax_h3_s3_ref2va"
 [[ "${H3_GGUF:-0}" == "1" ]] && MODEL_TYPE="minimax_h3_ref2va_gguf"
 [[ "$SINGULARITY" == true ]] && MODEL_TYPE="minimax_h3_ref2va_sing"   # default: stack GGUF enxuta (H3_GGUF=0 volta pro int8)
   TASK_TYPE="ref2va"
@@ -805,6 +1040,7 @@ if [[ "$REF2VA_MODE" == true ]]; then
   IMAGE_PROMPT_TYPE=""
 elif [[ "$FL2VA_MODE" == true ]]; then
   MODEL_TYPE="minimax_h3_fl2va_pruned"
+  if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then MODEL_TYPE="minimax_h3_s3_int8"; fi
   [[ "${H3_GGUF:-0}" == "1" ]] && MODEL_TYPE="minimax_h3_fl2va_gguf"
   [[ "$SINGULARITY" == true ]] && MODEL_TYPE="minimax_h3_fl2va_sing"
   TASK_TYPE="i2v"
@@ -815,6 +1051,7 @@ elif [[ "$FL2VA_MODE" == true ]]; then
   AUDIO_PROMPT_TYPE=""
 else
   MODEL_TYPE="minimax_h3_fl2va_pruned"
+  if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then MODEL_TYPE="minimax_h3_s3_int8"; fi
   [[ "${H3_GGUF:-0}" == "1" ]] && MODEL_TYPE="minimax_h3_fl2va_gguf"
   [[ "$SINGULARITY" == true ]] && MODEL_TYPE="minimax_h3_fl2va_sing"
   TASK_TYPE="t2v"
@@ -822,6 +1059,10 @@ else
   VIDEO_PROMPT_TYPE=""
   AUDIO_PROMPT_TYPE=""
 fi
+
+# Lane Sulphur usa defs próprios: default s3_int8 (arch fl2va_pruned); ref2va hybrid tem def próprio.
+if [[ "$REF2VA_MODE" != true && "${FL2VA_BACKEND:-s3_int8}" == "s3_int8" ]]; then MODEL_TYPE="minimax_h3_s3_int8"; fi
+if [[ "$S3_REF2VA" == true ]]; then MODEL_TYPE="minimax_h3_s3_ref2va"; fi
 
 # PDD: variantes de model type dedicadas (8 steps + Euler travados no pipeline)
 [[ "$PDD" == true ]] && MODEL_TYPE="${MODEL_TYPE}_pdd"
@@ -833,8 +1074,13 @@ if [[ "$VEDA" == true ]]; then
   if [[ "$SINGULARITY" == true ]]; then
     if [[ "$REF2VA_MODE" == true ]]; then MODEL_TYPE="minimax_h3_ref2va_sing"
     else MODEL_TYPE="minimax_h3_fl2va_sing"; fi
-  elif [[ "$REF2VA_MODE" == true ]]; then MODEL_TYPE="minimax_h3_ref2va_veda_local"
-  else MODEL_TYPE="minimax_h3_fl2va_veda_local"; fi
+  elif [[ "$REF2VA_MODE" == true ]]; then
+    if [[ "$S3_REF2VA" == true ]]; then MODEL_TYPE="minimax_h3_s3_ref2va_veda"
+    else MODEL_TYPE="minimax_h3_ref2va_veda_local"; fi
+  else
+    if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then MODEL_TYPE="minimax_h3_s3_int8_veda"
+    else MODEL_TYPE="minimax_h3_fl2va_veda_local"; fi
+  fi
 fi
 
 # ── Validar Ref2VA: pelo menos 1 referência ──────────────────────────────
@@ -946,7 +1192,7 @@ if [[ "$ENHANCE" == true ]]; then
   # ── Fleet resolve: valida o default contra a frota viva; fallback se ausente ──
   if [[ -z "$ENHANCE_MODEL" ]]; then
     if curl -s --max-time 5 "${LLAMA_SWAP_URL%/v1/chat/completions}/v1/models" 2>/dev/null | grep -q "\"$ENHANCE_DEFAULT\"" \
-       || curl -s --max-time 5 "${LLAMA_SWAP_URL%/v1/chat/completions}/v1/models" 2>/dev/null | grep -q "\"${ENHANCE_DEFAULT}[handle-think-EXTINTO 12/nov/2026]\"" \
+       || curl -s --max-time 5 "${LLAMA_SWAP_URL%/v1/chat/completions}/v1/models" 2>/dev/null | grep -q "\"${ENHANCE_DEFAULT}:think\"" \
        || fleet-has-model "$ENHANCE_DEFAULT"; then
       ENHANCE_MODEL="$ENHANCE_DEFAULT"
     else
@@ -1255,7 +1501,7 @@ def describe_image(img_path, label):
         'messages': messages,
         'temperature': 0.3,
         'max_tokens': 512,
-        # Describe task nunca quer thinking — neutraliza modelos [handle-think-EXTINTO 12/nov/2026] (Bee/Gemma
+        # Describe task nunca quer thinking — neutraliza modelos :think (Bee/Gemma
         # queimam o budget de tokens em reasoning e estouram o timeout, 31/08)
         'chat_template_kwargs': {'enable_thinking': False},
     }).encode('utf-8')
@@ -1764,6 +2010,12 @@ if m:
     if not linha or re.fullmatch(r"(?i)(n/?a|none|nothing|-|\.)\.?", linha):
         p2 = p2[:m.start(1)] + " " + FRASE + p2[m.end(1):]
         print("[h3] Sound N/A -> frase de no-speech", file=sys.stderr)
+    elif "no speech" not in linha.lower() and re.search(r"(?i)(voice|voi|voz|vozes|talking|speaks|speech|whisper|dialog|conversa|chatter|fala\b|falando|sussurr|dizendo|falas\b)", linha):
+        # FIX 05/nov (buraco do guard): Sound COM conteudo que menciona voz/fala —
+        # antes o no-speech nunca entrava (assinatura: "vozes de salao" do run 22:54).
+        # O enhancescape com ambienca fica, o veto de fala entra no fim da linha.
+        p2 = p2[:m.end(1)] + ", " + FRASE + p2[m.end(1):]
+        print("[h3] Sound menciona fala/voz -> no-speech anexado", file=sys.stderr)
 elif "<d>" not in p2:
     p2 = p2.rstrip() + "\n\noverall_soundscape: " + FRASE
     print("[h3] sem linha Sound -> no-speech acrescentado", file=sys.stderr)
@@ -1894,7 +2146,7 @@ except Exception:
   DECISION_MAX="${_MAX_CLI:-${DECISION_MAX:-4}}"   # CLI vence o config (era sobrescrito)
 fi
 
-if { [[ "$LORA_SELECT" == true ]] || [[ "$NSFW" == true ]]; } \
+if [[ "$LORA_SELECT" == true ]] \
    && [[ "$LORA_SELECTOR" != "none" ]] \
    && [[ -z "${FORCE_NSFW_LORA_IDS:-}" ]] \
    && [[ "$LORAS_JSON" == "[]" ]]; then
@@ -1973,6 +2225,11 @@ if [[ "$TURBO" == true ]]; then
   # da família); FL2VA/T2V usam o FL2V 8-step v1.0 (lightx2v, treinado p/ 8 steps,
   # melhor que esticar o 4-step). Override manual: --turbo-file NOME
   if [[ -z "$TURBO_FILE_OVERRIDE" ]]; then
+    if [[ "$REF2VA_MODE" != true && "${FL2VA_BACKEND:-s3_int8}" == "s3_int8" && "$S3_REF2VA" != true ]]; then
+      # Sulphur-3: turbo = FL2VA Acc-8Step Kijai pruned (mesmo do H3). Validado
+      # pelo dono em 24/nov/2026: a lane int8 + Acc-8Step entregou qualidade ok.
+      TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"; TURBO_STEPS=8
+    else
     # 05/10: PDMD-DMAD assume o slot FL2VA (A/B user: PDMD-4 e PDMD-8 vencem v1.2-4;
     # v1.2 é steps-locked — @8 steps alucina "sonic peludo"); Ref2VA segue ref2v 8step v1.0
     # 21/out/2026 (decreto do user): 100% Kijai Acc-8Step pruned nos dois heads.
@@ -1983,22 +2240,26 @@ if [[ "$TURBO" == true ]]; then
     else
       TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"; TURBO_STEPS=8
     fi
+    fi
   else
     TURBO_FILE="$TURBO_FILE_OVERRIDE"
   fi
   TURBO_FILE_PATH="$WAN2GP_DIR/loras/minimax_h3/${TURBO_FILE}"
   if [[ ! -f "$TURBO_FILE_PATH" ]]; then
     echo "Erro: LoRA Turbo não encontrado: $TURBO_FILE_PATH"
-    echo "Esperado: Acc-8Step pruned (Kijai) decretado 21/out — restaure de loras/minimax_h3/ ou ajuste --turbo-file."
+    echo "Sulphur-3: coloque minimax_h3_turbo_v4_step600_ema_comfy_pruned.safetensors em loras/minimax_h3/ (HF QrusherZA/H3_Turbo_ComfyUI)."
+    echo "H3: Acc-8Step pruned (Kijai) decretado 21/out — restaure de loras/minimax_h3/ ou ajuste --turbo-file."
     exit 1
   fi
-  # Turbo requer 4-8 steps — auto por modalidade (ref2v8=8/shift6, PDMD fl2v=4/shift12;
-  # PDMD suporta 6-8 com margem — "possibly more" —, v1.2 era steps-locked e saiu) se não setado
+  # Turbo: 8 steps (decreto 21/out — Acc-8Step pruned, PDD/PAI; override: --steps;
+  # a LoRA destilada rende menos fora do budget) se não setado
   if [[ "${STEPS_SET:-false}" != "true" ]]; then STEPS="${TURBO_STEPS:-8}"
   else echo "=== Turbo: respeitando --steps $STEPS (a LoRA destilada rende menos fora do budget)" >&2; fi
-  if [[ "$FLOW_SHIFT_SET" != "true" ]]; then
-    if [[ "$REF2VA_MODE" == true ]]; then FLOW_SHIFT=6.0; else FLOW_SHIFT=12.0; fi
-  fi
+  # DECRETO 05/nov: flow shift 12.0 pros DOIS heads nas duas lanes.
+  # A Acc-8Step é a PDD da Alibaba PAI e MANTÉM o schedule do checkpoint
+  # (12.0 video / 3.0 audio — scripts predict_* do VideoX-Fun).
+  # O 6.0 p/ ref2va era da era lightx2v (rank21, aposentada 30/09) — sai.
+  if [[ "$FLOW_SHIFT_SET" != "true" ]]; then FLOW_SHIFT=12.0; fi
   # Warn se user passou --steps > 8
   if [[ "$STEPS" -gt 8 ]]; then
     echo "Aviso: --turbo com $STEPS steps. LoRA Turbo é destilada pra 4-8 steps."
@@ -2125,6 +2386,26 @@ export H3_VBVR_STRENGTH="$VBVR_STRENGTH"
 export H3_NAFASP="$NAFASP"
 export H3_NAFASP_FILE="$NAFASP_FILE"
 export H3_NAFASP_STRENGTH="$NAFASP_STRENGTH"
+# ── Lane Sulphur: rejeita LoRAs NSFW H3 (decisão dono 24/nov) ─────────
+# S3 já é uncensored — empilhar LoRA NSFW piora/suja. Escapa com --allow-nsfw-loras.
+if [[ "${ALLOW_NSFW_LORAS:-false}" != true && ( ( "$FL2VA_BACKEND" == "s3_int8" && "$REF2VA_MODE" != true ) || "$S3_REF2VA" == true ) ]]; then
+  _NSFW_RX='mystic|cumshot|hmpussy|penisv2|blowjob|handjob|assjob|cowgirl-behind|grindtime|penetration|nsfw|hmnsfw|extreme_realism|pussies'
+  eval "$(python3 - "$LORAS_JSON" "$LORAS_MULTS_JSON" "$_NSFW_RX" <<'PY'
+import json,sys,re
+names=json.loads(sys.argv[1]); mults=sys.argv[2].split(); rx=re.compile(sys.argv[3], re.I)
+kn, km, drop = [], [], []
+for i,n in enumerate(names):
+    if rx.search(n):
+        drop.append(n); continue
+    kn.append(n); km.append(mults[i] if i < len(mults) else '1.0')
+if drop:
+    print("h3: lane Sulphur rejeitou LoRA(s) NSFW: " + ", ".join(drop) + " (use --allow-nsfw-loras para forçar)", file=sys.stderr)
+print('LORAS_JSON=' + json.dumps(json.dumps(kn)))
+print('LORAS_MULTS_JSON=' + json.dumps(" ".join(km)))
+PY
+)"
+fi
+
 export H3_LORAS_JSON="$LORAS_JSON"
 export H3_LORAS_MULTS_JSON="$LORAS_MULTS_JSON"
 export H3_FACIAL_STRENGTH="$FACIAL_STRENGTH"
