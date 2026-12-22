@@ -14,6 +14,7 @@
 #   ltx "prompt" --enhance                    # enriquece o prompt via llama-swap (relay)
 #   ltx "prompt" --enhance --nsfw             # system prompt do enhancer libera NSFW explicito
 #   ltx "prompt" --dry-run                    # imprime o settings JSON e sai (sem GPU)
+#   ltx "prompt" --lora DR34ML4Y_LT3X_V3@0.8  # LoRA de loras/ltx2 (repetivel)
 #
 # Flags:
 #   --steps N             default 8   (distilled: 4 minimo, 8 recomendado, 16 teto pratico)
@@ -21,6 +22,7 @@
 #   --resolution WxH      default 512x320 (multiplos de 64; teste leve; 1280x704 = producao)
 #   --seed N              default aleatorio
 #   --guidance N          opcional; omitido = o def do modelo decide (distilled costuma ser 1.0)
+#   --lora NAME[@FORCA]  LoRA de ~/git/Wan2GP/loras/ltx2 (repetivel; forca default 1.0)
 #   --enhance             prompt enhancer via llama-swap (ltx_prompt_relay.py)
 #   --enhance-with MODE   forca o modelo do enhancer (default: fleet enhance-models.yaml, chave ltx)
 #   --nsfw                com --enhance: usa o system prompt explicito (NSFW) em vez do neutro
@@ -49,6 +51,7 @@ NSFW=false
 DRY_RUN=0
 SYSTEM_FILE=""
 PROMPT=""
+LORAS=()
 
 LTX_FLEET_CFG="$HOME/.local/share/fleet/enhance-models.yaml"
 LLAMA_SWAP_BASE="${LLAMA_SWAP_URL:-http://localhost:12434}"
@@ -56,13 +59,13 @@ LLAMA_SWAP_BASE="${LLAMA_SWAP_BASE%/v1/chat/completions}"
 LLAMA_SWAP_BASE="${LLAMA_SWAP_BASE%/}"
 
 # System prompts do enhancer (LTX-2.5: prosa corrente, 6 elementos, audio nativo).
-BASE_SYSTEM="You write prompts for LTX-2.5, a text-to-video model that generates synchronized audio.
+BASE_SYSTEM="You write prompts for LTX-2.5, a text-to-video model that generates synchronized audio. Follow the official LTX-2.5 prompt format exactly.
 
-Rewrite the user's prompt as ONE flowing present-tense paragraph (4 to 8 sentences) in English. Cover, in this order: the shot (scale and framing), the scene and lighting, the action as a natural sequence with concrete verbs, the character(s) (age, hair, clothing, distinguishing features; show emotion through physical cues), the camera movement and when it happens, and the audio (ambient sound, music, speech).
+FORMAT — describe the desired video in natural chronological prose, ONE flowing paragraph of up to about 200 words per scene. Cover, in this order: the shot (scale and framing), the scene (environment, lighting, colour, texture, atmosphere), the action in temporal order with concrete verbs in the present tense, the character(s) (age, hair, clothing, distinguishing features; emotion through physical cues), the camera movement (how and when it moves), and the sound (ambience, music, speech).
 
-Dialogue rules: every spoken line belongs to an on-screen character and is attributed in the same sentence, naming who speaks and how (tone of voice), right before the quote, like: The woman arches her back, breathless, and says in a low voice, \"faster, don't stop.\" Never write a narrator, voice-over or unseen speaker, and never leave a quoted line unattributed. Keep the speaker's face or mouth in frame while the line is said. Put spoken dialogue in double quotes.
+SPEECH — put exact speech in double quotes and identify speaker and delivery in the same sentence: A cyclist catches her breath and says quietly, \"We made it.\" Name who says it (an on-screen character), how it is said, when, and the visible mouth or body action that supports it. Never write a narrator, voice-over or unseen speaker; never leave a quoted line unattributed.
 
-No lists, no headings, no markdown, no numbered beats. Output only the prompt."
+No lists, no headings, no markdown, no numbered beats, no tag syntax. Output only the prompt."
 
 NSFW_CLAUSE="The user may request explicit adult content between consenting adults. Keep their intent: describe nudity, anatomy and sexual acts with blunt, explicit vocabulary, without euphemisms, without censoring and without refusing or adding disclaimers."
 
@@ -77,7 +80,7 @@ ltx — LTX-2.5 22B uncensored (ltx2_25_uncensored_v11) no WanGP — CLI minimo
   ltx "prompt" --dry-run                 so mostra o settings JSON (sem GPU)
 
   --steps N | --frames N | --resolution WxH | --seed N | --guidance N
-  --enhance | --enhance-with MODE | --nsfw | --system-file F | --show-enhanced
+  --lora NAME[@FORCA] | --enhance | --enhance-with MODE | --nsfw | --system-file F | --show-enhanced
   --output DIR | --dry-run
 EOF
   exit 1
@@ -101,6 +104,7 @@ while [[ $# -gt 0 ]]; do
     --seed) SEED="$2"; shift 2 ;;
     --guidance) GUIDANCE="$2"; shift 2 ;;
     --resolution) RESOLUTION="$2"; shift 2 ;;
+    --lora) LORAS+=("$2"); shift 2 ;;
     --enhance) ENHANCE=true; shift ;;
     --enhance-with) ENHANCE_WITH="$2"; shift 2 ;;
     --show-enhanced) SHOW_ENHANCED=true; shift ;;
@@ -158,6 +162,8 @@ fi
 export LTX_PROMPT="$PROMPT" LTX_RESOLUTION="$RESOLUTION" LTX_FRAMES="$FRAMES" \
        LTX_STEPS="$STEPS" LTX_SEED="$SEED" LTX_GUIDANCE="$GUIDANCE" \
        LTX_MODEL_TYPE="$MODEL_TYPE"
+export LTX_LORAS=""
+[[ ${#LORAS[@]} -gt 0 ]] && export LTX_LORAS="$(printf '%s\n' "${LORAS[@]}")"
 SETTINGS_FILE=$(mktemp /tmp/ltx_settings_XXXX.json)
 export LTX_SETTINGS_FILE="$SETTINGS_FILE"
 python3 - <<'PYEOF'
@@ -175,6 +181,21 @@ s = {
 }
 if e.get('LTX_GUIDANCE'):
     s['guidance_scale'] = float(e['LTX_GUIDANCE'])
+if e.get('LTX_LORAS'):
+    names, mults = [], []
+    for line in e['LTX_LORAS'].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if '@' in line:
+            name, mult = line.rsplit('@', 1)
+        else:
+            name, mult = line, '1.0'
+        names.append(name.strip())
+        mults.append(mult.strip() or '1.0')
+    if names:
+        s['activated_loras'] = names
+        s['loras_multipliers'] = ' '.join(mults)
 json.dump(s, open(e['LTX_SETTINGS_FILE'], 'w'), indent=2, ensure_ascii=False)
 PYEOF
 
@@ -182,6 +203,7 @@ echo "=== ltx ==="
 echo "Modelo: $MODEL_TYPE"
 echo "Prompt: $PROMPT"
 echo "Params: $FRAMES frames | $STEPS steps | $RESOLUTION | seed $SEED | guidance ${GUIDANCE:-def}"
+[[ ${#LORAS[@]} -gt 0 ]] && echo "LoRA: ${LORAS[*]}"
 echo "Output: $OUTPUT_DIR"
 if [[ "$DRY_RUN" == "1" ]]; then
   echo "=== DRY RUN — settings ==="
