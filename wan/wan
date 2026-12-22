@@ -177,7 +177,16 @@ if [[ "$ENHANCE" == true ]]; then
   [[ -n "$SYSTEM_FILE" ]] && SYS="$(cat "$SYSTEM_FILE")"
   if [[ "$NSFW" == true ]]; then SYS="${SYS}"$'\n\n'"$NSFW_CLAUSE"; fi
   RELAY_ERR=$(mktemp /tmp/wan_relay_XXXX.err)
-  RELAY_ARGS=(--model "$ENHANCE_WITH" --system "$SYS" --prompt "$PROMPT")
+  RELAY_PROMPT="$PROMPT"
+  RELAY_IMAGES=()
+  if [[ -n "$IMAGE_START" ]]; then
+    RELAY_IMAGES=(--image "$IMAGE_START")
+    RELAY_PROMPT="<Picture 1> is the first frame of the output video (image-to-video). Describe only the motion and the camera movement, consistent with this image: keep the subject, scene and style of the picture; the prompt must describe what happens next from this still.
+
+--- User prompt ---
+$PROMPT"
+  fi
+  RELAY_ARGS=(--model "$ENHANCE_WITH" --system "$SYS" --prompt "$RELAY_PROMPT" "${RELAY_IMAGES[@]}")
   [[ "$NSFW" == true ]] && RELAY_ARGS+=(--nsfw)
   RELAY_OUT=$(python3 "$HOME/.local/bin/ltx_prompt_relay.py" "${RELAY_ARGS[@]}" 2>"$RELAY_ERR")
   cat "$RELAY_ERR" >&2; rm -f "$RELAY_ERR"
