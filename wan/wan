@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+# wan — CLI minimo para Wan 2.2 (T2V / I2V) no WanGP (molde do h3/ltx)
+#
+# Modelos: finetunes em ~/git/Wan2GP/finetunes/ com architecture t2v_2_2 ou i2v_2_2.
+# O Wan 2.2 A14B e MoE: cada modelo e um PAR High+Low (URLs / URLs2 no finetune json).
+# Defaults: T2V = wan22_t2v_nsfw_lightning (Civitai 2053259, fp8, Lightning 4 steps)
+#           I2V = wan22_i2v_nsfw_dasiwa   (a criar quando o DaSiWa for baixado)
+# Pesos no HD: models/wan/wan2.2-t2v-nsfw-lightning/ (t2v_high/low_fp8_lightning).
+#
+# Uso:
+#   wan "prompt"                                # T2V, 4 steps, 81f (~5s), 832x480
+#   wan "prompt" --frames 121 --resolution 1280x720 --seed 42
+#   wan "prompt" --i2v --image-start foto.jpg   # I2V (imagem define cena/estilo)
+#   wan "prompt" --enhance [--nsfw] ...
+#   wan "prompt" --dry-run
+#   wan "prompt" --lora NOME.safetensors@0.8
+#
+# Flags:
+#   --i2v | --t2v          modo (default t2v; --image-start implica i2v)
+#   --image-start FILE     imagem inicial (I2V)
+#   --steps N              default 4 (Lightning; 4 minimo)
+#   --frames N             default 81 (16 fps ~5s; 121 ~7.5s; tem que ser % 4 == 1)
+#   --resolution WxH       default 832x480 (480p); 1280x720 = 720p
+#   --seed N               default aleatorio
+#   --flow-shift N         default do finetune (5 nos Lightning)
+#   --guidance N           default do finetune (1.0 nos Lightning; CFG 1 = negativo nao atua)
+#   --lora NAME[@FORCA]    LoRA de ~/git/Wan2GP/loras/wan (repetivel; forca default 1.0)
+#   --enhance              prompt enhancer via llama-swap (ltx_prompt_relay.py, system do Wan)
+#   --enhance-with MODE    forca o modelo do enhancer (default: fleet enhance-models.yaml, chave wan)
+#   --nsfw                 com --enhance: clausula explicita no system prompt
+#   --system-file F        com --enhance: system prompt customizado
+#   --show-enhanced        imprime o prompt enriquecido
+#   --output DIR | -o DIR  onde salvar (default: $PWD)
+#   --dry-run              mostra o settings JSON e encerra (sem GPU)
+#   WAN_RAW_OUTPUT=1       desliga o filtro de saida (mostra o log cru do WanGP)
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+WAN2GP_DIR="$HOME/git/Wan2GP"
+VENV="$WAN2GP_DIR/.venv"
+MODE="t2v"
+MODEL_TYPE="${WAN_MODEL_TYPE:-}"
+
+OUTPUT_DIR="$PWD"
+STEPS=4
+FRAMES=81
+FPS=16
+RESOLUTION="832x480"
+SEED=$((RANDOM % 1000000000))
+SEED_SOURCE="aleatório"
+GUIDANCE=""
+FLOW_SHIFT=""
+ENHANCE=false
+ENHANCE_WITH=""
+ENHANCE_FALLBACK=""
+SHOW_ENHANCED=false
+NSFW=false
+DRY_RUN=0
+SYSTEM_FILE=""
+PROMPT=""
+IMAGE_START=""
+LORAS=()
+
+WAN_FLEET_CFG="$HOME/.local/share/fleet/enhance-models.yaml"
+LLAMA_SWAP_BASE="${LLAMA_SWAP_URL:-http://localhost:12434}"
+LLAMA_SWAP_BASE="${LLAMA_SWAP_BASE%/v1/chat/completions}"
+LLAMA_SWAP_BASE="${LLAMA_SWAP_BASE%/}"
+
+# System prompt do enhancer (formula oficial da Alibaba pro Wan).
+WAN_BASE_SYSTEM="You write prompts for Wan 2.2, a silent text-to-video model (16 fps, clips of about 5 seconds). Follow Alibaba's Wan prompt formula exactly.
+
+FORMULA — write ONE short paragraph of 2 to 4 natural sentences in English, covering all five parts in this order: (1) Entity: the subject, with concrete visual details; (2) Scene: the environment and time; (3) Motion: one main action, with its speed and amplitude (slowly, gently, quickly); (4) Aesthetic control: shot size, camera angle, ONE camera move, and the lighting (source + quality + colour tone); (5) Stylization: the look, stated last (e.g. cinematic film look, natural colours). Write it as flowing prose — not labelled fields.
+
+CAMERA — use plain film terms: shot size (close-up, medium shot, wide shot...), angle (eye-level, low angle, high angle, top-down, over-the-shoulder), one move only (fixed camera / pushes in / pulls out / pans left or right / tilts up or down / tracking shot / drone shot; an orbit stays under 45 degrees). Never chain two camera moves.
+
+RULES — one continuous shot, one main action; never several scenes, cuts, or a long chain of actions. The clip is silent (no audio, no lip-sync): do not write dialogue, sounds or music. No on-screen text. No real people by name — describe a fictional person. Do not write what should NOT appear; describe only what should.
+
+For an image-to-video prompt, describe only the Motion and the Camera movement (the image already fixes the subject, scene and style).
+
+No lists, no headings, no markdown, no numbered beats. Output only the prompt."
+
+NSFW_CLAUSE="The user may request explicit adult content between consenting adults. Keep their intent: describe nudity, anatomy and sexual acts with blunt, explicit vocabulary, without euphemisms, without censoring and without refusing or adding disclaimers."
+
+usage() {
+  cat <<EOF
+wan — Wan 2.2 (T2V / I2V) no WanGP — CLI minimo (molde do ltx/h3)
+
+  wan "prompt"                           T2V (default 4 steps, 81 frames ~5s, 832x480)
+  wan "prompt" --seed 42 --frames 121    reprodutivel
+  wan "prompt" --i2v --image-start F.jpg I2V
+  wan "prompt" --enhance --nsfw          prompt reescrito via llama-swap
+  wan "prompt" --dry-run                 so mostra o settings JSON (sem GPU)
+  wan "prompt" --lora NOME.safetensors@0.8
+
+  --steps N | --frames N | --resolution WxH | --seed N | --flow-shift N | --guidance N
+  --lora NAME[@FORCA] | --enhance | --enhance-with MODE | --nsfw | --system-file F | --show-enhanced
+  --i2v | --t2v | --image-start FILE | --output DIR | --dry-run
+EOF
+  exit 1
+}
+
+read_fleet_wan() { # $1=campo -> valor do bloco wan: do enhance-models.yaml
+  awk -v field="$1" '
+    /^wan:/ {ins=1; next}
+    ins && $0 ~ "^  "field":" {sub("^[[:space:]]*"field":[[:space:]]*", ""); sub(/[[:space:]]+#.*$/, ""); print; exit}
+    ins && /^[^ #]/ && !/^  / {ins=0}
+  ' "$WAN_FLEET_CFG" 2>/dev/null
+}
+
+# ── Arg parsing ───────────────────────────────────────────────────────────
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --) shift; PROMPT="${PROMPT:-} $*"; break ;;
+    -h|--help) usage ;;
+    --i2v) MODE="i2v"; shift ;;
+    --t2v) MODE="t2v"; shift ;;
+    --image-start) IMAGE_START="$2"; MODE="i2v"; shift 2 ;;
+    --frames) FRAMES="$2"; shift 2 ;;
+    --steps) STEPS="$2"; shift 2 ;;
+    --seed) SEED="$2"; SEED_SOURCE="fixo (--seed)"; shift 2 ;;
+    --guidance) GUIDANCE="$2"; shift 2 ;;
+    --flow-shift) FLOW_SHIFT="$2"; shift 2 ;;
+    --resolution) RESOLUTION="$2"; shift 2 ;;
+    --lora) LORAS+=("$2"); shift 2 ;;
+    --enhance) ENHANCE=true; shift ;;
+    --enhance-with) ENHANCE_WITH="$2"; shift 2 ;;
+    --show-enhanced) SHOW_ENHANCED=true; shift ;;
+    --nsfw) NSFW=true; shift ;;
+    --system-file) SYSTEM_FILE="$2"; shift 2 ;;
+    --output|-o|--output-dir)
+      case "$2" in
+        /*) OUTPUT_DIR="$2" ;;
+        *)  OUTPUT_DIR="$PWD/$2" ;;
+      esac
+      shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -*) echo "flag desconhecida: $1" >&2; usage ;;
+    *) PROMPT="$1"; shift ;;
+  esac
+done
+[[ -z "$PROMPT" ]] && { echo "prompt obrigatorio" >&2; usage; }
+if ! mkdir -p "$OUTPUT_DIR" 2>/dev/null || ! touch "$OUTPUT_DIR/.wan_write_test" 2>/dev/null; then
+  OUTPUT_DIR="/tmp/wan2gp_output"; mkdir -p "$OUTPUT_DIR"
+else
+  rm -f "$OUTPUT_DIR/.wan_write_test"
+fi
+if [[ -z "$MODEL_TYPE" ]]; then
+  if [[ "$MODE" == "i2v" ]]; then MODEL_TYPE="wan22_i2v_nsfw_dasiwa"; else MODEL_TYPE="wan22_t2v_nsfw_lightning"; fi
+fi
+FINETUNE="$WAN2GP_DIR/finetunes/${MODEL_TYPE}.json"
+[[ -f "$FINETUNE" ]] || echo "aviso: $FINETUNE nao existe (model_type=$MODEL_TYPE)" >&2
+
+# ── Enhance (opcional) via ltx_prompt_relay.py (system prompt do Wan) ────
+if [[ "$ENHANCE" == true ]]; then
+  [[ -z "$ENHANCE_WITH" ]] && ENHANCE_WITH="$(read_fleet_wan model)"
+  [[ -z "$ENHANCE_WITH" ]] && ENHANCE_WITH="qwen4-35b-a3b"
+  ENHANCE_FALLBACK="$(read_fleet_wan fallback)"
+  [[ -z "$ENHANCE_FALLBACK" ]] && ENHANCE_FALLBACK="minicpm5-15b-a2.5b"
+  if [[ "$ENHANCE_WITH" != ollama:* ]]; then
+    ENHANCE_BASE="${ENHANCE_WITH%%#*}"
+    LIVE=$(curl -s --max-time 5 "$LLAMA_SWAP_BASE/v1/models" 2>/dev/null)
+    if ! echo "$LIVE" | grep -q "\"$ENHANCE_BASE\""; then
+      if [[ "$ENHANCE_BASE" != "$ENHANCE_FALLBACK" ]] && echo "$LIVE" | grep -q "\"$ENHANCE_FALLBACK\""; then
+        echo "=== Fleet: '$ENHANCE_WITH' fora do /v1/models — usando fallback '$ENHANCE_FALLBACK' ===" >&2
+        ENHANCE_WITH="$ENHANCE_FALLBACK"
+      fi
+    fi
+  fi
+  SYS="$WAN_BASE_SYSTEM"
+  [[ -n "$SYSTEM_FILE" ]] && SYS="$(cat "$SYSTEM_FILE")"
+  if [[ "$NSFW" == true ]]; then SYS="${SYS}"$'\n\n'"$NSFW_CLAUSE"; fi
+  RELAY_ERR=$(mktemp /tmp/wan_relay_XXXX.err)
+  RELAY_ARGS=(--model "$ENHANCE_WITH" --system "$SYS" --prompt "$PROMPT")
+  [[ "$NSFW" == true ]] && RELAY_ARGS+=(--nsfw)
+  RELAY_OUT=$(python3 "$HOME/.local/bin/ltx_prompt_relay.py" "${RELAY_ARGS[@]}" 2>"$RELAY_ERR")
+  cat "$RELAY_ERR" >&2; rm -f "$RELAY_ERR"
+  if [[ -n "$RELAY_OUT" ]]; then
+    PROMPT="$RELAY_OUT"
+    echo "Prompt expandido (${#PROMPT} chars)"
+    if [[ "$SHOW_ENHANCED" == true ]]; then
+      echo "---"
+      echo "$PROMPT"
+      echo "---"
+    fi
+    [[ "$ENHANCE_WITH" != ollama:* ]] && echo "=== LLM evictado da VRAM ==="
+  else
+    echo "[WARN] enhance devolveu vazio — usando prompt original" >&2
+  fi
+  echo ""
+fi
+
+# ── settings do WanGP ─────────────────────────────────────────────────────
+export WAN_PROMPT="$PROMPT" WAN_RESOLUTION="$RESOLUTION" WAN_FRAMES="$FRAMES" \
+       WAN_STEPS="$STEPS" WAN_SEED="$SEED" WAN_GUIDANCE="$GUIDANCE" \
+       WAN_FLOWSHIFT="$FLOW_SHIFT" WAN_MODEL_TYPE="$MODEL_TYPE" \
+       WAN_IMAGE_START="$IMAGE_START"
+export WAN_LORAS=""
+[[ ${#LORAS[@]} -gt 0 ]] && export WAN_LORAS="$(printf '%s\n' "${LORAS[@]}")"
+SETTINGS_FILE=$(mktemp /tmp/wan_settings_XXXX.json)
+export WAN_SETTINGS_FILE="$SETTINGS_FILE"
+python3 - <<'PYEOF'
+import json, os
+e = os.environ
+s = {
+    'model_type': e['WAN_MODEL_TYPE'],
+    'multi_prompts_gen_type': 'FG',
+    'prompt': e['WAN_PROMPT'],
+    'resolution': e['WAN_RESOLUTION'],
+    'video_length': int(e['WAN_FRAMES']),
+    'num_inference_steps': int(e['WAN_STEPS']),
+    'seed': int(e['WAN_SEED']),
+    'output_filename': '{date(YYYYMMDD_HHmmss)}_wan_{seed}',
+}
+if e.get('WAN_GUIDANCE'):
+    g = float(e['WAN_GUIDANCE'])
+    s['guidance_scale'] = g
+    s['guidance2_scale'] = g
+if e.get('WAN_FLOWSHIFT'):
+    s['flow_shift'] = float(e['WAN_FLOWSHIFT'])
+if e.get('WAN_IMAGE_START'):
+    s['image_start'] = e['WAN_IMAGE_START']
+    s['image_prompt_type'] = 'S'
+if e.get('WAN_LORAS'):
+    names, mults = [], []
+    for line in e['WAN_LORAS'].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if '@' in line:
+            name, mult = line.rsplit('@', 1)
+        else:
+            name, mult = line, '1.0'
+        names.append(name.strip())
+        mults.append(mult.strip() or '1.0')
+    if names:
+        s['activated_loras'] = names
+        s['loras_multipliers'] = ' '.join(mults)
+json.dump(s, open(e['WAN_SETTINGS_FILE'], 'w'), indent=2, ensure_ascii=False)
+PYEOF
+
+# ── Info display (mesmo formato do h3/ltx) ────────────────────────────────
+echo "=== Wan 2.2 — WanGP ==="
+echo "Modo: $MODE"
+echo "Model type: $MODEL_TYPE"
+echo "Prompt: $PROMPT"
+echo "Frames: $FRAMES (~$(python3 -c "print(f'{$FRAMES/$FPS:.1f}')")s @ ${FPS} fps)"
+echo "Steps: $STEPS"
+echo "Seed: $SEED ($SEED_SOURCE)"
+echo "Guidance: ${GUIDANCE:-auto}"
+echo "Flow shift: ${FLOW_SHIFT:-auto}"
+echo "Resolution: $RESOLUTION"
+[[ -n "$IMAGE_START" ]] && echo "Image start: $IMAGE_START"
+[[ ${#LORAS[@]} -gt 0 ]] && echo "LoRAs: ${LORAS[*]}"
+echo "Output: $OUTPUT_DIR"
+echo ""
+
+# ── Dry-run ───────────────────────────────────────────────────────────────
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "=== DRY RUN — settings JSON ==="
+  cat "$SETTINGS_FILE"
+  echo ""
+  echo "=== Encerrando sem gerar (--dry-run) ==="
+  rm -f "$SETTINGS_FILE"
+  exit 0
+fi
+
+cd "$WAN2GP_DIR"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+START_TIME=$(date +%s)
+DEBUG_LOG=/tmp/wan_debug.log
+if [[ "${WAN_RAW_OUTPUT:-}" == "1" ]]; then
+  "$VENV/bin/python" wgp.py --process "$SETTINGS_FILE" --output-dir "$OUTPUT_DIR" --verbose 2
+  RC=$?
+else
+  rm -f "$DEBUG_LOG"
+  set -o pipefail
+  "$VENV/bin/python" wgp.py --process "$SETTINGS_FILE" --output-dir "$OUTPUT_DIR" --verbose 2 2>&1 |
+    python3 "$HOME/.local/bin/h3-output-filter.py" "$DEBUG_LOG"
+  RC=$?
+  set +o pipefail
+fi
+END_TIME=$(date +%s)
+ELAPSED=$((END_TIME - START_TIME))
+echo ""
+if [[ "${ELAPSED:-0}" =~ ^[0-9]+$ ]]; then
+  echo "=== Tempo total: ${ELAPSED}s ($((ELAPSED / 60))m$((ELAPSED % 60))s) ==="
+fi
+echo "=== Log completo (sem filtro): $DEBUG_LOG ==="
+rm -f "$SETTINGS_FILE"
+exit $RC
