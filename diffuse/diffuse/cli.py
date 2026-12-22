@@ -195,9 +195,23 @@ def print_list() -> None:
             p = MODELS_DIR / model_dir
         return p.exists() and any(p.iterdir()) if p.exists() else False
 
+    def _components_status(info: dict) -> tuple[list[tuple[str, float]], list[tuple[str, float]]]:
+        """(presentes, faltando) por componente. Mesmo mapeamento de caminho do _check_installed."""
+        present: list[tuple[str, float]] = []
+        missing: list[tuple[str, float]] = []
+        for comp in info.get("components", []):
+            path = comp.get("path", "")
+            fp = (Path.home() / "git" / path) if path.startswith("Wan2GP/") else (MODELS_DIR / path)
+            ok = fp.exists() and (fp.is_file() or (fp.is_dir() and any(fp.iterdir())))
+            item = (comp.get("name", path), comp.get("size_gb", 0.0))
+            (present if ok else missing).append(item)
+        return present, missing
+
     # Track total disk usage
     total_installed = 0.0
     total_pending = 0.0
+    total_partial_present = 0.0
+    partials: list[tuple[str, dict, list[tuple[str, float]], list[tuple[str, float]], float]] = []
 
     print()
     # Installed models render full detail inline; not-installed collapse into a
@@ -225,15 +239,34 @@ def print_list() -> None:
                 print(f"      └── {'Total':55s} {_fmt_size_gb(total_gb)}")
                 print()
             else:
-                total_pending += total_gb
-                line_missing.append(f"    {name:20s} {_fmt_size_gb(total_gb):8s} {info.get('description', '')}")
+                present, missing = _components_status(info)
+                if present:
+                    total_partial_present += sum(sz for _, sz in present)
+                    total_pending += sum(sz for _, sz in missing)
+                    partials.append((name, info, present, missing, total_gb))
+                else:
+                    total_pending += total_gb
+                    line_missing.append(f"    {name:20s} {_fmt_size_gb(total_gb):8s} {info.get('description', '')}")
+
+    if partials:
+        print("  PARTIAL (some components on disk, but pieces missing — will not run):")
+        for name, info, present, missing, total_gb in partials:
+            print(f"    {name:20s} {len(present)}/{len(present) + len(missing)} comps  {info.get('description', '')[:80]}")
+            for nm, sz in present:
+                print(f"      ├── [ok]    {nm:50s} {_fmt_size_gb(sz)}")
+            for nm, sz in missing:
+                print(f"      ├── [falta] {nm:50s} {_fmt_size_gb(sz)}")
+            print(f"      └── {'presente':55s} {_fmt_size_gb(sum(sz for _, sz in present))} / falta {_fmt_size_gb(sum(sz for _, sz in missing))}")
+            print()
 
     if line_missing:
         print("  NOT INSTALLED (weights off disk — download via `diffuse download <model>`):")
         print("\n".join(line_missing))
         print()
 
-    print(f"  TOTAL DISK: {_fmt_size_gb(total_installed + total_pending)} ({_fmt_size_gb(total_installed)} installed + {_fmt_size_gb(total_pending)} pending)")
+    total_disk = total_installed + total_pending + total_partial_present
+    extra = f" + {_fmt_size_gb(total_partial_present)} partial" if partials else ""
+    print(f"  TOTAL DISK: {_fmt_size_gb(total_disk)} ({_fmt_size_gb(total_installed)} installed + {_fmt_size_gb(total_pending)} pending{extra})")
     print()
 
 
