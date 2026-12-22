@@ -23,6 +23,7 @@
 #   --resolution WxH       default 832x480 (480p); 1280x720 = 720p
 #   --seed N               default aleatorio
 #   --flow-shift N         default do finetune (5 nos Lightning)
+#   --sampler S            sample_solver do WanGP: unipc (default) | euler | dpm++ | causvid | lcm
 #   --guidance N           default do finetune (1.0 nos Lightning; CFG 1 = negativo nao atua)
 #   --lora NAME[@FORCA]    LoRA de ~/git/Wan2GP/loras/wan (repetivel; forca default 1.0)
 #   --enhance              prompt enhancer via llama-swap (ltx_prompt_relay.py, system do Wan)
@@ -49,6 +50,7 @@ RESOLUTION="832x480"
 SEED=$((RANDOM % 1000000000))
 SEED_SOURCE="aleatório"
 GUIDANCE=""
+SAMPLER=""
 FLOW_SHIFT=""
 ENHANCE=false
 ENHANCE_WITH=""
@@ -92,7 +94,7 @@ wan — Wan 2.2 (T2V / I2V) no WanGP — CLI minimo (molde do ltx/h3)
   wan "prompt" --dry-run                 so mostra o settings JSON (sem GPU)
   wan "prompt" --lora NOME.safetensors@0.8
 
-  --steps N | --frames N | --resolution WxH | --seed N | --flow-shift N | --guidance N
+  --steps N | --frames N | --resolution WxH | --seed N | --flow-shift N | --guidance N | --sampler S
   --lora NAME[@FORCA] | --enhance | --enhance-with MODE | --nsfw | --system-file F | --show-enhanced
   --i2v | --t2v | --image-start FILE | --output DIR | --dry-run
 EOF
@@ -120,6 +122,7 @@ while [[ $# -gt 0 ]]; do
     --seed) SEED="$2"; SEED_SOURCE="fixo (--seed)"; shift 2 ;;
     --guidance) GUIDANCE="$2"; shift 2 ;;
     --flow-shift) FLOW_SHIFT="$2"; shift 2 ;;
+    --sampler) SAMPLER="$2"; shift 2 ;;
     --resolution) RESOLUTION="$2"; shift 2 ;;
     --lora) LORAS+=("$2"); shift 2 ;;
     --enhance) ENHANCE=true; shift ;;
@@ -191,7 +194,7 @@ fi
 
 # ── settings do WanGP ─────────────────────────────────────────────────────
 export WAN_PROMPT="$PROMPT" WAN_RESOLUTION="$RESOLUTION" WAN_FRAMES="$FRAMES" \
-       WAN_STEPS="$STEPS" WAN_SEED="$SEED" WAN_GUIDANCE="$GUIDANCE" \
+       WAN_STEPS="$STEPS" WAN_SEED="$SEED" WAN_GUIDANCE="$GUIDANCE" WAN_SAMPLER="$SAMPLER" \
        WAN_FLOWSHIFT="$FLOW_SHIFT" WAN_MODEL_TYPE="$MODEL_TYPE" \
        WAN_IMAGE_START="$IMAGE_START"
 export WAN_LORAS=""
@@ -217,6 +220,8 @@ if e.get('WAN_GUIDANCE'):
     s['guidance2_scale'] = g
 if e.get('WAN_FLOWSHIFT'):
     s['flow_shift'] = float(e['WAN_FLOWSHIFT'])
+if e.get('WAN_SAMPLER'):
+    s['sample_solver'] = e['WAN_SAMPLER']
 if e.get('WAN_IMAGE_START'):
     s['image_start'] = e['WAN_IMAGE_START']
     s['image_prompt_type'] = 'S'
@@ -248,6 +253,7 @@ echo "Steps: $STEPS"
 echo "Seed: $SEED ($SEED_SOURCE)"
 echo "Guidance: ${GUIDANCE:-auto}"
 echo "Flow shift: ${FLOW_SHIFT:-auto}"
+echo "Sampler: ${SAMPLER:-auto}"
 echo "Resolution: $RESOLUTION"
 [[ -n "$IMAGE_START" ]] && echo "Image start: $IMAGE_START"
 [[ ${#LORAS[@]} -gt 0 ]] && echo "LoRAs: ${LORAS[*]}"
