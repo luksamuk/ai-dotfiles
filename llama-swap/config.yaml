@@ -1517,9 +1517,9 @@ models:
 # Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
 # igual nos tres (~15 t/s, prefill ~190-200 t/s).
 # 23/dez (dono): 262144 com KV q4_0. SEM mmproj cabia com ub 512 (5592 MiB, pp 180). Com mmproj
-# ligado (23/dez noite) o boot OOMou em 'compute pp buffers' -> -ub 256 -b 512: VRAM 5627 MiB,
-# decode 15,5 t/s, prefill 138 t/s (vs 180 @ub512). -ub 128 dava pp 48 (ruim); -nkvo dava 5231 MiB
-# mas decode 11,3 / pp 135. Escolhido: 262144 + q4_0 + mmproj + -ub 256.
+# ligado o boot OOMou em 'compute pp buffers' -> -ub 256 -b 512: VRAM 5627, pp 138. -ub 128 pp 48
+# (ruim); -nkvo 5231 MiB mas decode 11,3. 23/dez noite (dono: 'VRAM suou'): BAIXOU para 204800
+# com ub default (512): VRAM 5110-5176 MiB (folga ~1 GiB), prefill 139 t/s, decode 14,6-15 t/s.
 # Vision (23/dez): mmproj ggml-org Q8_0 (1,83 GB) do NemoChonk Nano; --no-mmproj-offload
 # (encoder fica na RAM da CPU, ~1,8-2,5 GiB; VRAM nao muda) + --image-max-tokens 256.
 # Licenca Mistral 5 Ecosystem Open-Weight (derivado).
@@ -1545,11 +1545,7 @@ models:
 
       --parallel 1
 
-      -ub 256
-
-      -b 512
-
-      --ctx-size 262144
+      --ctx-size 204800
 
       --cache-type-k q4_0
 
@@ -1577,7 +1573,7 @@ models:
     ttl: 0
     health_check_timeout: 900
     capabilities:
-      context: 262144
+      context: 204800
       in:
         - text
         - image
@@ -1592,7 +1588,7 @@ models:
         - max
     metadata:
       size: "24.65 GB (GGUF unico, 2,07 bpw)"
-      context: "262144 — KV q4_0; GGUF declara 1M nativo"
+      context: "204800 — KV q4_0; GGUF declara 1M nativo"
       kv_cache: "q4_0/q4_0"
       architecture: "mistral-large5"
       embedding_length: 3072
