@@ -25,6 +25,8 @@
 # KV/ctx (23/dez): so 8 dos 40 blocos tem KV (hybrid linear attention; ~10 KB/token f16).
 # Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
 # igual nos tres (~15 t/s, prefill ~190-200 t/s). Escolhido q8_0 @131072.
+# Vision (23/dez): mmproj ggml-org Q8_0 (1,83 GB) do NemoChonk Nano; --no-mmproj-offload
+# (encoder fica na RAM da CPU, ~1,8-2,5 GiB; VRAM nao muda) + --image-max-tokens 256.
 # Licenca Mistral 5 Ecosystem Open-Weight (derivado).
 # -----------------------------------------------------------
 nemochonk-nano-95b:
@@ -39,6 +41,12 @@ nemochonk-nano-95b:
     --chat-template-file ${templates_dir}/nemochonk-nano-95b.jinja
 
     --reasoning-format deepseek
+
+    --mmproj ${models_dir}/nemochonk-nano-95b/mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+
+    --no-mmproj-offload
+
+    --image-max-tokens 256
 
     --parallel 1
 
@@ -73,6 +81,7 @@ nemochonk-nano-95b:
     context: 131072
     in:
     - text
+    - image
     out:
     - text
     tools: true
@@ -88,6 +97,7 @@ nemochonk-nano-95b:
     kv_cache: "q8_0/q8_0"
     architecture: "mistral-large5"
     embedding_length: 3072
+    mmproj: "mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf (ggml-org, 1,83 GB) — --no-mmproj-offload, --image-max-tokens 256"
     vram_usage: "~3,65 GB pesos + KV (medido: 4,4 GB com servidor avulso)"
     source: "TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF (sha256 c9cc5a5d...; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
     parameters: 95200000000
@@ -98,7 +108,7 @@ nemochonk-nano-95b:
       completion: true
       tools: true
       thinking: true
-      vision: false
+      vision: true
       embedding: false
       audio: false
       image: false
