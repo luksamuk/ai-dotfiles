@@ -24,7 +24,11 @@
 # Reasoning effort: [MODEL_SETTINGS] reasoning_effort (default high; low/high/max).
 # KV/ctx (23/dez): so 8 dos 40 blocos tem KV (hybrid linear attention; ~10 KB/token f16).
 # Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
-# igual nos tres (~15 t/s, prefill ~190-200 t/s). Escolhido q8_0 @131072.
+# igual nos tres (~15 t/s, prefill ~190-200 t/s).
+# 23/dez (dono): 262144 com KV q4_0. SEM mmproj cabia com ub 512 (5592 MiB, pp 180). Com mmproj
+# ligado (23/dez noite) o boot OOMou em 'compute pp buffers' -> -ub 256 -b 512: VRAM 5627 MiB,
+# decode 15,5 t/s, prefill 138 t/s (vs 180 @ub512). -ub 128 dava pp 48 (ruim); -nkvo dava 5231 MiB
+# mas decode 11,3 / pp 135. Escolhido: 262144 + q4_0 + mmproj + -ub 256.
 # Vision (23/dez): mmproj ggml-org Q8_0 (1,83 GB) do NemoChonk Nano; --no-mmproj-offload
 # (encoder fica na RAM da CPU, ~1,8-2,5 GiB; VRAM nao muda) + --image-max-tokens 256.
 # Licenca Mistral 5 Ecosystem Open-Weight (derivado).
@@ -50,11 +54,15 @@ nemochonk-nano-95b:
 
     --parallel 1
 
-    --ctx-size 131072
+    -ub 256
 
-    --cache-type-k q8_0
+    -b 512
 
-    --cache-type-v q8_0
+    --ctx-size 262144
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
 
     -ngl 999
 
@@ -78,7 +86,7 @@ nemochonk-nano-95b:
   ttl: 0
   health_check_timeout: 900
   capabilities:
-    context: 131072
+    context: 262144
     in:
     - text
     - image
@@ -93,8 +101,8 @@ nemochonk-nano-95b:
     - max
   metadata:
     size: "24.65 GB (GGUF unico, 2,07 bpw)"
-    context: "131072 — KV q8_0; GGUF declara 1M nativo"
-    kv_cache: "q8_0/q8_0"
+    context: "262144 — KV q4_0; GGUF declara 1M nativo"
+    kv_cache: "q4_0/q4_0"
     architecture: "mistral-large5"
     embedding_length: 3072
     mmproj: "mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf (ggml-org, 1,83 GB) — --no-mmproj-offload, --image-max-tokens 256"
