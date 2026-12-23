@@ -1251,8 +1251,9 @@ CATBLOCK
     else
       # modo decision: o catalogo sai do system e a exigencia de linha LORAS: tambem —
       # o seletor e a unica autoridade (o LLM escolhia flat-chested pra Sidney, etc.)
-      CATALOG_SYSTEM="${CATALOG_SYSTEM//CATALOG_PLACEHOLDER/}"
-      CATALOG_SYSTEM="$(printf '%s\n' "$CATALOG_SYSTEM" | grep -vE '^- *Trigger words from chosen LoRAs|^After the enhanced paragraph|^If genuinely nothing fits|^Never mention catalog trigger words|^- *STACKING LIMIT|^- *Read the user.s request as INTENT|^- *MODALIDADE|^- *Multi-LoRA is normal')"
+      # 23/dez/2026: bloco inteiro fora — com o placeholder vazio o LLM comentava
+      # "LoRA note: no catalog was supplied..." e isso ia verbatim pro prompt do H3
+      CATALOG_SYSTEM=""
     fi
     # Aviso de modalidade (o enhance vê refs ativas e prefere LoRAs [REF2VA] no catálogo)
     if [[ "${REF2VA_MODE:-}" == true ]]; then

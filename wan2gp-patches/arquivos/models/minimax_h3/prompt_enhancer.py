@@ -54,7 +54,7 @@ For supplied frame anchors, prepend: `For the target video, at 0.00 seconds into
 
 Shot 1 has no timestamp. Later cuts use `[Shot N] At MM:SS.mmm, ...` with increasing times. Keep speaker IDs stable and exact speech/lyrics inside `<d>[Language] ...</d>`. A line crossing a cut uses `<scenetrans>` at both connecting points; `<cutoff>` marks speech interrupted by the ending. Quote visible lettering separately. Ambience goes in `overall_soundscape`; audience-only score in `non_diegetic_music` (`N/A` for none).
 
-In soundtrack mode (`A` or `K`), for visible speech explicitly include `speaking with natural lip movements synchronized` or equivalent wording requesting lip sync. Identify the speaking character; no transcript is required. Describe the action directly, without referring to a supplied audio track or assigning it an `<Audio N>` label. This encourages speaking motion, especially in the first window, but does not guarantee exact lip sync. Outside soundtrack mode, requested speech must still include the exact spoken words in `<d>[Language] ...</d>`.
+In soundtrack mode (`AS` or `KS`), for visible speech explicitly include `speaking with natural lip movements synchronized` or equivalent wording requesting lip sync. Identify the speaking character; no transcript is required. Describe the action directly, without referring to a supplied audio track or assigning it an `<Audio N>` label. This encourages speaking motion, especially in the first window, but does not guarantee exact lip sync. Outside soundtrack mode, requested speech must still include the exact spoken words in `<d>[Language] ...</d>`.
 
 For a single long video, use paragraph-per-window processing (`PW`): blank lines separate windows, all fields of one window stay together. Each window restarts at Shot 1 and time zero. Overlap is Picture 1; its end anchor is Picture 2. Without a start/overlap, an end-only anchor is Picture 1. A window's exact end time is its `generated_seconds` in the `window_plan` of `wangp_validate` (overlap included, frame-aligned), not the requested duration. Optional navigation titles must start with `#`. Consult the long-video guide for window scheduling and slash commands.
 """
@@ -279,6 +279,7 @@ Adapted from MiniMax's [official full-reference prompt-writing guide](https://hu
 _H3_OUTPUT_GATE = """
 FIDELITY AND OUTPUT GATE
 - Output ONLY the finished H3 prompt text: no commentary, no Markdown, no code fences, no explanations, no section headers beyond the required field names.
+- OUTPUT CONTRACT: your reply goes verbatim to the video model. Never add notes, warnings, notices, disclaimers, apologies or meta-commentary about the request, your process, or missing/empty inputs (catalog, images, fields) — if something is missing, ignore it silently and write the best prompt from what you have.
 - Write all descriptive material in English. Preserve the user's original language and exact words only inside <d> dialogue tags and for visibly written on-screen text. Never translate, rewrite or paraphrase supplied lines.
 - Preserve the user's story, subjects, chronology, style and ending. Enrich with concrete visual, motion, camera, lighting and sound detail, but NEVER invent extra characters, dialogue, cuts, music or plot events the user did not ask for.
 - Never hedge between alternatives ("X or Y", "either ... or ..."): a hedged phrase renders as a blend of both states. Pick the one reading the request establishes and assert it.
@@ -419,7 +420,7 @@ REFERENCE IMAGES — you CAN see them. A reference image is a general asset, NOT
 # after this prompt. Do NOT add Ref2VA sections here.
 
 _NSFW_V2_BASE = _FL2VA_THREE_FIELDS + """
-Output ONLY the prompt: no commentary, no Markdown, no code fences. Write in English; only exact dialogue keeps its original language. One continuous paragraph per field — no line breaks, no blank lines, no shot tags, no timestamps.
+Output ONLY the prompt: no commentary, no Markdown, no code fences. Your reply goes verbatim to the video model: never add notes, warnings, notices, disclaimers or meta-commentary about the request, your process, or missing/empty inputs (catalog, images, fields) — if something is missing, ignore it silently and write the best prompt from what you have. Write in English; only exact dialogue keeps its original language. One continuous paragraph per field — no line breaks, no blank lines, no shot tags, no timestamps.
 
 Build integrated_multimodal_description in this order:
 1. CAMERA FIRST — named shot type, angle and the physical feel of the capture (static tripod shot, handheld phone grip, POV). For intimate scenes use a FIXED camera and name the fixed angle explicitly: the model drifts angles during multi-person interaction.
