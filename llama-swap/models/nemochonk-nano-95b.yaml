@@ -1,0 +1,84 @@
+# -----------------------------------------------------------
+# NEMOCHONK-NANO-95B-A7B-PREVIEW — TernaryNet ternary GGUF (fork do llama.cpp)
+# Mistral 5 Nano (NemoChonk 95B-A7B Preview) ternarizado pela TernaryNet:
+# 95,2B total / 6,7B ativos, 1M ctx nativo, 52 blocos (40 linear attn + 12 sparse),
+# 36 blocos MoE (512 experts, 10/token). GGUF UNICO 24,65 GB = 2,07 bpw:
+# T3_2 (ternary 87,3% dos pesos), U9_2 (9 niveis, 8,8%), U27_1 (27 niveis, 3,1%),
+# Q6_K embed/head, router F32.
+# EXIGE o fork TernaryNet/llama.cpp tag t-nemochonk-v1.0-ce0c72e (tipos T3_2,
+# T3_4, U9_2, U27_1) — llama.cpp stock NAO carrega. Build local 23/dez (CUDA
+# sm_86): ~/git/ternarynet-llama.cpp. Peso em ~/.llama-models/nemochonk-nano-95b/
+# (sha256 c9cc5a5d... == SHA256SUMS do repo HF).
+# Shape no 6GB: -ngl 999 + -ot "ffn_.*_exps=CPU" (experts 21,0 GB na RAM,
+# 3,65 GB denso/atencao na GPU) + -c 32768 (o card recomenda isso p/ experts-em-RAM).
+# TEXTO APENAS por enquanto (sem vision encoder nem camada draft/MTP no GGUF).
+# Smoke 23/dez (servidor avulso, prompt 441 tok, reasoning low): load 14 s;
+# prefill ~30 t/s (441 tok em 14,75 s); decode 9,1 t/s frio / 15,0 t/s warm
+# (200 tok). Sampling do card: temp 1.0, top-p 1.0, top-k 0, min-p 0.
+# Reasoning effort: template usa [MODEL_SETTINGS] reasoning_effort (default
+# high; low/high/max). Licenca Mistral 5 Ecosystem Open-Weight (derivado).
+# -----------------------------------------------------------
+nemochonk-nano-95b:
+  name: NemoChonk Nano 95B (ternary)
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B Preview) ternarizado pela TernaryNet — 95,2B/6,7B ativos, GGUF 24,65 GB (2,07 bpw), experts na RAM. Experimento: texto só, sem visão/draft."
+  cmd: '${tn_llama_server} --port ${PORT}
+
+    --model ${models_dir}/nemochonk-nano-95b/T-NemoChonk-Nano-95B-A7B-Preview.gguf
+
+    --jinja
+
+    --parallel 1
+
+    --ctx-size 32768
+
+    -ngl 999
+
+    -ot "ffn_.*_exps=CPU"
+
+    --threads 14
+
+    --temp 1.0
+
+    --top-p 1.0
+
+    --top-k 0
+
+    --min-p 0
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p, top_k, min_p
+  ttl: 0
+  health_check_timeout: 900
+  capabilities:
+    context: 32768
+    in:
+    - text
+    out:
+    - text
+    tools: false
+    reranker: false
+    reasoning: true
+    reasoning_efforts:
+    - low
+    - high
+    - max
+  metadata:
+    size: "24,65 GB (GGUF unico, 2,07 bpw)"
+    context: "32768 (GGUF declara 1M; teto da casa por RAM/VRAM)"
+    vram_usage: "~3,65 GB pesos + KV (medido: 4,4 GB com servidor avulso)"
+    source: "TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF (sha256 c9cc5a5d...; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
+    parameters: 95200000000
+    active: 6700000000
+    context_length: 1048576
+    quantization: ternary 2.07 bpw (TernaryNet T3_2/U9_2/U27_1)
+    features:
+      completion: true
+      tools: false
+      thinking: true
+      vision: false
+      embedding: false
+      audio: false
+      image: false
