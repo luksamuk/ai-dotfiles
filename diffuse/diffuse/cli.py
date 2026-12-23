@@ -173,6 +173,10 @@ def _model_installed(info: dict) -> bool:
             return (wgp / "moss_imagine_int8_convrot.safetensors").exists()
         if info.get("dir") == "moss-image-photoreal":
             return (wgp / "moss_image_photoreal_int8_convrot.safetensors").exists()
+        if info.get("dir") == "snofs-moss-sft":
+            return (wgp / "snofs_moss_sft_int8_convrot.safetensors").exists()
+        if info.get("dir") == "snofs-moss-base":
+            return (wgp / "snofs_moss_base_int8_convrot.safetensors").exists()
         return (wgp / "moss_image_sft_int8_convrot.safetensors").exists()
     elif backend == "qwen21_turbo_wan2gp":
         wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
@@ -1964,6 +1968,8 @@ def _run_moss_wan2gp_image(
                else "moss_image_kromoss" if model_name == "moss-image-kromoss"
                else "moss_image_imagine" if model_name == "moss-imagine"
                else "moss_image_photoreal" if model_name == "moss-image-photoreal"
+               else "moss_image_snofs_sft" if model_name == "snofs-moss-sft"
+               else "moss_image_snofs_base" if model_name == "snofs-moss-base"
                else "moss_image_sft")
     steps = args.steps if args.steps is not None else 50
     guidance = args.cfg if args.cfg is not None else 3.0
@@ -1998,6 +2004,10 @@ def _run_moss_wan2gp_image(
                                    "DMD-SFT 8-step (Imagine e derivada do SFT; compat do merge rank-32 = probe)"),
             "moss_image_photoreal": ("moss_dmd_8step.safetensors",
                                      "DMD-SFT 8-step (Photoreal e merge sobre o SFT — mesmo DMD do SFT)"),
+            "moss_image_snofs_sft": ("moss_dmd_8step.safetensors",
+                                     "DMD-SFT 8-step (SNOFS e fine-tune do MOSS-Image — PROBE, nao validado)"),
+            "moss_image_snofs_base": ("moss_dmd_8step_base.safetensors",
+                                      "DMD-Base 8-step (SNOFS Base e fine-tune do MOSS-Image Base — PROBE, nao validado)"),
         }
         _dmd_file, _dmd_label = _dmd_native[variant]
         if "<lora:moss_dmd_8step:" in prompt or "<lora:moss_dmd_8step_base:" in prompt:
@@ -2015,7 +2025,8 @@ def _run_moss_wan2gp_image(
         print(f"     TURBO: {_dmd_label} LoRA @1.0 (cfg {guidance}, {steps} steps)")
 
     label = {"moss_image": "Base", "moss_image_kromoss": "Kromoss",
-             "moss_image_imagine": "Imagine"}.get(variant, "SFT")
+             "moss_image_imagine": "Imagine", "moss_image_snofs_sft": "SNOFS SFT",
+             "moss_image_snofs_base": "SNOFS Base"}.get(variant, "SFT")
     print(f"  \U0001f5bc\ufe0f MOSS-Image {label} T2I")
     print(f"     {width}x{height}, {steps} steps, cfg={guidance}, shift=5, seed={seed}")
     if args.nsfw:
@@ -2039,7 +2050,8 @@ def _run_moss_wan2gp_image(
     # provado no V-MOSS; o compat por variante fica pronto pra quando discriminar)
     _variant_moss = {"moss-image": "sft", "moss-image-base": "base",
                      "moss-image-kromoss": "kromoss", "moss-imagine": "imagine",
-                     "moss-image-photoreal": "photoreal"}.get(model_name, "*")
+                     "moss-image-photoreal": "photoreal",
+                     "snofs-moss-sft": "snofs-sft", "snofs-moss-base": "snofs-base"}.get(model_name, "*")
     if args.enhance or args.enhance_with:
         # Resolve pela CONFIG DO FLEET (pode trazer [handle-think-EXTINTO 12/nov/2026]). Antes esta linha
         # re-resolvia do models.py e o [handle-think-EXTINTO 12/nov/2026] do fleet se perdia no payload.
