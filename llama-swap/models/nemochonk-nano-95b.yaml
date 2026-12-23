@@ -15,8 +15,14 @@
 # Smoke 23/dez (servidor avulso, prompt 441 tok, reasoning low): load 14 s;
 # prefill ~30 t/s (441 tok em 14,75 s); decode 9,1 t/s frio / 15,0 t/s warm
 # (200 tok). Sampling do card: temp 1.0, top-p 1.0, top-k 0, min-p 0.
-# Reasoning effort: template usa [MODEL_SETTINGS] reasoning_effort (default
-# high; low/high/max). Licenca Mistral 5 Ecosystem Open-Weight (derivado).
+# Template: o do GGUF e minimo (sem tools); a lane usa o template CANONICO da
+# comunidade jackjusko/NemoChonk-Nano-95B-Chat-Template (mistral-common v15,
+# 18 KB: tools [AVAILABLE_TOOLS]/[TOOL_CALLS], [THINK], response_format,
+# reasoning_effort) em templates/nemochonk-nano-95b.jinja. Com
+# --reasoning-format deepseek o [THINK] vai para reasoning_content (testado).
+# Tools testado 23/dez: get_weather -> tool_calls {city: Paris} OK.
+# Reasoning effort: [MODEL_SETTINGS] reasoning_effort (default high; low/high/max).
+# Licenca Mistral 5 Ecosystem Open-Weight (derivado).
 # -----------------------------------------------------------
 nemochonk-nano-95b:
   name: NemoChonk Nano 95B (ternary)
@@ -26,6 +32,10 @@ nemochonk-nano-95b:
     --model ${models_dir}/nemochonk-nano-95b/T-NemoChonk-Nano-95B-A7B-Preview.gguf
 
     --jinja
+
+    --chat-template-file ${templates_dir}/nemochonk-nano-95b.jinja
+
+    --reasoning-format deepseek
 
     --parallel 1
 
@@ -58,7 +68,7 @@ nemochonk-nano-95b:
     - text
     out:
     - text
-    tools: false
+    tools: true
     reranker: false
     reasoning: true
     reasoning_efforts:
@@ -76,7 +86,7 @@ nemochonk-nano-95b:
     quantization: ternary 2.07 bpw (TernaryNet T3_2/U9_2/U27_1)
     features:
       completion: true
-      tools: false
+      tools: true
       thinking: true
       vision: false
       embedding: false
