@@ -180,7 +180,7 @@ MAX_IMAGE_MP_SET=false  # --max-image-mp passado explicitamente pelo user
 # Duas fases com tiling (fase 1 low-res → latent upscaler → fase 2 em 4 tiles).
 # Vence o OOM de denoise full-res em 720p+ no 6GB. Exige modelo normal (não-PDD/turbo).
 TWO_PHASE=false
-VEDA=true   # 21/out: lane padrao da casa = int8_convrot rank8 + Veda (2,2x medido)
+VEDA=false  # 23/dez/2026 (dono): lane Sulphur sem Veda — preditores NAO restaurados (0,52 GiB; nao se pagou). Era true (21/out: int8 rank8 + Veda, 2,2x medido)
 
 
 # FL2VA inputs
@@ -883,7 +883,7 @@ if [[ ( "$REF2VA_MODE" != true && "$FL2VA_BACKEND" == "s3_int8" ) || "$S3_REF2VA
     echo "Aviso: --pdd é para o H3 FL2VA original — ignorado na lane Sulphur (S3 já é RL-refinado)." >&2
     PDD=false
   fi
-  # VEDA ligado por default na lane Sulphur (igual às lanes H3); desligue com --no-veda
+  # VEDA DESLIGADO por default (23/dez/2026, dono): preditores fora do SSD — --veda exige restaura-los do HD (models/h3/shared/)
   if [[ "$TURBO" == true ]]; then
     :  # Validado 24/nov/2026: Acc-8Step na lane S3-int8 renderiza bem (dono confirmou).
   else
@@ -941,7 +941,7 @@ elif [[ "$REF2VA_MODE" == true ]]; then
     MODEL_FILE="$CKPTS_DIR/MiniMax-H3-Ref2VA-pruned_int8_convrot.safetensors"
   fi
   TEXT_ENCODER="$CKPTS_DIR/Qwen3-VL-32B-Instruct/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"
-  VIDEO_VAE="$CKPTS_DIR/MiniMax-H3-video_vae_fp16.safetensors"
+  VIDEO_VAE="$CKPTS_DIR/minimax_h3/minimax_h3_video_vae_qkv_split_int8_convrot.safetensors"  # 23/dez: fp16 vae fora do SSD; lane int8 usa o qkv_split
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
 else
   if [[ "$FL2VA_BACKEND" == "s3_int8" ]]; then
@@ -951,7 +951,7 @@ else
     MODEL_FILE="$CKPTS_DIR/MiniMax-H3-FL2VA-pruned_int8_convrot.safetensors"
   fi
   TEXT_ENCODER="$CKPTS_DIR/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"
-  VIDEO_VAE="$CKPTS_DIR/MiniMax-H3-video_vae_fp16.safetensors"
+  VIDEO_VAE="$CKPTS_DIR/minimax_h3/minimax_h3_video_vae_qkv_split_int8_convrot.safetensors"  # 23/dez: fp16 vae fora do SSD; lane int8 usa o qkv_split
   AUDIO_VAE="$CKPTS_DIR/MiniMax-H3-audio_vae_fp32.safetensors"
 fi
 if [[ "${H3_GGUF:-0}" == "1" ]]; then :; fi
