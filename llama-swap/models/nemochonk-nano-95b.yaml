@@ -22,11 +22,14 @@
 # --reasoning-format deepseek o [THINK] vai para reasoning_content (testado).
 # Tools testado 23/dez: get_weather -> tool_calls {city: Paris} OK.
 # Reasoning effort: [MODEL_SETTINGS] reasoning_effort (default high; low/high/max).
+# KV/ctx (23/dez): so 8 dos 40 blocos tem KV (hybrid linear attention; ~10 KB/token f16).
+# Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
+# igual nos tres (~15 t/s, prefill ~190-200 t/s). Escolhido q8_0 @131072.
 # Licenca Mistral 5 Ecosystem Open-Weight (derivado).
 # -----------------------------------------------------------
 nemochonk-nano-95b:
   name: NemoChonk Nano 95B (ternary)
-  description: "Mistral 5 Nano (NemoChonk 95B-A7B Preview) ternarizado pela TernaryNet — 95,2B/6,7B ativos, GGUF 24,65 GB (2,07 bpw), experts na RAM. Experimento: texto só, sem visão/draft."
+  description: "Mistral 5 Nano NemoChonk 95B-A7B Preview ternarizado pela TernaryNet — 95,2B/6,7B ativos, GGUF 24,65 GB, 2,07 bpw, experts na RAM. Experimento: texto só, sem visão/draft."
   cmd: '${tn_llama_server} --port ${PORT}
 
     --model ${models_dir}/nemochonk-nano-95b/T-NemoChonk-Nano-95B-A7B-Preview.gguf
@@ -39,7 +42,11 @@ nemochonk-nano-95b:
 
     --parallel 1
 
-    --ctx-size 32768
+    --ctx-size 131072
+
+    --cache-type-k q8_0
+
+    --cache-type-v q8_0
 
     -ngl 999
 
@@ -63,7 +70,7 @@ nemochonk-nano-95b:
   ttl: 0
   health_check_timeout: 900
   capabilities:
-    context: 32768
+    context: 131072
     in:
     - text
     out:
@@ -77,13 +84,16 @@ nemochonk-nano-95b:
     - max
   metadata:
     size: "24.65 GB (GGUF unico, 2,07 bpw)"
-    context: "32768 (GGUF declara 1M; teto da casa por RAM/VRAM)"
+    context: "131072 — KV q8_0; GGUF declara 1M nativo"
+    kv_cache: "q8_0/q8_0"
+    architecture: "mistral-large5"
+    embedding_length: 3072
     vram_usage: "~3,65 GB pesos + KV (medido: 4,4 GB com servidor avulso)"
     source: "TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF (sha256 c9cc5a5d...; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
     parameters: 95200000000
     active: 6700000000
     context_length: 1048576
-    quantization: ternary 2.07 bpw (TernaryNet T3_2/U9_2/U27_1)
+    quantization: TernaryNet-2.07bpw
     features:
       completion: true
       tools: true
