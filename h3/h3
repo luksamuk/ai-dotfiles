@@ -116,7 +116,11 @@ SIDNEY_FILE="MM-H3 - Sydney Sweeney.safetensors"  # easter egg: ator de referên
 TURBO_STRENGTH="1.0"                # Decreto user 03/nov/2026: Acc-8Step em força cheia (1.0). (Era 0.5 = default do Wan2GP.)
 # Único turbo compatível com o pruned Q4 (full-rank = MOSAICO — doutrina 30/09):
 TURBO_FILE_OVERRIDE=""
-TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"   # Acc-8Step Kijai pruned (decreto 21/out); reatribuído por modo abaixo
+# Acc-8Step Kijai pruned (decreto 21/out); reatribuído por modo abaixo.
+# 23/dez/2026: variante *_noheads — as 12 chaves diffusion_model.final_layer.* (head banks PDD: audio_out 1024 /
+# video_out 3072 + reshape_weight) foram removidas; com elas o WanGP/mmgp atual nao carrega no pruned (final_layer
+# linear 32/96 -> "Lora B dimension is not compatible"). O original *_comfy fica guardado no HD (models/h3/vanilla/).
+TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads.safetensors"
 
 # SULPHUR-era (24/nov/2026): lane FL2VA = Sulphur-3 int8 (sem RL-merge).
 # Override legado (restaurar FL2VA-convrot, exige re-download dos 20G):
@@ -210,8 +214,8 @@ resolve_lora() {
   case "$key" in
     nafasp|nafasp_v1|natural-face-speech|natural_face_speech) echo "natural_face_speech_h3_lora_v1_500"; return 0 ;;
     facial|facial-realism|facial_realism|cp2000) echo "minimax-h3-facial-realism-closeup-cp2000"; return 0 ;;
-    turbo-fl2v|turbo8) echo "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy"; return 0 ;;
-    turbo-ref|turbo4) echo "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy"; return 0 ;;
+    turbo-fl2v|turbo8) echo "MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads"; return 0 ;;
+    turbo-ref|turbo4) echo "MiniMax-H3-Ref2VA-Acc-8Step_pruned_noheads"; return 0 ;;
     pdd-fl2v) echo "minimax_h3_fl2va_pdd_8step_lora_bf16"; return 0 ;;
     pdd-ref) echo "minimax_h3_ref2va_pdd_8step_lora_bf16"; return 0 ;;
   esac
@@ -251,8 +255,8 @@ lora_desc() {
     natural_face_speech_h3_lora_v1_500) echo "NAFASP: fala natural + dinâmica facial [OFF por padrão; --nafasp liga @0.6]" ;;
     minimax-h3-facial-realism-closeup-cp2000) echo "Facial Realism cp2000: poros/textura de pele em close-up humano [use --facial]" ;;
     h3_character_swap_pro4500_1000) echo "CHARACTER SWAP: troca personagem do ref-video pela ref-img [use --replace]" ;;
-    MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors) echo "TURBO FL2VA Acc-8Step (decreto 02/nov)" ;;
-    MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors) echo "TURBO Ref2VA Acc-8Step (decreto 02/nov)" ;;
+    MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads.safetensors) echo "TURBO FL2VA Acc-8Step (decreto 02/nov)" ;;
+    MiniMax-H3-Ref2VA-Acc-8Step_pruned_noheads.safetensors) echo "TURBO Ref2VA Acc-8Step (decreto 02/nov)" ;;
     minimax_h3_fl2va_pdd_8step_lora_bf16) echo "PDD FL2VA 8-step [prefira --pdd]" ;;
     minimax_h3_ref2va_pdd_8step_lora_bf16) echo "PDD Ref2VA 8-step [prefira --pdd]" ;;
     *) echo "" ;;
@@ -535,8 +539,8 @@ notes = {
  'natural_face_speech_h3_lora_v1_500': 'NAFASP: OFF por padrão (--nafasp liga @0.6)',
  'minimax-h3-facial-realism-closeup-cp2000': 'Facial Realism cp2000: poros/textura de pele [use --facial]',
  'h3_character_swap_pro4500_1000': 'CHARACTER SWAP: troca do ref-video [use --replace]',
- 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy': 'TURBO FL2VA Acc-8Step (decreto 02/nov)',
- 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy': 'TURBO Ref2VA Acc-8Step (decreto 02/nov)',
+ 'MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads': 'TURBO FL2VA Acc-8Step (decreto 02/nov)',
+ 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_noheads': 'TURBO Ref2VA Acc-8Step (decreto 02/nov)',
  'minimax_h3_fl2va_pdd_8step_lora_bf16': 'PDD FL2VA 8-step [prefira --pdd]',
  'minimax_h3_ref2va_pdd_8step_lora_bf16': 'PDD Ref2VA 8-step [prefira --pdd]',
  'minimax_h3_pdmd_2nfe_bf16': 'LoRA pDMD 2-step da lane de IMAGEM (h3-image diffuse) — fora do seletor de vídeo',
@@ -2228,7 +2232,7 @@ if [[ "$TURBO" == true ]]; then
     if [[ "$REF2VA_MODE" != true && "${FL2VA_BACKEND:-s3_int8}" == "s3_int8" && "$S3_REF2VA" != true ]]; then
       # Sulphur-3: turbo = FL2VA Acc-8Step Kijai pruned (mesmo do H3). Validado
       # pelo dono em 24/nov/2026: a lane int8 + Acc-8Step entregou qualidade ok.
-      TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"; TURBO_STEPS=8
+      TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads.safetensors"; TURBO_STEPS=8
     else
     # 05/10: PDMD-DMAD assume o slot FL2VA (A/B user: PDMD-4 e PDMD-8 vencem v1.2-4;
     # v1.2 é steps-locked — @8 steps alucina "sonic peludo"); Ref2VA segue ref2v 8step v1.0
@@ -2236,9 +2240,9 @@ if [[ "$TURBO" == true ]]; then
     # Sao as unicas feitas PARA a base pruned (sufixo _pruned_) e fixam 8 steps.
     # As 4-step e as lightx2v full-rank 768p foram apagadas do disco.
     if [[ "$REF2VA_MODE" == true ]]; then
-      TURBO_FILE="MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"; TURBO_STEPS=8
+      TURBO_FILE="MiniMax-H3-Ref2VA-Acc-8Step_pruned_noheads.safetensors"; TURBO_STEPS=8
     else
-      TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"; TURBO_STEPS=8
+      TURBO_FILE="MiniMax-H3-FL2VA-Acc-8Step_pruned_noheads.safetensors"; TURBO_STEPS=8
     fi
     fi
   else
@@ -2500,7 +2504,7 @@ if os.environ.get('H3_NSFW') == 'true':
 
 # Turbo LoRA (destilação)
 if os.environ.get('H3_TURBO') == 'true':
-    turbo_file = os.environ.get('H3_TURBO_FILE', 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors')
+    turbo_file = os.environ.get('H3_TURBO_FILE', 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_noheads.safetensors')
     turbo_strength = float(os.environ.get('H3_TURBO_STRENGTH', '0.5'))
     activated_loras.append(turbo_file)
     loras_multipliers.append(turbo_strength)
