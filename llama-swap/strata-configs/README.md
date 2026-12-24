@@ -13,4 +13,5 @@ Rollback = copiar de volta pro caminho vivo e reiniciar a lane.
   -> iq_pack --compat-bf16); o original fica no HD externo (sha 5c6f77af..., indice corrigido 17/dez).
 - strata-qwen4-35b-a3b-apex-icompact-unc-v2.json — 24/dez/2026: pack v2 do refresh I-Compact (mudler, imatrix APEX v2, sha dec6fe59).
   Pack/trunk em ~/.llama-models/Qwen4-35B-A3B/Uncensored-APEX-I-Compact-v2/ (trunk40 + strata-pack; original de 29,16 GB baixado la).
-  Rollback = copiar o json v1 (strata-qwen4-35b-a3b-apex-icompact-unc.json) pro caminho vivo.
+  Rollback = copiar o json v1 (strata-qwen4-35b-a3b-apex-icompact-unc.json) pro caminho vivo E reconstruir os packs v1
+  (originais no HD: v2 dec6fe59; v1 5c6f77af) — os packs derivados v1 saíram do SSD em 24/dez.
