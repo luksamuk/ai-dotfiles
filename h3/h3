@@ -1219,7 +1219,11 @@ if [[ "$ENHANCE" == true ]]; then
   # 30/09: catálogo PRÉ-RANKED pelo ColBERT hibrído (rerank_catalog.py) — colbert morto = catálogo completo (fail-open)
   # 03/out: --modality oculta variantes EXCLUSIVAS da outra modalidade do menu (ref2va em voo não vê fl2va-only e vice-versa)
   CATALOG_SYSTEM=""
-  if [[ "$NSFW" == true && -z "$FORCE_NSFW_LORA_IDS" && -f "$NSFW_CATALOG_JSON" ]]; then
+  # 24/dez/2026 (dono): o catálogo (e o rerank ColBERT via rerank_catalog.py) SÓ é usado pelo seletor llm.
+  # Com LORA_SELECTOR=none/decision (seleção de LoRA desativada desde 09/dez) o bloco saía vazio
+  # (CATALOG_SYSTEM="" no modo decision) e o rerank ainda batia no lfm2.5-colbert (aposentado 10/dez)
+  # no llama-swap -> 404 a cada run, anotado no .colbert_shadow.log.
+  if [[ "$NSFW" == true && -z "$FORCE_NSFW_LORA_IDS" && -f "$NSFW_CATALOG_JSON" && "${LORA_SELECTOR:-decision}" == "llm" ]]; then
     CATALOG_TEXT=$(python3 "$HOME/.local/share/h3/rerank_catalog.py" --prompt "$PROMPT" --n 12 --mode both --modality "$NSFW_RUN_MODALITY" 2>>"$HOME/.local/share/h3/.colbert_shadow.log")
     # both: stdout = catálogo reordenado; stderr = linha de auditoria .colbert_shadow.log
     if [[ -z "$CATALOG_TEXT" ]]; then
