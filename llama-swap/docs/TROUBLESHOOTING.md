@@ -16,7 +16,7 @@ If you see CUDA OOM errors:
 3. Verify the binary path: `ls ~/git/llama.cpp/build/bin/llama-server`
 4. Try loading the model directly (without llama-swap) to isolate the issue:
    ```bash
-   ~/git/llama.cpp/build/bin/llama-server --model ~/.llama-models/Qwen3.5-4B-UD-Q3_K_XL.gguf --port 8080
+   ~/git/llama.cpp/build/bin/llama-server --model ~/.llama-models/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf --port 8080
    ```
 
 ### Slow Inference

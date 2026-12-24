@@ -1,140 +1,74 @@
-#+TITLE: Nanocoder configuration
+#+TITLE: Nanocoder — config
 
-Nanocoder (https://github.com/Nano-Collective/nanocoder) is a community-built
-terminal coding agent. This directory holds its configuration.
+Nanocoder (https://github.com/Nano-Collective/nanocoder) é um agente de código
+de terminal da comunidade. Este diretório guarda a config.
 
-- ~agents.config.json~: Full provider config — Ollama Cloud + llama-swap
-  local, context windows, auto-compact, and session settings.
-- ~/.mcp.json~: MCP servers — SearXNG meta-search engine.
+** Arquivos
 
-* Sync
+| Arquivo              | Destino                                | Conteúdo                                                             |
+|----------------------+----------------------------------------+----------------------------------------------------------------------|
+| =agents.config.json= | =~/.config/nanocoder/agents.config.json= | providers (Ollama Cloud + llama-swap), =contextWindows=, autoCompact, sessions |
+| =.mcp.json=          | =~/.config/nanocoder/.mcp.json=        | MCP servers: searxng e linear                                        |
+
+** Sync
 
 #+BEGIN_SRC sh
 cp ~/git/ai-dotfiles/configs/nanocoder/agents.config.json ~/.config/nanocoder/agents.config.json
 cp ~/git/ai-dotfiles/configs/nanocoder/.mcp.json ~/.config/nanocoder/.mcp.json
 #+END_SRC
 
-Or use ~/setup-providers~ inside Nanocoder for a guided wizard.
+** MCP servers
 
-* MCP servers
+Nanocoder lê =~/.config/nanocoder/.mcp.json= (global) e =.mcp.json= do projeto
+(o do projeto tem precedência em nome repetido).
 
-Nanocoder loads MCP servers from =~/.config/nanocoder/.mcp.json= (global)
-and =.mcp.json= in the project root (project-level). Project-level takes
-precedence when the same server name exists in both.
+| Server  | Transport | Como                                                                 |
+|---------+-----------+----------------------------------------------------------------------|
+| searxng | stdio     | =npx -y mcp-searxng=, =SEARXNG_URL=http://192.168.3.8:8888=, =alwaysAllow: [search]= |
+| linear  | stdio     | =npx -y mcp-remote https://mcp.linear.app/mcp= (OAuth na primeira execução) |
 
-** Configured servers
+** Schema do =agents.config.json=
 
-| Server  | Transport | Description                                                |
-|---------+-----------+------------------------------------------------------------|
-| searxng | stdio     | Meta-search via local SearXNG at http://192.168.3.8:8888 |
+| Campo                  | Shape                                                        |
+|------------------------+--------------------------------------------------------------|
+| =nanocoder.providers= | array de ={name, baseUrl, models[], contextWindows{}, requestTimeout, socketTimeout}= |
+| =nanocoder.autoCompact= | ={enabled, threshold, strategy, mode, notifyUser}=         |
+| =nanocoder.sessions=   | ={autoSave, saveInterval, maxSessions, maxMessages, retentionDays}= |
+| =contextWindows=       | dict =modelID: tokens= no provider (não é por modelo como no opencode) |
 
-SearXNG aggregates Google, Bing, DuckDuckGo, Wikipedia and dozens more
-engines. No API key needed (self-hosted on the RPi).
+** Inventário de modelos
 
-** Adding new servers
+*** Ollama Cloud (porta 11434) — 13 modelos
 
-Edit =~/.config/nanocoder/.mcp.json= or the project-level =.mcp.json=.
-Use =/setup-mcp= inside Nanocoder for an interactive wizard, or =/mcp=
-to view connected servers and their tools.
+| Model ID                      | Contexto  |
+|-------------------------------+-----------|
+| =glm-5.1:cloud=               |   202.752 |
+| =glm-5.2:cloud=               | 1.000.000 |
+| =minimax-m2.7:cloud=          |   204.800 |
+| =minimax-m3:cloud=            |   524.288 |
+| =kimi-k2.6:cloud=             |   262.144 |
+| =kimi-k2.7-code:cloud=        |   262.144 |
+| =qwen3.5:cloud=               |   131.072 |
+| =nemotron-3-nano:30b-cloud=   | 1.048.576 |
+| =nemotron-3-super:cloud=      | 1.048.576 |
+| =gemma4:31b-cloud=            |   131.072 |
+| =deepseek-v4-pro:cloud=       | 1.048.576 |
+| =deepseek-v4-flash:0731-cloud= | 1.048.576 |
+| =nemotron-3-ultra:cloud=      |   262.144 |
 
-** Sync from ai-dotfiles
+*** llama-swap local (porta 12434) — lista legada
 
-#+BEGIN_SRC sh
-cp ~/git/ai-dotfiles/configs/nanocoder/.mcp.json ~/.config/nanocoder/.mcp.json
-#+END_SRC
+O config ainda carrega 8 handles (4 modelos × variante de thinking) de
+nov/2026: =qwen3.5-4b=, =lfm2.5-2.6b=, =ornith-1.5-35b=,
+=qwen3.6-35b-a3b-heretic= e as variantes de thinking de cada um
+(=...:think=). Nenhum desses 4 modelo tem lane na frota atual — a lista
+local está pendente de sync com o =/v1/models=.
 
-* Config format differences (nanocoder vs opencode)
+** Opções que importam
 
-| Feature                | opencode (=opencode.json=)           | nanocoder (=agents.config.json=)              |
-|------------------------+--------------------------------------+------------------------------------------------|
-| Top-level key          | =provider=, =agent=, =mcp=           | =nanocoder.providers=, =nanocoder.autoCompact= |
-| Provider structure     | =provider.<name>.models.<id>={...}=   | =providers[].name + models[]=                 |
-| Context windows        | =limit.context= per model             | =contextWindows= dict on provider              |
-| Model capabilities     | =capabilities: ["tools"]=             | =disableTools= / =disableToolModels=           |
-| Vision support         | =modalities= per model                | Not declared in config; models.dev auto-resolve|
-| SDK providers          | =enabled_providers= + =npm=            | =sdkProvider= per provider                     |
-| Agent roles            | =agent.<role>.model=                  | Not in config (=systemPrompt= + =alwaysAllow=) |
-| MCP servers             | =mcp.<name>={...}=                    | =mcpServers=[{...}]=                           |
-
-* Model inventory
-
-** Ollama Cloud (port 11434)
-
-API-routed models served by Ollama's OpenAI-compatible endpoint. These are
-cloud models routed through Ollama Proxy — no local GPU needed.
-
-| Model ID                      | Context  | Notes                            |
-|-------------------------------+----------+----------------------------------|
-| =glm-5.1:cloud=               |  202,752 | GLM 5.1, vision                  |
-
-| =minimax-m2.7:cloud=          |  204,800 | MiniMax M2.7, vision             |
-| =minimax-m3:cloud=            |  524,288 | MiniMax M3, vision               |
-
-| =kimi-k2.6:cloud=             |  262,144 | Kimi K2.6, vision                |
-| =qwen3.5:cloud=               |  131,072 | Qwen 3.5, vision                 |
-| =nemotron-3-nano:30b-cloud=   | 1,048,576 | Nemotron 3 Nano Omni, vision    |
-| =nemotron-3-super:cloud=      | 1,048,576 | Nemotron 3 Super, text-only     |
-| =gemma4:31b-cloud=            |  131,072 | Gemma 4 31B MoE, vision          |
-| =deepseek-v4-pro:cloud=       | 1,048,576 | DeepSeek V4 Pro, tools          |
-| =deepseek-v4-flash:0731-cloud=     | 1,048,576 | DeepSeek V4 Flash, tools        |
-| =nemotron-3-ultra:cloud=      |  262,144 | Nemotron 3 Ultra, tools           |
-
-** llama-swap local (port 12434)
-
-Local models on RTX 3050 (6 GB VRAM) via llama-swap + llama.cpp server.
-
-| Model ID                        | Context  | Notes                          |
-|---------------------------------+----------+--------------------------------|
-| =qwen3.5-4b= |  131,072 | qwen3.5-4b, tools |
-| =qwen3.5-4b[handle-think-EXTINTO 12/nov/2026]= |  131,072 | qwen3.5-4b thinking, tools |
-| =lfm2.5-2.6b= |  131,072 | lfm2.5-2.6b, tools |
-| =lfm2.5-2.6b[handle-think-EXTINTO 12/nov/2026]= |  131,072 | lfm2.5-2.6b thinking, tools |
-| =ornith-1.5-35b= |  131,072 | ornith-1.5-35b, tools |
-| =ornith-1.5-35b[handle-think-EXTINTO 12/nov/2026]= |  131,072 | ornith-1.5-35b thinking, tools |
-| =qwen3.6-35b-a3b-heretic= |  131,072 | qwen3.6-35b-a3b-heretic, tools |
-| =qwen3.6-35b-a3b-heretic[handle-think-EXTINTO 12/nov/2026]= |  131,072 | qwen3.6-35b-a3b-heretic thinking, tools |
-
-** Excluded from config
-
-These models exist in Ollama/llama-swap but are NOT coding models and were
-excluded from the nanocoder config:
-
-| Model                  | Reason                                      |
-|------------------------+---------------------------------------------|
-| =translategemma:4b=    | Translation model, not coding               |
-| =glm-ocr:bf16=         | OCR model, not coding                      |
-| =qwen3-tts=            | TTS model, not coding                      |
-| =lfm2.5-vl-1.6b-extract= | Vision extraction, not coding             |
-| =lfm2.5-vl-450m=      | Vision-only, not coding                    |
-| =hy-mt2-1.8b=         | Translation model                           |
-| =translategemma-4b=    | Translation model                           |
-| =webworld-8b=          | Web agent, not general coding              |
-| =qwen3.5-abliterated:4b= | Ollama cloud alias, duplicate of local   |
-| =bonsai-27b=             | APOSENTADO 12/nov/2026 (dono) — 1-bit, fora da frota |
-| =bonsai-27b[handle-think-EXTINTO 12/nov/2026]=       | APOSENTADO 12/nov/2026 (dono) — ver linha acima               |
-
-* Key nanocoder config options
-
-** Auto-compact
-
-Configured at threshold 70% with LLM strategy (conservative mode). This
-means nanocoder automatically compresses context when it reaches 70% of the
-model's context window, using the model itself to write a structured summary.
-
-** Session management
-
-Auto-save enabled with 30-second intervals, max 100 sessions retained for
-30 days.
-
-** Timeouts
-
-Both cloud and local providers use =requestTimeout: -1= and =socketTimeout: -1=
-(disabled) to handle long inference times on local models.
-
-* Notes on =[handle-think-EXTINTO 12/nov/2026]= variants
-
-llama-swap supports =[handle-think-EXTINTO 12/nov/2026]= variants via =setParamsByID=, which enables
-thinking/reasoning mode on models that support it. In nanocoder, these appear
-as separate model names. They inherit the same context window as their base
-model — the =contextWindows= map explicitly sets both to the same value for
-clarity.
+- =autoCompact=: ligado em 70%, estratégia =llm=, modo =conservative=,
+  =notifyUser=.
+- =sessions=: autosave a cada 30 s, máx 100 sessões, 1000 mensagens,
+  retenção 30 dias.
+- =requestTimeout: -1= e =socketTimeout: -1= (sem timeout) nos dois providers,
+  pra aguentar prefill longo de modelo local.

@@ -1,69 +1,54 @@
 # Model Selection Guide
 
-### Active Listed Models (2026-05-31)
+> Atualizado 24/dez/2026. Fonte: `llama-swap/config.yaml` + `/v1/models`.
 
-|| Model | Engine | VRAM | Context | Features ||
--------|--------|------|---------|----------|--
-|| **afm-4.5b** | upstream (Hermes2Pro template) | ~3.1GB | 64K | `tools`, `parallel-tool-calls` ||
-|| **qwen3.5-4b** | Bee/TurboQuant | ~3GB | 64K-128K | `thinking`, `tools` ||
-| **qwen3.5-9b** | ik + hadamard | ~5GB | 64K-128K | `thinking`, `tools`, `parallel-tool-calls` |
-| **gemma4-e4b** | ik + hadamard | ~5GB | 64K-128K | `thinking`, `tools` |
-| **gemma4-e2b** | upstream | ~3GB | 32K-128K | `thinking`, `vision` |
-| **gemma4-26b-moe** | upstream | ~15.5GB offload | 64K-256K | `thinking`, `vision` |
-| **qwen3.6-35b-moe** | ik + hadamard | ~17.3GB offload | 64K-128K | `thinking`, `tools`, `parallel-tool-calls`, `mtp` |
-| **qwopus-coder-9b** | ik + hadamard | ~5.6GB | 64K-128K | `thinking`, `tools`, `parallel-tool-calls` |
-| **webworld-8b** | ik + hadamard | ~5.9GB | 4K-40K | world model, no tools |
-| **lfm2.5-1.2b** | upstream | ~1.4GB | 32K-128K | `tools` |
-| **lfm2.5-vl-450m** | upstream | ~0.5GB | 32K-128K | `vision` |
-| **ministral-3-3b** | upstream | ~2.4GB | 8K-128K | `tools` |
-| **minicpm-v-4.6** | upstream | ~3GB | 8K-128K | `vision`, `thinking` |
-| **littlelamb-0.3b-tc** | upstream | ~0.4GB | 32K-128K | `tools` |
-| **granite-4.0-h-1b** | upstream | ~1.5GB | 8K-128K | hybrid Mamba-2 |
+### Active Listed Models (14)
 
-### Disabled Models (unlisted, available via direct ID)
+| Model | Engine | VRAM | Context | Features |
+|-------|--------|------|---------|----------|
+| **qwen4-35b-a3b** | Strata (geometria q4_lite) | ~4,8-5,5 GB | 204800 | `thinking` (off/low/high/xhigh), `tools`, `vision` (CPU) |
+| **minicpm5-15b-a2.5b** | ik + `-n-cpu-moe 26` | ~4,7 GB @262K | 262144 | `thinking`, `tools` |
+| **minicpm5-1b** | llama.cpp upstream | ~1,6 GB | 131072 | `thinking`, `tools` |
+| **minicpm5-2b** | llama.cpp upstream (`--fit-target 900`) | ~4,9 GB @131K | 131072 | `thinking`, `tools` |
+| **mistral-5-nano-95b-a7b** | fork t-nemochonk (TernaryNet) | ~4,4 GB avulso | 204800 | `thinking` (low/high/max), `tools`, `vision` (mmproj CPU) |
+| **lfm3-1.7b** | llama.cpp upstream | ~4,1 GB @262K | 262144 | `thinking` (dual-mode), `tools` |
+| **lfm3-audio-2b** | llama.cpp upstream | ~3,9 GB @32K | 32768 | `tools`, áudio in/out |
+| **minicpm-ocr-1.0** | llama.cpp upstream (+ DSpark) | ~3,5 GB | 131072 | `vision` (OCR) |
+| **minicpm-ocr-jev** | llama.cpp upstream | CPU-only | 16384 | `vision` (OCR + decision) |
+| **d1-2b** | llama.cpp upstream | CPU-only | 8192 | decision (`/v1/systemone`) |
+| **julia-2** | runtime julia2 (PyTorch) | CPU-only | 32768 | decision (`/decide`) |
+| **embeddinggemma-2** | llama.cpp upstream | CPU-only | 8192 | embedding |
+| **parakeet-tdt-0.6b-v3** | llama.cpp upstream | CPU-only | — | ASR (áudio) |
+| **pingo-ptbr-edge** | llama.cpp upstream | CPU-only | — | TTS pt-BR |
 
-| Model | Why Disabled |
-|-------|-------------|
-| qwen3.5-4b-upstream | Replaced by Bee/TurboQuant variant |
-| qwen3.5-9b-upstream | Replaced by ik + hadamard variant |
-| qwen3.5-9b-bee | Bee/TurboQuant segfaults with UD-Q3_K_XL quant |
-| gemma4-e4b-bee | Bee was slower (36 vs 40 tok/s with ik) |
-| qwopus-coder-9b-bee | Bee variant for benchmarking |
-| qwopus-coder-9b-ik | ik backup (identical to active) |
-| qwopus-35b | Unlisted MoE variant |
-| smolllm3-3b | Unlisted testing |
+### Unlisted (sem pesos — NÃO usar)
+
+`raon-1-nano`, `s5-nano-heretic`, `nanbeige4.2-3b`, `glm-ocr`,
+`qwen38-flash-next-1m`, `whittle-45b` — todos aposentados com pesos
+deletados; epitáfio/restore no fragmento.
 
 ### Backend Summary
 
 | Backend | Use For | Key Flags |
 |---------|---------|-----------|
-| **ik_llama.cpp** | MoE models, most dense models | `--fit --fit-margin`, `-khad/-vhad`, `--defer-experts`, `--flash-attn auto`, `--jinja`, `--parallel-tool-calls` |
-| **cafe-llama.cpp** | Contexto longo (262K) e MoE que não cabe em RAM/VRAM | `--jinja` (template do GGUF), `-hmoe` (pinned RAM) ou `-ssd`, `-ctk/-ctv turbo4`, `--fit-target` |
-| **llama.cpp upstream** | Models incompatible with ik/cafe | `--fit on --fit-target`, `--no-mmproj` |
+| **llama.cpp upstream** | densos, VLMs, LFM3, MiniCPM5 1B/2B, Mistral 5 Nano, OCR/TTS/ASR | `--fit on --fit-target`, `--jinja`, `--reasoning off` |
+| **ik_llama.cpp** | MoE com KV/offload (`minicpm5-15b-a2.5b`) | `--fit --fit-margin`, `-khad/-vhad`, `--defer-experts`, `--flash-attn auto`, `--parallel-tool-calls` |
+| **Strata** | `qwen4-35b-a3b` (qwen4exp, q4_lite, sm_86) | config `strata-qwen4-35b-a3b-*.json`; PLE n-gram via `--ple-gguf`; template Sharp |
+| **cafe-llama.cpp** | experimentais que não cabem no ik | `-hmoe` (pinned RAM) / `-ssd`, `-ctk/-ctv turbo4`, `--fit-target` |
 
-### Backend notes — cafe-llama.cpp (fork quimmedes/Ark, adotado Set/2026)
+### Backend notes — cafe-llama.cpp (fork quimmedes/Ark)
 
-Substituiu o BeeLlama.cpp (removido). Usar quando o ik não dá conta:
-
-- **Contexto longo em MoE**: único backend que carrega `qwen35moe` @262K na 3050 6GB
-  (turbo4 KV; ik OOMa com q4_0 nesse ctx)
-- **MoE offload**: `-hmoe` = experts pinned em RAM (~12-14GB fixos, sem warmup) |
-  `-ssd` = experts streamados do NVMe por mmap (RSS baixo, mas warmup de 1-2 prompts
-  por domínio novo de conteúdo)
-- **Tradeoffs medidos**: prefill em prompt FRIO ~3.4x mais caro que o ik (82 vs 281 t/s
-  @15K tok) por causa do KV turbo reconstruído no kernel FA + ausência de
-  `--prefetch-experts`. Cache quente é equivalente.
-- **Não tem** (flags ik-only): `--parallel-tool-calls`, `--defer-experts`,
-  `--prefetch-experts`, `--k/v-cache-hadamard`, `--no-graph-reuse`, `--fit-margin`
-  (usar `--fit-target`)
-- **Nunca** `--pipeline-parallel` com ctx ≥131K (buffer DMA ~ctx → OOM)
-- **turbo KV em arch híbrida SWA** (laguna) CORROMPE — usar q4_0 lá
-- Detalhes completos: skill `llama-swap-fleet` → `references/cafe-llama-cpp-eval.md`
+- Usado nas lanes experimentais unlisted (`qwen38-flash-next-1m`, `whittle-45b`).
+- `-hmoe` = experts pinned em RAM; `-ssd` = experts streamados do NVMe por mmap.
+- Não tem (ik-only): `--parallel-tool-calls`, `--defer-experts`, `--prefetch-experts`,
+  `--k/v-cache-hadamard`, `--no-graph-reuse`, `--fit-margin` (usar `--fit-target`).
+- Nunca `--pipeline-parallel` com ctx >= 131K (buffer DMA ~ctx -> OOM).
+- turbo KV em arch híbrida SWA (laguna) CORROMPE — usar q4_0 lá.
+- Detalhes: skill `llama-swap-fleet` → `references/cafe-llama-cpp-eval.md`.
 
 ### Known Incompatibilities
 
 - **cafe + turbo em laguna (SWA híbrida)**: turbo2/3/4 corrompem a saída mesmo em ctx curto — usar q4_0.
 - **cafe + `--pipeline-parallel`**: buffer DMA cresce com o ctx (48GB @131K) — proibido em ctx longo.
-- **ik + `--no-mmproj`**: Flag doesn't exist. ik ignores mmproj files automatically.
-- **ik + Gemma 4**: Must use `--jinja` for custom chat templates.
-- **AFM-4.5B**: GGUF has empty `tool_use` chat_template. Must use `--chat-template-file` with Hermes 2 Pro template for tool calling. Without it, AFM runs in plain chat mode only.
+- **ik + `--no-mmproj`**: flag não existe; ik ignora mmproj automaticamente.
+- **ik + Gemma 4**: precisa `--jinja` para template custom (histórico — Gemma 4 fora da frota).

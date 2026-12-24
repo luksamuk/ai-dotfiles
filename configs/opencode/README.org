@@ -1,29 +1,56 @@
-#+TITLE: OpenCode configuration
+#+TITLE: OpenCode — config
 
-Some configuration for OpenCode.
+Config do [[https://opencode.ai][OpenCode CLI]] (agente de código TUI).
 
-- ~opencode.json~: Full OpenCode config — providers (Ollama Cloud, llama.cpp local),
-  agents (build, fix, plan, review, research, explore, debug), MCP servers, and plugins.
-- ~AGENTS.template.md~: Extra snippets for an eventual ~AGENTS.md~ file.
+** Arquivos
 
-* MCP Servers (~mcp.servers~)
+| Arquivo                     | Papel                                                                   |
+|-----------------------------+-------------------------------------------------------------------------|
+| =opencode.json=             | config principal (schema v2: =providers=, =agents=, =mcp=, =enabled_providers=) |
+| =plugins/auto-models.js=    | plugin que sincroniza o provider local (llama-swap) a partir do =/v1/models= |
+| =package.json=              | dependência do plugin (=@opencode/plugin ^2.0.12=)                       |
+| =tui.json=                  | tema da TUI                                                              |
+| =AGENTS.template.md=        | snippets para um =AGENTS.md= eventual                                   |
+| =opencode.v2.json=, =config.json= | legado/backup de formatos anteriores                               |
 
-- =searxng=: *remote* MCP no Sisyphus (=http://192.168.3.8:8899/mcp=), =oauth: false=,
-  auth =Authorization: Bearer {env:SEARXNG_MCP_TOKEN}=. Token exportado no ~.zshrc~
-  (NUNCA versionado). =opencode run= resolve ={env:VAR}= no processo cliente —
-  sessões lançadas de shell sem o export levam 401 no searxng.
-- =linear=: local via =npx mcp-remote= (OAuth próprio do OpenCode).
-- =rea=: local via =npx rea-agents@6.2.0= (Hopper).
+Destino: =~/.config/opencode/= (=opencode.json= e =plugins/=).
 
-Nota: =opencode mcp list= só lista servidores com OAuth; servers remotos com
-Bearer header aparecem "não configurados" mesmo conectados. Verificação real:
+** MCP (=mcp=)
+
+| Server   | Como                                                                                     |
+|----------+------------------------------------------------------------------------------------------|
+| =searxng= | *remoto* no Sisyphus (=http://192.168.3.8:8899/mcp=), =oauth: false=, header Bearer via ={env:VAR}=. Token no =~/.zshrc= (NUNCA versionado). Sessão aberta de shell sem o export → 401. |
+| =linear=  | =npx mcp-remote https://mcp.linear.app/mcp= (OAuth próprio do OpenCode)                  |
+| =rea=     | =npx rea-agents@6.2.0=                                                                  |
+
+Nota: =opencode mcp list= só lista servidores com OAuth; server remoto com
+Bearer header aparece "não configurado" mesmo conectado. Verificação real:
 =opencode run= chamando a tool (ex.: =searxng_web_search=).
 
-* Model Configuration Notes
+** Auto-models (plugin) — catálogo local dinâmico
 
-** Vision (~modalities~)
+- Lê o =/v1/models= dos providers configurados (default: =providers: ["local"]=)
+  e injeta os modelos no provider via =ctx.provider.transform=. O =baseURL= vem
+  do =opencode.json= (=providers.local.settings.baseURL= =
+  =http://127.0.0.1:12434/v1=).
+- Deriva capabilities do payload do llama-swap: =tools= (=function_calling= ou
+  =supported_parameters=), =input=/=output= (=architecture.input_modalities=),
+  =limit.context= (=context_window= / =meta.llamaswap.context= /
+  =context_length=), =limit.output= = 32K para ctx >= 128K, ctx/4 fora disso.
+- Variants de effort: =meta.llamaswap.reasoning.efforts= ou
+  =reasoning.supported_efforts= (novo) → =variants= com id = level e
+  =settings.reasoningEffort= = level; fallback legado =reasoningEfforts= map.
+- =exclude= default: ids não-chat (embedding, TTS, decision, FIM);
+  =include= sobrepõe o exclude; =timeoutMs= 3000.
+- Entrada manual existente no =opencode.json= ganha (o plugin só preenche campo
+  faltante); modelo novo entra no fim.
+- Debug: =/tmp/auto-models-debug.log=.
+- O dict =local= do =opencode.json= (19 ids de nov/2026) é legado — o plugin
+  injeta os ids vivos do =/v1/models= por cima.
 
-Models that natively support image input /must/ declare the =modalities= field:
+** Vision (=modalities=)
+
+Modelos que aceitam imagem declaram =modalities=:
 
 #+BEGIN_SRC json
 "model-name": {
@@ -34,32 +61,14 @@ Models that natively support image input /must/ declare the =modalities= field:
 }
 #+END_SRC
 
-Without =modalities=, OpenCode treats the model as text-only and silently drops
-any images pasted into the chat.
+Sem =modalities= o OpenCode trata o modelo como text-only e descarta a imagem.
+No provider dinâmico o plugin já deriva =input= do =input_modalities=; a
+entrada estática continua valendo para os modelos manuais.
 
-Cloud models with vision (=modalities= set):
-- =glm-5.1:cloud= — GLM 5.1
-- =minimax-m2.7:cloud= — MiniMax M2.7
-- =kimi-k2.6:cloud= — Kimi K2.6 (MoonViT)
-- =qwen3.5:cloud=, =qwen3.5:4b=, =qwen3.5:9b= — Qwen 3.5 (native multimodal)
-- =gemma4:31b-cloud= — Gemma 4 31B
-- =nemotron-3-nano:30b-cloud= — Nemotron 3 Nano Omni (vision + audio)
-- =lfm2.5-vl-450m= — LFM2.5-VL 450M (local, vision-only)
+=capabilities= é só para =["tools"]= — vision vai em =modalities=.
 
-Cloud models /without/ vision (text-only, no =modalities=):
-- =nemotron-3-super:cloud=
+** Thinking
 
-Local models are all text-only due to mmproj bugs on 6 GB VRAM
-(llama.cpp issues #21323, #21402).
-
-** Do NOT use =capabilities: ["vision"]=
-
-The =capabilities= field is only for =[ "tools" ]=. For vision, always use the
-=modalities= field. The old =capabilities: ["vision"]= was removed from the
-=lfm2.5-vl-450m= entry and replaced with =modalities=.
-
-** Thinking variants (=[handle-think-EXTINTO 12/nov/2026]=)
-
-llama-swap supports =[handle-think-EXTINTO 12/nov/2026]= variants via =setParamsByID=. In OpenCode config
-these appear as separate model keys (e.g. =qwen3.5-4b[handle-think-EXTINTO 12/nov/2026]=). They do /not/
-need separate =modalities= — they inherit from the base model's API behavior.
+Não existe mais variante de thinking: um id por modelo; o nível viaja pelo
+campo =reasoning_effort= (os =variants= do plugin apontam para o vocabulário
+que a lane declara no =/v1/models=).

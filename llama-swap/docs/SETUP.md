@@ -56,6 +56,10 @@ curl -LsSf https://hf.co/cli/install.sh | bash
 
 The models are stored in `~/.llama-models/`. Create the directory and download:
 
+> Nota (24/dez/2026): os exemplos abaixo são da era mai/2026 (modelos já
+> aposentados) — referência de sintaxe do `hf download`. A lista real de
+> downloads é o `download-models.sh` (`./download-models.sh <id>` | `all`).
+
 ```bash
 # Create models directory
 mkdir -p ~/.llama-models

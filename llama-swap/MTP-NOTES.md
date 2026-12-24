@@ -1,5 +1,8 @@
 # MTP (Multi-Token Prediction) Notes
 
+> Nota (24/dez/2026): documento histórico da era mai–jun/2026 — os modelos
+> citados (Qwen3.5/3.6, Gemma 4) saíram da frota. Ver `MODEL_CATALOG.md`.
+
 ## What is MTP?
 
 Multi-Token Prediction (MTP) is a speculative decoding technique where the model

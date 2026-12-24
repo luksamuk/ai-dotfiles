@@ -1,206 +1,147 @@
-* Pi Coding Agent — Configs
+#+TITLE: Pi Coding Agent — Configs
+#+LANGUAGE: pt-BR
 
-Configurações para o [[https://pi.dev/][Pi Coding Agent]], assistente de código AI via CLI.
-
-O Pi é um agente de codificação no terminal que suporta múltiplos providers (Ollama, llama.cpp/Serve, servers remotos), tool-calling, raciocínio (= [handle-think-EXTINTO 12/nov/2026] =) e compação de contexto. Repositório: [[https://github.com/badlogic/pi-mono][github.com/badlogic/pi-mono]].
+Configs do [[https://pi.dev][Pi Coding Agent]], agente de código em terminal.
+O Pi é produto separado do Hermes — não compartilha código.
 
 ** Arquivos
 
-| Arquivo              | Destino                        | Descrição                                  |
-|----------------------+--------------------------------+--------------------------------------------|
-| =models.json=        | =~/.pi/agent/models.json=      | Providers, modelos e compatibility flags   |
-| =settings.json=      | =~/.pi/agent/settings.json=    | Modelo padrão, compação, pacotes           |
-| =auth.json=          | =~/.pi/agent/auth.json=        | Credenciais — **NÃO commit**               |
-| =mcp.json=           | =~/.pi/agent/mcp.json=         | Servidores MCP (DuckDuckGo, SearXNG)       |
-| =extensions/latency= | =~/.pi/agent/extensions/=     | Extensão de medição de latência por modelo |
+| Arquivo                     | Destino                                   | Papel                                                               |
+|-----------------------------+-------------------------------------------+---------------------------------------------------------------------|
+| =models.json=               | =~/.pi/agent/models.json=                 | ={"providers":{}}= — catálogo estático vazio (ver Catálogo dinâmico) |
+| =settings.json=             | =~/.pi/agent/settings.json=               | default, thinking por modelo, compaction, packages, =llamaSettings= |
+| =mcp.json=                  | =~/.pi/agent/mcp.json=                    | servidores MCP (builtin =mcp=, shape =mcpServers=)                  |
+| =extensions/latency.ts=     | =~/.pi/agent/extensions/=                 | extensão local: tempo de tarefa por modelo (=/latency=)             |
+| =openai-compat/config.json= | =~/.config/pi-openai-compat/config.json=  | provider OpenAI-compat cacheado (ollama local → =compat-ollama-navi=) |
+| =auth.json=                 | —                                         | credenciais — NÃO versionar                                         |
 
 ** Sync
 
-Copiar do source of truth (ai-dotfiles) para o diretório runtime:
+#+BEGIN_SRC bash
+D=~/git/ai-dotfiles/configs/pi
+cp $D/settings.json    ~/.pi/agent/settings.json
+cp $D/mcp.json         ~/.pi/agent/mcp.json
+cp $D/models.json      ~/.pi/agent/models.json
+cp -r $D/extensions    ~/.pi/agent/extensions
+cp $D/openai-compat/config.json ~/.config/pi-openai-compat/config.json
+# auth.json NÃO é sincronizado (segredo)
+#+END_SRC
 
-#+begin_src bash
-# Configs principais
-cp ~/git/ai-dotfiles/configs/pi/models.json   ~/.pi/agent/models.json
-cp ~/git/ai-dotfiles/configs/pi/settings.json ~/.pi/agent/settings.json
-cp ~/git/ai-dotfiles/configs/pi/mcp.json     ~/.pi/agent/mcp.json
-
-# Extensão de latência (construir antes se necessário)
-cp -r ~/git/ai-dotfiles/configs/pi/extensions ~/.pi/agent/extensions
-
-# auth.json NÃO é sincronizado — contém secrets, gerenciar separadamente
-#+end_src
+Entrypoint real: =~/.pi/agent/bin/pi= (wrapper do instalador). O symlink
+=~/.local/bin/pi= aponta pro node do Hermes e está morto — não usar.
 
 ** Providers
 
-| Provider     | baseUrl                        | Porta  | Descrição                                  |
-|--------------+--------------------------------+--------+--------------------------------------------|
-| =ollama=     | =http://127.0.0.1:11434/v1=   |  11434 | Modelos cloud via Ollama                   |
-| =llama-swap= | =http://127.0.0.1:12434/v1=   |  12434 | Modelos locais via llama-swap/llama.cpp    |
-| =sisyphus=   | =http://192.168.3.8:8081/v1=  |   8081 | Modelos edge no servidor caseiro (Sisyphus)|
+| Provider                | Como                                                             | baseUrl                     |
+|-------------------------+------------------------------------------------------------------+-----------------------------|
+| =llama-swap= (dinâmico) | =pi-llama-cpp= lê o =/v1/models= ao vivo                         | =http://127.0.0.1:12434/v1= |
+| =compat-ollama-navi=    | =@billjr99/pi-openai-compat= (catálogo cacheado do ollama local) | =http://127.0.0.1:11434/v1= |
 
-Notas:
-- =ollama= usa =supportsDeveloperRole: false= e =supportsReasoningEffort: false= (API Ollama não suporta features OpenAI-specific)
-- =llama-swap= usa =thinkingFormat: "qwen-chat-template"= (requer =chat_template_kwargs.enable_thinking= no llama.cpp)
-- =sisyphus= não precisa de API key (=not-needed=)
+- O catálogo da frota é DINÂMICO: o =pi-llama-cpp= descobre os modelos no
+  =/v1/models= do llama-swap a cada sessão — modelo novo/retirado aparece ou
+  some sozinho, sem editar =models.json=.
+- =models.json= fica ={"providers":{}}= (providers estáticos locais
+  desativados na migração de 02/nov/2026). Só se usa entrada estática quando a
+  lane precisa de =contextWindow=/=samplingParams= canônicos que o dinâmico
+  não carrega.
+- =llamaSettings.servers= (em =settings.json=) liga o dinâmico:
+  =[{url: http://127.0.0.1:12434, id: llama-swap, name: Frota Navi}]=.
+  O =id= precisa ser =llama-swap= pros =defaultProvider=/=defaultModel=
+  casarem. =autoloadOnMessage= e =reactToModelSelect= true (spawn por demanda
+  via swap).
+- =builtin:llama.cpp= desligada (=extensions=: ="-builtin:llama.cpp"=) — sem
+  provider Hugging Face.
+- =compat-ollama-navi= (prefixo =compat-=): modelos =:cloud= do daemon ollama
+  local; =apiKey= dummy é obrigatório (o Pi rejeita provider sem chave).
 
-** Modelos Cloud (Ollama) — 14 modelos
+** Catálogo dinâmico (frota)
 
-| Model ID                      | Nome                          | Contexto | Visão |
-|-------------------------------+-------------------------------+----------+-------|
-| =deepseek-v4-flash:0731-cloud=      | DeepSeek V4 Flash          |      1M  | não   |
-| =deepseek-v4-pro:cloud=        | DeepSeek V4 Pro            |      1M  | não   |
-| =gemma4:31b-cloud=             | Gemma 4 31B                |    262K  | sim   |
-| =glm-5.1:cloud=                | GLM 5.1                    |    202K  | não   |
-| =kimi-k2.6:cloud=              | Kimi K2.6                  |    262K  | sim   |
+- Aparece no picker todo id que o =/v1/models= do swap devolver (fonte:
+  =llama-swap/config.yaml=). Lanes =unlisted= (pesos deletados) não entram.
+- =contextWindow= vem do =context_length= do payload.
+- Vision: =pi-llama-cpp= lê =architecture.input_modalities= do =/v1/models=.
+  Faltando =image= lá, o Pi omite a imagem antes de enviar (a recusa não é do
+  modelo). Conserto é no fragmento da frota (=capabilities.in=), nunca no Pi.
+- Thinking: o Pi 1.10 nativizou =modelThinkingLevels= (chave =provider/id=,
+  valor =off|minimal|low|medium|high|xhigh|max=). Precedência: =:level=/
+  =--thinking= > per-model > =defaultThinkingLevel=. O plugin antigo
+  =pi-effort= foi desinstalado (14/dez/2026) — perdeu =/effort=, =/fast= e
+  Ctrl+Shift+E.
+- Lanes com escada de effort no fio declaram
+  =metadata.reasoning_effort_levels= no fragmento (o pi-llama-cpp >= 0.26 lê
+  isso em =meta.llamaswap=). Sem isso o mapa cai em identidade off..max.
 
-| =minimax-m2.7:cloud=           | MiniMax M2.7 1M            |      1M  | não   |
-| =minimax-m3:cloud=             | MiniMax M3                 |    524K  | sim   |
-| =nemotron-3-super:cloud=       | Nemotron 3 Super           |    262K  | não   |
-| =nemotron-3-nano:30b-cloud=    | Nemotron 3 Nano 30B 1M     |      1M  | não   |
-| =qwen3.5:cloud=                | Qwen 3.5 397B              |    262K  | sim   |
+** settings.json (campos atuais)
 
-** Modelos Locais (llama-swap) — 17 modelos base + 9 variantes [handle-think-EXTINTO 12/nov/2026]
-Todos os modelos do fleet estão disponíveis no Pi (exceção: modelo de embedding excluído).
-Modelos com raciocínio têm variante =[handle-think-EXTINTO 12/nov/2026]= que ativa modo de thinking.
+| Campo                   | Valor                                                                                     |
+|-------------------------+-------------------------------------------------------------------------------------------|
+| =defaultModel=          | =qwen4-35b-a3b=                                                                           |
+| =defaultProvider=       | =llama-swap=                                                                              |
+| =defaultThinkingLevel=  | =medium=                                                                                  |
+| =compaction=            | =enabled: true, reserveTokens: 16384, keepRecentTokens: 20000=                            |
+| =packages=              | =npm:pi-acp=, =npm:pi-llama-cpp=, =npm:@billjr99/pi-openai-compat=                        |
+| =extensions=            | =["-builtin:llama.cpp"]=                                                                  |
+| =modelThinkingLevels=   | =llama-swap/qwen4-35b-a3b: xhigh=, =llama-swap/lfm3-1.7b: off=, =compat-ollama-navi/kimi-k3.1-pro:cloud: max= |
+| =llamaSettings=         | =servers= (acima), =reactToModelSelect: true=, =autoloadOnMessage: true=, =sortBy: asc=   |
+| =httpIdleTimeoutMs=     | =0=                                                                                       |
 
-| Model ID | Nome | Contexto | Input | [handle-think-EXTINTO 12/nov/2026] |
-|--------------------------------+-------------------------------+----------+----------------+--------|
-| (aposentado antes)  | Ternary Bonsai 9B | 128K | text +image |   -    |
-| (aposentado antes)   | Ternary Bonsai 9B (fast) | 64K | text +image |   -    |
-| =flint-40b-a2b= | Flint 40B A2.5B (café) | 128K | text |   -    |
-| =lfm2.5-24b-a2b= | LFM 2.5 24B A2B | 128K | text |   -    |
-| =lfm2.5-24b-a2b-fast= | LFM 2.5 24B A2B (fast) | 128K | text |   -    |
-| =lfm2.5-vl-3b= | LFM2.5-VL 3B | 32K | text +image |   -    |
-| =lfm3-1.7b= | LFM3 1.7B | 256K | text |   -    |
-| =lfm3-1.7b[handle-think-EXTINTO 12/nov/2026]= | LFM3 1.7B (Thinking) (Thinking) | 256K | text |  sim  |
-| =nemotron-bolt-e4b= | Nemotron 3.5 Bolt E4B | 48K | text |   -    |
-| =nemotron-bolt-e4b[handle-think-EXTINTO 12/nov/2026]= | Nemotron 3.5 Bolt E4B (Thinking) | 48K | text |  sim  |
-| =ornith-1.5-35b-heretic= | Ornith 1.5 35B Heretic | 195K | text +image |   -    |
-| =ornith-1.5-35b-heretic[handle-think-EXTINTO 12/nov/2026]= | Ornith 1.5 35B Heretic (Thinking) | 195K | text +image |  sim  |
-| =ornith-1.5-35b-heretic-fast= | Ornith 1.5 35B Heretic Fast | 128K | text +image |   -    |
-| =ornith-1.5-35b-heretic-fast[handle-think-EXTINTO 12/nov/2026]= | Ornith 1.5 35B Heretic Fast (Thinking) | 128K | text +image |  sim  |
-| =qwen2.5-coder-1.5b-pollard= | Qwen2.5 Coder 1.5B Pollard | 32K | text |   -    |
-| =qwen3.6-35b-a3b-heretic= | Qwen 3.6 35B Heretic | 128K | text +image |   -    |
-| =qwen3.6-35b-a3b-heretic[handle-think-EXTINTO 12/nov/2026]= | Qwen 3.6 35B Heretic (Thinking) | 128K | text +image |  sim  |
-| =qwen3.6-35b-a3b-heretic-fast= | Qwen 3.6 35B Heretic Fast | 100K | text +image |   -    |
-| =qwen3.6-35b-a3b-heretic-fast[handle-think-EXTINTO 12/nov/2026]= | Qwen 3.6 35B Heretic Fast (Thinking) | 100K | text +image |  sim  |
-| =spark-x2.6-4b= | Spark X2.6 4B | 128K | text |   -    |
-| =spark-x2.6-4b[handle-think-EXTINTO 12/nov/2026]= | Spark X2.6 4B (Thinking) | 128K | text |  sim  |
-| =translategemma-4b= | TranslateGemma 4B | 128K | text |   -    |
-| =twil-lm3-pro= | TwIL-LM3-Pro | 128K | text |   -    |
-| =twil-lm3-pro[handle-think-EXTINTO 12/nov/2026]= | TwIL-LM3-Pro (Thinking) | 128K | text |  sim  |
+** MCP
 
-** Modelos Edge (Sisyphus) — 3 modelos
+=pi mcp list= valida sem subir sessão. Default da casa (14/dez/2026): só
+=searxng= ativo no global; o resto com =enabled: false=.
 
-| Model ID        | Nome              | Contexto | Preço |
-|-----------------+-------------------+----------+-------|
-| =qwen3-1.7b=    | Qwen3 1.7B 📶    |     16K  | grátis |
-| =qwen3-0.6b=    | Qwen3 0.6B 📶    |     16K  | grátis |
-| =gemma3-1b=     | Gemma 3 1B 📶    |      8K  | grátis |
+| Server                                     | Transport | Como                                                                     |
+|--------------------------------------------+-----------+--------------------------------------------------------------------------|
+| =searxng=                                  | stdio     | =npx -y mcp-searxng=, =SEARXNG_URL=http://192.168.3.8:8888= (rota raw do Sisyphus, sem token) |
+| =blender=                                  | stdio     | =uvx mcp-for-blender= (Blender addon local localhost:9876), disabled, exposure direct |
+| =craft=                                    | stdio     | meta-MCP do ArtCraft, disabled                                           |
+| =*-live= (word/effect/vector/photo/deck/grid/film/fig/mail) | stdio | CLIs flatpak dos apps abertos (portas 7866-7874), disabled |
 
-Servidor caseiro em =192.168.3.8:8081=. Modelos pequenos para testes rápidos.
+- Builtin =mcp= lê =~/.pi/agent/mcp.json= (shape standard =mcpServers=). O
+  adapter antigo (=mcp-adapter.json=) está em desuso.
+- O override de projeto =~/.pi/mcp.json= (forçava craft ON e furava o disable
+  global) foi removido — se reaparecer, =pi mcp list= mostra connected apesar
+  do global disabled.
+- GOTCHA: id flatpak do mailcraft é =io.github.billsecond.mailcraft=.
 
-** Configuração MCP
+** Extensões
 
-Servidores MCP configurados em =mcp.json=:
+- Pacotes npm (=~/.pi/agent/npm/package.json=): =pi-acp=, =pi-llama-cpp=,
+  =@billjr99/pi-openai-compat=.
+- Extensões locais: =~/.pi/agent/extensions/*.ts= carregam sozinhas (um nível)
+  e não aparecem no =pi list= — =latency.ts= mede o tempo de tarefa por modelo.
+- Atualizar extensão: =pi update --extension npm:<nome>=.
 
-*** DuckDuckGo
+** Skills
 
-#+begin_src json
-{
-  "duckduckgo": {
-    "command": "uvx",
-    "args": ["duckduckgo-mcp-server"],
-    "lifecycle": "lazy",
-    "idleTimeout": 10,
-    "directTools": true
-  }
-}
-#+end_src
-
-- Usa =uvx duckduckgo-mcp-server= (instala via =pip install uvx=)
-- =lifecycle: lazy= — sobe só quando necessário
-- =idleTimeout: 10= — desliga após 10 min sem uso
-- =directTools: true= — ferramentas disponíveis diretamente no Pi
-
-*** SearXNG
-
-#+begin_src json
-{
-  "searxng": {
-    "command": "npx",
-    "args": ["-y", "mcp-searxng"],
-    "env": { "SEARXNG_URL": "http://192.168.3.8:8888" },
-    "lifecycle": "lazy",
-    "idleTimeout": 10
-  }
-}
-#+end_src
-
-- Usa =npx -y mcp-searxng= (executa sem instalação global)
-- Aponta para instância SearXNG em =http://192.168.3.8:8888=
-- =lifecycle: lazy= e =idleTimeout: 10=
-
-** Compação de Contexto
-
-Configuração recomendada em =settings.json= para modelos locais:
-
-#+begin_src json
-{
-  "compaction": {
-    "enabled": true,
-    "reserveTokens": 16384,
-    "keepRecentTokens": 20000
-  }
-}
-#+end_src
-
-- =reserveTokens: 16384= — reserva espaço suficiente para respostas longas (+ raciocínio em modelos =[handle-think-EXTINTO 12/nov/2026]=)
-- =keepRecentTokens: 20000= — mantém as mensagens mais recentes intactas durante compação
-- Modelo padrão atual: =ornith-1.5-35b[handle-think-EXTINTO 12/nov/2026]= (provider =llama-swap=)
+O Pi lê catálogos =SKILL.md= sob =~/.agents/skills= (symlink pro Hermes:
+=~/.agents/skills/<nome> -> ~/.hermes/skills/<cat>/<nome>=). Frontmatter é YAML
+parseado de verdade — =description:= com dois-pontos precisa de aspas.
 
 ** Uso
 
-#+begin_src bash
-# Usar modelo cloud
-pi --model glm-5.1:cloud
+#+BEGIN_SRC bash
+pi                                  # TUI, default qwen4-35b-a3b (llama-swap)
+pi --list-models                    # catálogo completo (dinâmico + cloud)
+pi --print --no-tools "responda: OK"
+pi --thinking high                  # nível de esforço da sessão
+pi --model qwen4-35b-a3b
+pi --model llama-swap/lfm3-1.7b
+#+END_SRC
 
-# Usar modelo local (provider padrão já é llama-swap)
-pi --model ornith-1.5-35b
+** Pitfalls
 
-# Usar modelo local com raciocínio
-pi --model "ornith-1.5-35b[handle-think-EXTINTO 12/nov/2026]"
-
-# Usar modelo local multimodal (visão + áudio)
-pi --model glm-ocr
-
-# Usar modelo edge no Sisyphus
-pi --provider sisyphus --model qwen3-1.7b
-
-# Listar todos os modelos disponíveis
-pi --list-models
-#+end_src
-
-** Armadilhas (Pitfalls)
-
-1. *O campo é =baseUrl=, não =baseURL=*. O Pi usa camelCase (=baseUrl=) diferente do padrão OpenAI (=baseURL=). Se usar =baseURL=, o provider não funciona.
-
-2. *=models= deve ser um array*. Cada provider precisa de ="models": [...]= com objetos contendo pelo menos ="id"=, ="name"=, ="reasoning"=, ="contextWindow"= e ="maxTokens"=. String avulsa não funciona.
-
-3. *=PATH= deve incluir =~/.hermes/node/bin=. O Pi instala o runtime Node.js em =~/.hermes/node/bin=. Se o =$PATH= não incluir esse diretório, extensões e servidores MCP via =npx= falham silenciosamente.
-
-4. *Compatibilidade de tool-calling*. Modelos locais pequenos (< 7B) podem não suportar tool-calling corretamente. O Pi tenta adaptar, mas alguns modelos especializados podem ser exceções.
-
-5. *Não instalar via AUR*. O pacote =pi-coding-agent= no AUR está frequentemente desatualizado e pode quebrar configs. Instalar sempre via =npm= ou =pnpm= global.
-
-6. *=auth.json= contém secrets* — **NUNCA** commitar no git. Manter fora do repositório.
-
-7. *=llama-swap= é o nome do provider* (não =local= nem =llama.cpp=). Deve bater com a chave em =models.json=.
-
-8. *=thinkingFormat: "qwen-chat-template"=* no provider =llama-swap= é obrigatório para modelos =[handle-think-EXTINTO 12/nov/2026]=. O llama.cpp requer =chat_template_kwargs.enable_thinking= no chat template.
-
-9. *=supportsDeveloperRole: false= e =supportsReasoningEffort: false=* no provider =ollama= são necessários porque a API Ollama não implementa essas features do spec OpenAI.
-
-10. *Modelos com vision/audio*. O campo =input= suporta ="text"= e ="image"= (envio de imagem via =@caminho/arquivo.png= ou clipboard). O Pi **não suporta ="audio"= no schema** — mesmo que o modelo tenha capacidade de áudio, use apenas ="text", ="image"=.
-
-11. *Pi recarrega =models.json= automaticamente* ao abrir o seletor de modelos (= /model = no TUI) — não é necessário reiniciar.
+1. O campo é =baseUrl= (camelCase), não =baseURL= — em entrada estática de
+   =models.json= ou no =config.json= do pi-openai-compat.
+2. =models= é um array (entrada estática).
+3. =supportsReasoningEffort: false= no compat SUPRIME o =reasoning_effort= do
+   payload — o effort deixa de viajar no fio e o template cai no default dele.
+4. O provider do fleet chama-se =llama-swap= (mesmo id do =llamaSettings.servers=).
+5. =auth.json= contém segredo — nunca commitar.
+6. O schema do Pi não aceita =input: ["audio"]= (modelo de áudio: usar text).
+7. =pi --print= fica silencioso até o fim do turn — não re-spawnar por achar
+   que morreu.
+8. =pi --continue= retoma a sessão com o modelo DELA (não o default).
+9. O schema do bash não tem =timeout= default — comando bloqueante prende o
+   turno; ver =bench-manual-runbook= → =templates/bash-timeout-1800.ts=.
+10. O catálogo do /v1/models é relido a cada sessão nova; =/model= relê.

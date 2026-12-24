@@ -15,6 +15,10 @@ MoE (Mixture of Experts) models on CPU+GPU hybrid setups:
 
 **Benchmark results on RTX 3050 6GB (hybrid CPU+GPU):**
 
+> Nota (24/dez/2026): números históricos da era mai–jun/2026 (os modelos citados
+> foram aposentados). Na frota atual o ik roda `minicpm5-15b-a2.5b`, o Strata
+> roda `qwen4-35b-a3b` e o upstream cobre o resto.
+
 | Model | Type | Backend | Prompt tok/s | Decode tok/s | Notes |
 |-------|------|---------|-------------|-------------|-------|
 | Qwen3.6 35B MoE | MoE (APEX I-Compact) | ik_llama.cpp + MTP | **91.2** | **40.4** | +41% prompt vs upstream, MTP enabled |
@@ -39,19 +43,16 @@ MoE (Mixture of Experts) models on CPU+GPU hybrid setups:
 | APEX I-Compact GGUF | ✅ Works | ✅ Works |
 | Unsloth `_XL` GGUF | ✅ Works | ❌ Known incompatibility |
 
-### MoE Models Using ik_llama.cpp
+### Modelos usando ik_llama.cpp (frota atual)
 
-The following models in `config.yaml` are configured to use ik_llama.cpp:
+- `minicpm5-15b-a2.5b` — MiniCPM5 15B-A2.5B MoE (2.5B ativos), `-n-cpu-moe 26`
+  (piso do A/B), 262K ctx.
 
-- `gemma4-26b-moe` — Gemma 4 26B MoE (128 experts, 4B active)
-- `qwen3.6-35b-moe` — Qwen3.6 35B MoE (256 experts, 3B active)
-- `qwen3.6-35b-qwopus` — Qwopus 3.6 35B (same arch, Qwopus SFT)
+O resto usa upstream, exceto `qwen4-35b-a3b` (engine Strata) e os
+experimentais unlisted (cafe-llama.cpp).
 
-All other models use the upstream llama.cpp binary.
-
-> **Note:** Gemma 4 26B MoE was tested with ik_llama.cpp but its `--fit` algorithm
-> cannot fit the model on 6GB VRAM (requires 9.9GB even after offloading all MoE tensors),
-> so it uses the upstream binary. This may change in future ik releases.
+> **Nota histórica:** Gemma 4 26B MoE era testado com ik mas o `--fit` dele não
+> cabia na 6GB — usava upstream. Modelo aposentado.
 
 ### ik_llama.cpp Flags for MoE Models
 

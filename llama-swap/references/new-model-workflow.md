@@ -39,7 +39,7 @@ Before downloading, verify tool calling capability:
 - **If both missing** → model **cannot do tool calling** on llama-swap. Mark `tools: false` in fragment.
 - **Test early**: if `finish_reason: "stop"` (not `"tool_calls"`) and content is garbled → tool calling is broken. Don't waste time on multiple templates.
 - **Parallel tool calls**: Check if model supports calling multiple tools in one response. Test with 4+ tool calls. If only 1 call per response, add `--parallel-tool-calls` (ik-only) and re-test.
-- **Always-thinking models**: If the model ALWAYS generates reasoning (no `enable_thinking` toggle, e.g. Nanbeige4.1, gpt-oss-20b), deploy without `[handle-think-EXTINTO 12/nov/2026]` variant. Add `--n-predict 32768` (or higher) so reasoning tokens don't consume output budget.
+- **Always-thinking models** (ex.: Nanbeige 4.2): o handle é único. Regra pós-12/nov/2026: thinking é default da frota e **não existe variante de thinking** (um id por modelo). Add `--n-predict 32768` (or higher) so reasoning tokens don't consume output budget.
 
 ### 3. Download
 
@@ -194,7 +194,7 @@ If the model has `tools: true` and `thinking: true` and tolerates agentic use:
 - **Pi Coding Agent**: Add to `~/git/ai-dotfiles/configs/pi/` config
 - **Crush**: Add to `~/git/ai-dotfiles/configs/crush/crush.json`
 - **Other agents**: Check `~/git/ai-dotfiles/configs/` for available agents
-- **[handle-think-EXTINTO 12/nov/2026] variants**: When deploying a `[handle-think-EXTINTO 12/nov/2026]` variant with a custom display name, prefix the name with 🧠 emoji
+- **Thinking**: não existe variante de thinking (pós 12/nov/2026) — o nível viaja por `reasoning_effort`/`reasoningEfforts`
 
 ## 7b. Modelos de pesos PRODUZIDOS LOCALMENTE (surgery/hand-built)
 
@@ -225,10 +225,9 @@ git commit -m "llama-swap: add <model-name>"
 
 ## Naming Convention
 
-- **Model IDs**: Use `name-parameters` format (e.g., `qwen3.5-4b`, `gemma4-e4b`)
-- **MoE models**: Include active parameters: `qwen3.6-35b-a3b` (not `qwen3.6-35b-moe`)
-- **[handle-think-EXTINTO 12/nov/2026] variants**: Deploy as separate entries with `[handle-think-EXTINTO 12/nov/2026]` suffix (e.g., `qwen3.5-4b[handle-think-EXTINTO 12/nov/2026]`)
-- **Always-thinking models**: Deploy WITHOUT `[handle-think-EXTINTO 12/nov/2026]` variant — the base model is already always-thinking
+- **Model IDs**: Use `name-parameters` format (e.g., `minicpm5-1b`, `minicpm5-15b-a2.5b`)
+- **MoE models**: Include active parameters: `qwen4-35b-a3b` (not `qwen4-35b-moe`)
+- **Thinking**: um id por modelo — não existe variante de thinking (pós 12/nov/2026)
 
 ## Fragment System
 

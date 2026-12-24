@@ -41,7 +41,7 @@ systemctl --user restart llama-swap
 llama-swap-cli list
 
 # Chat with a model
-llama-swap-cli testchat qwen3.5-4b
+llama-swap-cli testchat qwen4-35b-a3b
 
 # Rebuild config after editing fragments
 cd ~/git/ai-dotfiles/llama-swap
@@ -79,13 +79,22 @@ instead of the template embedded in their GGUF metadata.
 
 | Template | Models | Description |
 |----------|--------|-------------|
-| `qwen-fixed-chat-template.jinja` | qwen3.5-4b, qwen3.5-4b-abliterated, qwen3.5-9b, qwen3.6-35b-a3b | Fixed Jinja chat template for Qwen 3.5 & 3.6 — fixes agentic loop stalling, KV cache invalidation, minijinja compatibility, and tool calling errors |
-| `lfm2.5-chat-template.jinja` | lfm2.5-2.6b | LFM2.5 chat template for empty-template GGUFs |
-| `laguna-chat-template.jinja` | (disabled) | Laguna XS chat template |
+| `nanbeige-chat-template.jinja` | nanbeige4.2-3b (unlisted) | template do card (looped 3B; `tool_call_format` xml) |
+| `nemochonk-nano-95b.jinja` | mistral-5-nano-95b-a7b | template do card Mistral 5 Nano (reasoning_effort low/high/max; default high) |
 
-### Qwen Fixed Chat Template
+Os demais `.jinja` em `templates/` são de modelos aposentados (histórico):
+`qwen-fixed-chat-template.jinja`, `lfm2.5-chat-template.jinja`,
+`laguna-chat-template.jinja`, `k2-horizon-chat-template.jinja`,
+`minicpm-v-4.7-chat-template.jinja`, `granite-4.2-chat-template.jinja`,
+`athenas-chatml.jinja`, `gpt2-chat-template.jinja`, `sharp_chat_template.jinja`,
+`afm-4.5b-tool_use.jinja`.
 
-The `qwen-fixed-chat-template.jinja` file is sourced from
+### Qwen Fixed Chat Template (histórico)
+
+O `qwen-fixed-chat-template.jinja` foi usado pelos Qwen 3.5/3.6 da frota de
+mai–nov/2026 (hoje aposentados). Segue no repo como referência.
+
+The file is sourced from
 [froggeric/Qwen-Fixed-Chat-Templates](https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates)
 (v21.3, Apache-2.0 license).
 

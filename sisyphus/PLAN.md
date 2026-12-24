@@ -1,5 +1,8 @@
 # Sisyphus (RPi4 8GB) — Restructuring Plan
 
+> Nota (24/dez/2026): plano de ago/2026 — documento histórico; o estado atual
+> do Sisyphus pode estar defasado.
+
 ## Current State (Aug 2026)
 
 ### Hardware

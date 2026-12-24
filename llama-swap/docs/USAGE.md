@@ -27,7 +27,7 @@ curl http://127.0.0.1:12434/v1/models
 curl http://127.0.0.1:12434/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen3.5-4b",
+    "model": "qwen4-35b-a3b",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
 ```
@@ -77,7 +77,7 @@ curl http://127.0.0.1:12434/v1/models
 curl http://127.0.0.1:12434/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "qwen3.5-4b",
+    "model": "qwen4-35b-a3b",
     "messages": [{"role": "user", "content": "Hello!"}]
   }'
 ```
@@ -100,7 +100,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="qwen3.5-4b",
+    model="qwen4-35b-a3b",
     messages=[{"role": "user", "content": "Hello!"}]
 )
 print(response.choices[0].message.content)

@@ -21,11 +21,12 @@ Pesos de modelo (GGUF, safetensors, checkpoints) **não** são versionados: são
 
 #+BEGIN_SRC
 ai-dotfiles/
-├── configs/                    # Configurações por ferramenta (18 harnesses/serviços)
+├── configs/                    # Configurações por ferramenta (19 harnesses/serviços)
+├── dsh/                        # DeepSeek Harness — espelho de ~/.dsh (3 profiles)
 ├── h3/                         # MiniMax H3 (vídeo com áudio) — wrapper + catálogo + seletor
 ├── wan2gp-patches/             # Backup da camada de patches locais do Wan2GP
 ├── diffuse/                    # Geração de imagens locais
-├── music3/                     # MiniMax Music 3 — geração de música
+├── musica/                     # musica — gerador de música local (audio.cpp)
 ├── magenta-rt/                 # Magenta RealTime 2 — geração de música (JAX)
 ├── parakeet-stt/               # STT local (parakeet.cpp)
 ├── llama-swap/                 # Frota de modelos GGUF (config fragmentada + assembler)
@@ -133,16 +134,27 @@ Cada subdiretório de =configs/= é uma fonte de verdade (/source of truth/) par
 
 - **Ferramenta**: [[https://pi.agent][Pi Coding Agent]] — agente de IA para programação, com suporte a MCP e extensões.
 - **Diretório**: =configs/pi/=
-- **Arquivos**: =settings.json= (config principal), =mcp.json= (MCP servers — DuckDuckGo e SearXNG), =models.json= (providers e modelos), =extensions/latency.ts=.
-- **Destino**: =~/.pi/agent/=
+- **Arquivos**: =settings.json= (=defaultModel=/=defaultProvider=, =llamaSettings=, =modelThinkingLevels=, compaction, packages), =mcp.json= (MCP — só =searxng= ativo por default), =models.json= (={"providers":{}}=; catálogo dinâmico), =extensions/latency.ts=, =openai-compat/config.json=.
+- **Destino**: =~/.pi/agent/= (e =~/.config/pi-openai-compat/config.json=)
 - **Sync**:
   #+BEGIN_SRC bash
-  cp ~/git/ai-dotfiles/configs/pi/settings.json ~/.pi/agent/settings.json
-  cp ~/git/ai-dotfiles/configs/pi/mcp.json ~/.pi/agent/mcp.json
-  cp ~/git/ai-dotfiles/configs/pi/models.json ~/.pi/agent/models.json
+  D=~/git/ai-dotfiles/configs/pi
+  cp $D/settings.json ~/.pi/agent/settings.json
+  cp $D/mcp.json ~/.pi/agent/mcp.json
+  cp $D/models.json ~/.pi/agent/models.json
+  cp -r $D/extensions ~/.pi/agent/extensions
+  cp $D/openai-compat/config.json ~/.config/pi-openai-compat/config.json
   #+END_SRC
 
-- **Nota**: O arquivo =auth.json= (chaves de API) está no =.gitignore= e **não** é versionado.
+- **Nota**: o catálogo da frota é DINÂMICO (=pi-llama-cpp= lê o =/v1/models= do llama-swap; nada de editar modelo em JSON). O =auth.json= está no =.gitignore= e não é versionado. Detalhes em =configs/pi/README.org=.
+
+** dsh — DeepSeek Harness
+
+- **Ferramenta**: DeepSeek Harness — harness de agentes (Cordis, tudo é plugin) com profiles =tui=, =headless= e =web=.
+- **Diretório**: =dsh/=
+- **Arquivos**: =profiles/{tui,headless,web}/cordis.patch.yml= (catálogo do llama-swap + ollama cloud, default, efforts), =profiles/*/package.json= (pins), =env.example=, =plugins/dsh-attachment-local-jpeg=.
+- **Destino**: =~/.dsh/= (=DSH_HOME=); node isolado em =~/.local/opt/node-dsh= (nunca o node do Hermes).
+- **Sync**: =cp= dos patches/package.json por profile — topologia, restore e o que não é backupado em =dsh/README.md=.
 
 ** vscode — VSCode Language Model Providers
 
@@ -211,20 +223,13 @@ O wrapper =claude-local= não existe mais em =~/.local/bin=.
 
 ** Modelos por Harness (resumo)
 
-| Harness     | Regra local                      | Cloud | Obs                                     |
-|-------------+----------------------------------+-------+-----------------------------------------|
-| Pi          | Todos os handles do fleet        | 14    | Exceção: libera tudo                    |
-| Crush       | Tools-only (base + [handle-think-EXTINTO 12/nov/2026])       | 15    | Sem modelos sem tool-calling            |
-| Codex       | Tools-only (perfis TOML)         | 15    | Local limitado (Responses API)          |
-| Droid       | Tools-only (base + [handle-think-EXTINTO 12/nov/2026])       | 15    | =noImageSupport= booleano               |
-| OpenCode    | Tools-only (base + [handle-think-EXTINTO 12/nov/2026])       | 15    | =modalities= + =capabilities= schema    |
-| Goose       | dynamic_models + lista explícita | 15+   | Providers declarativos JSON (SEM llama_swap — canonical registry bug) |
-
-Notas:
-- A frota expõe **27 handles** em =http://127.0.0.1:12434= (base e =[handle-think-EXTINTO 12/nov/2026]=). O número muda quando modelos entram/saem — a fonte é =llama-swap/config.yaml=, não esta tabela.
-- Modelos *always thinking* (GPT-OSS 20B) NÃO têm variante =[handle-think-EXTINTO 12/nov/2026]=
-- =qwen3.6-35b-a3b= (llama-swap) é o modelo local com vision (=input: [text, image]=). Nenhum modelo local ativo suporta áudio.
-- O Codex local é limitado: llama-swap não suporta Responses API, usar =--oss --local-provider=ollama= como workaround
+- **Pi**: catálogo DINÂMICO — =pi-llama-cpp= lê o =/v1/models= do llama-swap a cada sessão (todos os ids listados; exceção da curadoria: libera tudo, inclusive purpose-specific). Ver =configs/pi/README.org=.
+- **dsh**: catálogo ESTÁTICO curado nos 3 profiles (8 ids chat-capazes). Ver =dsh/README.md=.
+- **Demais harnesses** (Crush, Codex, Droid, OpenCode, VSCode, Nanocoder, Copilot CLI, Zed): só modelos com =tools: true=. omp é cloud-only (via proxy do ollama local).
+- A fonte do que existe é o =/v1/models= / =llama-swap/config.yaml= (14 ids listados hoje; o número muda quando modelo entra ou sai).
+- Não existe mais variante de thinking: thinking é default da frota e há um id por modelo.
+- Vision local mora em =architecture.input_modalities= do =/v1/models= (lanes com mmproj). Áudio local: =lfm3-audio-2b=.
+- O Codex local é limitado: llama-swap não implementa Responses API — usar =--oss --local-provider=ollama= como workaround.
 
 * h3 — MiniMax H3 (vídeo com áudio)
 
@@ -305,15 +310,15 @@ Pipeline próprio de geração de imagem rodando na RTX 3050 6GB. Load-and-unloa
 
 Ver documentação completa em =diffuse/README.md=.
 
-* music3 — MiniMax Music 3
+* musica — gerador de música local
 
-Geração de música local com MiniMax Music 3 via diffusers.
+Gerador de música local agnóstico de modelo (audio.cpp), irmão do =diffuse= e do =h3=.
 
-- **Diretório**: =music3/=
-- **CLI**: =music3/music3= (wrapper)
-- **Arquivos**: =generate.py=, =encoders_progress_patch.py=
+- **Diretório**: =musica/=
+- **CLI**: =musica/musica= (wrapper; symlink em =~/.local/bin/musica=)
+- **Uso**: =musica list= (inventário de famílias) · =musica --modelo ace --letra-file ... --dur 30=
 
-Ver documentação completa em =music3/README.md=.
+Ver documentação completa em =musica/README.md=.
 
 * magenta-rt — Magenta RealTime 2
 

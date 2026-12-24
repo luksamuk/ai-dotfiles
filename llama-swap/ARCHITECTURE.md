@@ -19,30 +19,34 @@ llama-swap/
 ├── config.yaml               # ⚡ GENERATED — do not edit directly!
 ├── build-config.py           # Assembler script
 ├── models/
-│   ├── gemma4-26b-moe.yaml   # Active models
-│   ├── gemma4-e4b.yaml
-│   ├── gemma4-e2b.yaml
-│   ├── lfm2.5-1.2b.yaml
-│   ├── qwen3.5-4b.yaml
-│   ├── qwen3.6-35b-moe.yaml
-│   ├── _disabled/             # Disabled models (each has unlisted: true)
-│   │   ├── gpt-oss-20b.yaml
-│   │   ├── lfm2-24b.yaml
-│   │   ├── lfm2.5-1.2b-think.yaml
-│   │   ├── lfm2.5-1.2b-vllm.yaml
-│   │   ├── lfm2.5-sgl.yaml
-│   │   ├── lfm2.5-vl-450m.yaml
-│   │   ├── qwopus-35b.yaml
-│   │   ├── qwen3.5-0.8b.yaml
-│   │   ├── qwen3.5-0.8b-vllm.yaml
-│   │   └── qwen3.5-9b.yaml
-│   └── _removed/              # Dead code (commented-out models, reference only)
-│       └── ds-r1-distill-14b-32b.yaml
+│   ├── qwen4-35b-a3b.yaml    # Active models (14 listados)
+│   ├── minicpm5-15b-a2.5b.yaml
+│   ├── minicpm5-1b.yaml
+│   ├── minicpm5-2b.yaml
+│   ├── mistral-5-nano-95b-a7b.yaml
+│   ├── lfm3-1.7b.yaml
+│   ├── lfm3-audio-2b.yaml
+│   ├── minicpm-ocr-1.0.yaml
+│   ├── minicpm-ocr-jev.yaml
+│   ├── d1-2b.yaml
+│   ├── julia-2.yaml
+│   ├── embeddinggemma-2.yaml
+│   ├── parakeet-tdt-0.6b-v3.yaml
+│   ├── pingo-ptbr-edge.yaml
+│   ├── _disabled/             # Fora da frota (unlisted/sem uso) — cada um com unlisted: true
+│   │   ├── bonsai-2.5-27b.yaml
+│   │   └── ...
+│   ├── _retired/              # Aposentados com honras (epitáfio + restore)
+│   │   ├── spark-x2.6-4b.yaml
+│   │   └── ...
+│   └── _removed/              # Dead code (reference only, not built)
+│       └── ...
 ├── download-models.sh
 ├── llama-swap-cli
 ├── run.sh
 ├── llama-swap.service.template
 ├── MTP-NOTES.md
+├── MODEL_CATALOG.md
 ├── README.md
 └── ARCHITECTURE.md            # ← You are here
 ```
@@ -109,15 +113,14 @@ Each model fragment is a YAML file containing a single model definition with its
 
 ```yaml
   # -------------------------------------------
-  # QWEN3.5-4B - MULTIMODAL (VISION + TEXT)
-  # Cabe inteiro na VRAM com mmproj
+  # MINICPM5-1B - dense 1B on-device (Q8_0)
   # -------------------------------------------
-  "qwen3.5-4b":
-    name: "Qwen3.5 4B"
-    description: "Multimodal reasoning and agentic chat with 201-language support"
+  "minicpm5-1b":
+    name: "MiniCPM5 1B"
+    description: "Dense 1B Transformer built for on-device deployment..."
     cmd: |
       ${llama_server} --port ${PORT}
-      --model ${models_dir}/Qwen3.5-4B-UD-Q3_K_XL.gguf
+      --model ${models_dir}/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf
       ...
 ```
 

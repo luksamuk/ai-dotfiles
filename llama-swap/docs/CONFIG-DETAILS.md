@@ -39,9 +39,10 @@ With ~5GB free VRAM (after desktop environment):
 
 | Model | Strategy |
 |-------|----------|
-| Qwen3.5-4B | Fits entirely in VRAM - fastest inference |
-| Qwen3.5-9B | Requires partial offload - `--fit` handles automatically |
-| Gemma-4-E4B | Requires partial offload - `--fit` handles automatically |
+| `minicpm5-1b` | Fits entirely in VRAM (~1.6 GB) — fastest |
+| `minicpm5-15b-a2.5b` | MoE com experts em RAM — `-n-cpu-moe 26` (A/B) |
+| `qwen4-35b-a3b` | engine Strata; PLE file-backed (~41 GB no HD), visão na CPU |
+| `mistral-5-nano-95b-a7b` | TernaryNet 24,65 GB — experts em RAM, só 3,65 GB na GPU |
 
 The `--fit` flag will:
 1. Detect available VRAM
