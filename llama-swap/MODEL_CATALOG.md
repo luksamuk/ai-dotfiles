@@ -43,6 +43,7 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 | `minicpm5-1b` | MiniCPM5 1B (Q8_0) | llama.cpp | 131072 | sim | sim | não | Q8_0 (1,15 GB) | ~1,6 GB |
 | `minicpm5-2b` | MiniCPM5 2B (Q8_0) | llama.cpp | 131072 | sim | sim | não | Q8_0 (2,68 GB) | ~4,9 GB @131K (85%) |
 | `mistral-5-nano-95b-a7b` | Mistral 5 Nano 95B-A7B (TernaryNet) | llama.cpp | 204800 | sim | sim (`low/high/max`) | sim (mmproj CPU) | TernaryNet 2,07 bpw (24,65 GB) | ~3,65 GB + KV (4,4 GB avulso) |
+| `mistral-5-nano-95b-a7b-gsq-rco` | Mistral 5 Nano 95B-A7B (GSQ-RCO, Strata) | strata ncx | 204800 | sim | sim (`low/high/max`) | não | GSQ-RCO IQ2_XXS (26,2 GiB) | ~5,25 GB (85,6%) + RAM 18 pin + 1,8 pageable |
 | `lfm3-1.7b` | LFM3 1.7B (Q6_K_S) | llama.cpp | 262144 | sim | sim (dual-mode) | não | Q6_K_S (1,4 GB) | ~4,1 GB @262K |
 | `lfm3-audio-2b` | LFM3 Audio 2B (Q6_K) | llama.cpp | 32768 | sim | não | não (áudio in/out) | Q6_K (1,43 GB) + mmproj F16 | ~3,9 GB @32K | 
 | `minicpm-ocr-1.0` | MiniCPM-OCR 1.0 (Q8_0 + DSpark) | llama.cpp | 131072 | não | não | sim | Q8_0 (0,81 GB) + mmproj F16 | ~3,5 GB |

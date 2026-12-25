@@ -1,0 +1,92 @@
+# -----------------------------------------------------------
+# MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS no engine Strata (ncx) — lane nova 24/dez/2026
+# 2o deploy do NemoChonk/Mistral 5 Nano (o 1o e a lane ternaria mistral-5-nano-95b-a7b, fork TernaryNet
+# do llama.cpp). Este e o caminho Strata: pesos GSQ-RCO do ISTA-DASLab lidos pelo runtime ncx.
+# Pesos (~/.llama-models/nemochonk-gsq-rco/):
+#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf  26,2 GiB  sha b989bc6f...
+#   mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf       1,7 GiB   sha fb2f2b7b...
+#   mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf         3,3 GiB   sha 4942af97...   (nao usado: dtype 39 nao abre no ncx)
+#   NemoChonk-Nano-95B-A7B-DMTP5.strata                   1,0 GiB   sha af6e0322...   (carrega mas spec fica OFF)
+#   tekken.json + tokdir/ (tokenizer extraido; chat_template.jinja = o minimo do tekken, com [THINK] e tools)
+#   prompts.json (sanity). Fonte ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF + strata-engine (DMTP5).
+# Engine: Strata v0.2.42, checkout ~/git/strata, build-nemochonk, ALVO ncx (o runtime que le GSQ-RCO/IQ).
+#   ATENCAO: o alvo strata-nemochonk (engine do PR) REJEITA dtype 16/GSQ-RCO ("unsupported GGUF dtype 16").
+# Shape na 3050 6GB (24/dez, medido):
+#   --vram-gib 5.1 (via user_args; --vram-reserve-mib 256): plano 4,72 de 5,10 GiB -> ctx 0,78 + trunk 2,07
+#   + state 0,03 + scratch 0,41 + experts ~1,45; POOL ~500 slots de 1,92 MiB; KV q4_0 elastico (kv_max 0,83 GiB
+#   @204800; cresce roubando slots do pool: a 64K mapeou 0,28 GiB, pool 515->225 no fill).
+#   nvidia-smi: 5250/6144 MiB = 85,6% no boot; pico 5,57 GiB durante o fill de 200K.
+#   RAM (o inimigo): 28 MoE x 512 = 22,54 GiB de experts. --ram-gib 18 (pin) + NCX_PAGEABLE_RAM_GIB=1.8
+#   (pageable = malloc swappable) + 1,7 GiB de embeddings na RAM -> sistema ~82% (25,5/31 GiB, avail ~5,5).
+#   Ladder 24/dez (bench gen96, 2 reps): pin 20 puro = 19,5 t/s | pin18+pageable1,8 = 24,3 | pin21 = 24,8 (91,8% RAM).
+#   --vram-gib/--ram-gib SO sobrevivem em "user_args": memory_args() apaga de "args" o que nao estiver em
+#   mine=user_args.capture(cfg). NCX_PAGEABLE_RAM_GIB=0 desliga o tier (default auto encheria a RAM de volta).
+# Medido: prefill 288-339 t/s (4K: 339; 64K: 312; fill 204800: 287,8 em 711,6 s); decode 29-33 t/s a 4K,
+#   26-29 t/s a 64K-200K de profundidade (hit 0,30-0,40; SSD reads 0); load 14-22 s; VRAM estavel.
+#   speculative decode OFF: hit mass ~21-26% < limiar de 40%; --dmtp5 carrega 0,36 GiB e nao drafta -> NAO usar.
+#   --cpu-experts N = threads CPU (a flag --cpu-threads NAO existe no ncx); 20 threads (auto=10).
+#   --lookup nao existe no ncx. KV: q4_0 fixo por decreto do dono (q8_0 = 1,22 GiB/max; bf16 nao caberia).
+# Testado 24/dez (serve avulso): chat PT-BR ok; reasoning em reasoning_content; TOOLS ok (get_weather
+#   -> finish tool_calls, args {city: Paris}). Visao: ncx exigiria Vision.strata (nao baixado) -> sem visao.
+# Rollback: a lane ternaria mistral-5-nano-95b-a7b continua no fleet (este deploy e aditivo).
+# Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b-gsq-rco.json (copia em strata-configs/).
+# -----------------------------------------------------------
+mistral-5-nano-95b-a7b-gsq-rco:
+  name: Mistral 5 Nano 95B-A7B GSQ-RCO (Strata)
+  aliases:
+  - nemochonk-gsq-rco
+  description: "Mistral 5 Nano 95B-A7B (NemoChonk) — GSQ-RCO IQ2_XXS (ISTA) no engine Strata ncx: 95,2B/6,7B ativos, 200K ctx, KV q4_0 elastico, experts 18 GiB pinados + 1,8 GiB pageable na RAM, pool ~500 slots na VRAM; tools ok; sem visao."
+  health_check_timeout: 900
+  capabilities:
+    context: 204800
+    in:
+    - text
+    out:
+    - text
+    reranker: false
+    tools: true
+    reasoning: true
+    reasoning_efforts:
+    - low
+    - high
+    - max
+  filters:
+    stripParams: temperature, top_p
+  cmd: '${strata_py} ${strata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${strata_dir}/strata-mistral-5-nano-95b-a7b-gsq-rco.json
+
+    --tokenizer ${models_dir}/nemochonk-gsq-rco/tokdir
+
+    --port ${PORT}
+
+    '
+  ttl: 0
+  metadata:
+    architecture: mistral-large5
+    context: 204800
+    context_length: 204800
+    embedding_length: 3072
+    engine: "Strata 0.2.42 ncx (build-nemochonk, CUDA sm_86, 24/dez)"
+    kv_cache: q4_0
+    native_context: 1048576
+    parameters: 95200000000
+    active: 6700000000
+    quantization: GSQ-RCO-IQ2_XXS
+    size: "~29,5 GB em disco (GGUF IQ2_XXS 26,2 GiB + mmproj 1,7 + mtp 3,3 + DMTP5 1,0; tokdir 11 MB) — RAM 18 pin + 1,8 pageable; VRAM ~5,25 GB (85,6%)"
+    source: "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (IQ2_XXS b989bc6f...; mmproj Q8_0 fb2f2b7b...; mtp MXFP4 4942af97...); DMTP5 de strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata (af6e0322...); tokdir do tekken.json (TernaryNet)"
+    spec_decode: "off (hit mass ~21-26% < 40%; DMTP5 nao drafta sem >=40% dos experts na VRAM)"
+    vram_usage: "~5,25 GB no boot (85,6% do card); pico 5,57 GiB no fill de 200K"
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: false
+      embedding: false
+      audio: false
+      image: false
+  tags:
+  - think
+  - tools
