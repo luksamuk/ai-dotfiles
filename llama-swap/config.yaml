@@ -1515,9 +1515,11 @@ models:
 #   + state 0,03 + scratch 0,41 + experts ~1,23; POOL ~375 slots de 1,92 MiB; KV q4_0 elastico (kv_max 0,83 GiB
 #   @204800; cresce roubando slots do pool: a 64K mapeou 0,28 GiB, pool 515->225 no fill).
 #   nvidia-smi: ~5172/6144 MiB (84,2%) no boot; com vram-gib 5.1 era 5250 (85%)/pico 5,57 no fill de 200K; em 4.9 o pico fica ~5,37.
-#   RAM (o inimigo): 28 MoE x 512 = 22,54 GiB de experts. --ram-gib 18 (pin) + NCX_PAGEABLE_RAM_GIB=1.8
-#   (pageable = malloc swappable) + 1,7 GiB de embeddings na RAM -> sistema ~80-82% (24,9-25,5/31 GiB).
-#   Ladder 24/dez (bench gen96, 2 reps): pin 20 puro = 19,5 t/s | pin18+pageable1,8 = 24,3 | pin21 = 24,8 (91,8% RAM).
+#   RAM (o inimigo): 28 MoE x 512 = 22,54 GiB de experts. --ram-gib 18 (pin) + embeddings 1,6 GiB na RAM
+#   + NCX_PAGEABLE_RAM_GIB=0 (24/dez noite, decisao pos-teste: com pageable 1,8 o total residente ia a 91,5%
+#   (28,4/31 GiB); sem pageable ~78-83% (24,3-25,9). pageable = malloc swappable, mas nao cabia no alvo de 82%).
+#   Ladder 24/dez (bench gen96, 2 reps): pin 20 puro = 19,5 t/s | pin18+pageable1,8 = 24,3 | pin21 = 24,8 (91,8% RAM);
+#   pin18 p0 (vram 4.9, live): 16,9 frio; 23 t/s a 169K de profundidade.
 #   --vram-gib/--ram-gib SO sobrevivem em "user_args": memory_args() apaga de "args" o que nao estiver em
 #   mine=user_args.capture(cfg). NCX_PAGEABLE_RAM_GIB=0 desliga o tier (default auto encheria a RAM de volta).
 # Medido: prefill 288-339 t/s (4K: 339; 64K: 312; fill 204800: 287,8 em 711,6 s); decode 29-33 t/s a 4K,
@@ -1536,7 +1538,7 @@ models:
     aliases:
       - nemochonk-nano-95b-a7b
       - nemochonk-nano-95b
-    description: "Mistral 5 Nano 95B-A7B (NemoChonk) — GSQ-RCO IQ2_XXS (ISTA) no engine Strata ncx: 95,2B/6,7B ativos, 200K ctx, KV q4_0 elastico, experts 18 GiB pinados + 1,8 GiB pageable na RAM, pool ~500 slots na VRAM; tools ok; sem visao."
+    description: "Mistral 5 Nano 95B-A7B (NemoChonk) — GSQ-RCO IQ2_XXS (ISTA) no engine Strata ncx: 95,2B/6,7B ativos, 200K ctx, KV q4_0 elastico, experts 18 GiB pinados na RAM, pool ~375 slots na VRAM; tools ok; sem visao."
     health_check_timeout: 900
     capabilities:
       context: 204800
@@ -1576,10 +1578,10 @@ models:
       parameters: 95200000000
       active: 6700000000
       quantization: GSQ-RCO-IQ2_XXS
-      size: "~29,5 GB em disco (GGUF IQ2_XXS 26,2 GiB + mmproj 1,7 + mtp 3,3 + DMTP5 1,0; tokdir 11 MB) — RAM 18 pin + 1,8 pageable; VRAM ~5,25 GB (85,6%)"
+      size: "~29,5 GB em disco (GGUF IQ2_XXS 26,2 GiB + mmproj 1,7 + mtp 3,3 + DMTP5 1,0; tokdir 11 MB) — RAM 18 GiB pin (sistema ~78-83%); VRAM 5,17 GB (84,2%) no boot, 5,57 GiB (92,8%) no fundo do 200K"
       source: "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (IQ2_XXS b989bc6f...; mmproj Q8_0 fb2f2b7b...; mtp MXFP4 4942af97...); DMTP5 de strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata (af6e0322...); tokdir do tekken.json (TernaryNet)"
       spec_decode: "off (hit mass ~21-26% < 40%; DMTP5 nao drafta sem >=40% dos experts na VRAM)"
-      vram_usage: "~5,25-5,38 GB no boot (~86-87% do card); pico 5,57 GiB no fill de 200K"
+      vram_usage: "~5,17 GB (84,2%) no boot com --vram-gib 4.9; pico 5,57 GiB (92,8%) no fundo do 200K (KV elastico, nao respeita o vram-gib)"
       features:
         completion: true
         tools: true
