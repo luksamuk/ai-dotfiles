@@ -18,5 +18,5 @@ Rollback = copiar de volta pro caminho vivo e reiniciar a lane.
 - strata-mistral-5-nano-95b-a7b.json — 24/dez/2026: lane mistral-5-nano-95b-a7b (NemoChonk/Mistral 5 Nano GSQ-RCO IQ2_XXS no engine Strata ncx; herda id/aliases da lane ternaria, aposentada em _retired/).
   Pesos em ~/.llama-models/nemochonk-gsq-rco/ (ISTA GGUF IQ2_XXS 26,2 GiB + tokdir; DMTP5 de strata-engine).
   Binario ncx do checkout ~/git/strata (build-nemochonk, v0.2.42). --ctx 204800, --kv q4_0, --cpu-experts 20,
-  --vram-reserve-mib 256 em args; user_args = --vram-gib 5.1 --ram-gib 18; env NCX_PAGEABLE_RAM_GIB=1.8.
+  --vram-reserve-mib 256 em args; user_args = --vram-gib 4.9 --ram-gib 18 (24/dez noite: baixado de 5.1 -> 4.9 p/ aliviar VRAM; plano 4.53 de 4.90, pool 375, nvidia 84.2% no boot); env NCX_PAGEABLE_RAM_GIB=1.8.
   Copia viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (o fragment aponta pra la).

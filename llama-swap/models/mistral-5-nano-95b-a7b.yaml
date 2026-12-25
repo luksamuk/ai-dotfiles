@@ -12,10 +12,11 @@
 # Engine: Strata v0.2.42, checkout ~/git/strata, build-nemochonk, ALVO ncx (o runtime que le GSQ-RCO/IQ).
 #   ATENCAO: o alvo strata-nemochonk (engine do PR) REJEITA dtype 16/GSQ-RCO ("unsupported GGUF dtype 16").
 # Shape na 3050 6GB (24/dez, medido):
-#   --vram-gib 5.1 (via user_args; --vram-reserve-mib 256): plano 4,72 de 5,10 GiB -> ctx 0,78 + trunk 2,07
-#   + state 0,03 + scratch 0,41 + experts ~1,43; POOL ~500 slots de 1,92 MiB; KV q4_0 elastico (kv_max 0,83 GiB
+#   --vram-gib 4.9 (via user_args, 24/dez noite; era 5.1 — o dono viu 93% de VRAM em contexto fundo), --vram-reserve-mib 256:
+#   plano 4,53 de 4,90 GiB -> ctx 0,78 + trunk 2,07
+#   + state 0,03 + scratch 0,41 + experts ~1,23; POOL ~375 slots de 1,92 MiB; KV q4_0 elastico (kv_max 0,83 GiB
 #   @204800; cresce roubando slots do pool: a 64K mapeou 0,28 GiB, pool 515->225 no fill).
-#   nvidia-smi: ~5250-5376/6144 MiB (~86-87%) no boot; pico 5,57 GiB durante o fill de 200K.
+#   nvidia-smi: ~5172/6144 MiB (84,2%) no boot; com vram-gib 5.1 era 5250 (85%)/pico 5,57 no fill de 200K; em 4.9 o pico fica ~5,37.
 #   RAM (o inimigo): 28 MoE x 512 = 22,54 GiB de experts. --ram-gib 18 (pin) + NCX_PAGEABLE_RAM_GIB=1.8
 #   (pageable = malloc swappable) + 1,7 GiB de embeddings na RAM -> sistema ~80-82% (24,9-25,5/31 GiB).
 #   Ladder 24/dez (bench gen96, 2 reps): pin 20 puro = 19,5 t/s | pin18+pageable1,8 = 24,3 | pin21 = 24,8 (91,8% RAM).
