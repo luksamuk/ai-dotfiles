@@ -80,7 +80,7 @@ instead of the template embedded in their GGUF metadata.
 | Template | Models | Description |
 |----------|--------|-------------|
 | `nanbeige-chat-template.jinja` | nanbeige4.2-3b (unlisted) | template do card (looped 3B; `tool_call_format` xml) |
-| `nemochonk-nano-95b.jinja` | mistral-5-nano-95b-a7b | template do card Mistral 5 Nano (reasoning_effort low/high/max; default high) |
+| `nemochonk-nano-95b.jinja` | lane ternaria aposentada 24/dez (histórico) | template do card Mistral 5 Nano (reasoning_effort low/high/max; default high) |
 
 Os demais `.jinja` em `templates/` são de modelos aposentados (histórico):
 `qwen-fixed-chat-template.jinja`, `lfm2.5-chat-template.jinja`,

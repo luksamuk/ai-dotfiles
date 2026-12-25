@@ -1,0 +1,136 @@
+# ==========================================================
+# APOSENTADA 24/dez/2026 (dono, "vamos aposentar a Lane anterior") — substituida
+# pela same-id/same-aliases lane Strata: models/mistral-5-nano-95b-a7b.yaml
+# (Mistral 5 Nano 95B-A7B, GSQ-RCO IQ2_XXS no engine Strata ncx). A lane nova
+# herdou o id mistral-5-nano-95b-a7b + aliases nemochonk-nano-95b-a7b/-95b.
+# Esta ternaria (TernaryNet fork, GGUF 24,65 GB 2,07 bpw, experts 21 GB em RAM)
+# rodou 23-24/dez: decode ~11-15 t/s, prefill ~139 (84 @100K+), 200K ctx q4_0.
+# Pesos seguem no SSD (~/.llama-models/nemochonk-nano-95b/) e no HD externo
+# (models/llama-models/nemochonk-nano-95b/). RESTAURAR: git mv deste arquivo
+# de volta p/ models/ (sem colidir com a lane nova: renomear esta para outro
+# id) + build-config; pesos ja no lugar.
+# ==========================================================
+# -----------------------------------------------------------
+# NEMOCHONK-NANO-95B-A7B-PREVIEW — TernaryNet ternary GGUF (fork do llama.cpp)
+# Mistral 5 Nano (NemoChonk 95B-A7B Preview) ternarizado pela TernaryNet:
+# 95,2B total / 6,7B ativos, 1M ctx nativo, 52 blocos (40 linear attn + 12 sparse),
+# 36 blocos MoE (512 experts, 10/token). GGUF UNICO 24,65 GB = 2,07 bpw:
+# T3_2 (ternary 87,3% dos pesos), U9_2 (9 niveis, 8,8%), U27_1 (27 niveis, 3,1%),
+# Q6_K embed/head, router F32.
+# EXIGE o fork TernaryNet/llama.cpp tag t-nemochonk-v1.0-ce0c72e (tipos T3_2,
+# T3_4, U9_2, U27_1) — llama.cpp stock NAO carrega. Build local 23/dez (CUDA
+# sm_86): ~/git/ternarynet-llama.cpp. Peso em ~/.llama-models/nemochonk-nano-95b/
+# (sha256 c9cc5a5d... == SHA256SUMS do repo HF).
+# Shape no 6GB: -ngl 999 + -ot "ffn_.*_exps=CPU" (experts 21,0 GB na RAM,
+# 3,65 GB denso/atencao na GPU) + -c 32768 (o card recomenda isso p/ experts-em-RAM).
+# TEXTO APENAS por enquanto (sem vision encoder nem camada draft/MTP no GGUF).
+# Smoke 23/dez (servidor avulso, prompt 441 tok, reasoning low): load 14 s;
+# prefill ~30 t/s (441 tok em 14,75 s); decode 9,1 t/s frio / 15,0 t/s warm
+# (200 tok). Sampling do card: temp 1.0, top-p 1.0, top-k 0, min-p 0.
+# Template: o do GGUF e minimo (sem tools); a lane usa o template CANONICO da
+# comunidade jackjusko/NemoChonk-Nano-95B-Chat-Template (mistral-common v15,
+# 18 KB: tools [AVAILABLE_TOOLS]/[TOOL_CALLS], [THINK], response_format,
+# reasoning_effort) em templates/nemochonk-nano-95b.jinja. Com
+# --reasoning-format deepseek o [THINK] vai para reasoning_content (testado).
+# Tools testado 23/dez: get_weather -> tool_calls {city: Paris} OK.
+# Reasoning effort: [MODEL_SETTINGS] reasoning_effort (default high; low/high/max).
+# KV/ctx (23/dez): so 8 dos 40 blocos tem KV (hybrid linear attention; ~10 KB/token f16).
+# Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
+# igual nos tres (~15 t/s, prefill ~190-200 t/s).
+# 23/dez (dono): 262144 com KV q4_0. SEM mmproj cabia com ub 512 (5592 MiB, pp 180). Com mmproj
+# ligado o boot OOMou em 'compute pp buffers' -> -ub 256 -b 512: VRAM 5627, pp 138. -ub 128 pp 48
+# (ruim); -nkvo 5231 MiB mas decode 11,3. 23/dez noite (dono: 'VRAM suou'): BAIXOU para 204800
+# com ub default (512): VRAM 5110-5176 MiB (folga ~1 GiB), prefill 139 t/s, decode 14,6-15 t/s.
+# Vision (23/dez): mmproj ggml-org Q8_0 (1,83 GB) do NemoChonk Nano; --no-mmproj-offload
+# (encoder fica na RAM da CPU, ~1,8-2,5 GiB; VRAM nao muda) + --image-max-tokens 256.
+# Licenca Mistral 5 Ecosystem Open-Weight (derivado).
+# -----------------------------------------------------------
+# 24/dez/2026 (dono): nome real e' Mistral 5 Nano 95B-A7B (NemoChonk = apelido da comunidade);
+# id/alias renomeado para mistral-5-nano-95b-a7b; 'nemochonk-nano-95b-a7b' e o id antigo ficam como aliases.
+mistral-5-nano-95b-a7b:
+  name: Mistral 5 Nano 95B-A7B
+  aliases:
+  - nemochonk-nano-95b-a7b
+  - nemochonk-nano-95b
+  description: "Mistral 5 Nano 95B-A7B (NemoChonk) — variante ternária (TernaryNet) — 95,2B/6,7B ativos, GGUF 24,65 GB, 2,07 bpw, experts na RAM; visão via mmproj Q8_0; 200K ctx; sem draft/MTP."
+  cmd: '${tn_llama_server} --port ${PORT}
+
+    --model ${models_dir}/nemochonk-nano-95b/T-NemoChonk-Nano-95B-A7B-Preview.gguf
+
+    --jinja
+
+    --chat-template-file ${templates_dir}/nemochonk-nano-95b.jinja
+
+    --reasoning-format deepseek
+
+    --mmproj ${models_dir}/nemochonk-nano-95b/mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+
+    --no-mmproj-offload
+
+    --image-max-tokens 256
+
+    --parallel 1
+
+    --ctx-size 204800
+
+    --cache-type-k q4_0
+
+    --cache-type-v q4_0
+
+    -ngl 999
+
+    -ot "ffn_.*_exps=CPU"
+
+    --threads 14
+
+    --temp 1.0
+
+    --top-p 1.0
+
+    --top-k 0
+
+    --min-p 0.005
+
+    --metrics
+
+    '
+  filters:
+    stripParams: temperature, top_p, top_k, min_p
+  ttl: 0
+  health_check_timeout: 900
+  capabilities:
+    context: 204800
+    in:
+    - text
+    - image
+    out:
+    - text
+    tools: true
+    reranker: false
+    reasoning: true
+    reasoning_efforts:
+    - low
+    - high
+    - max
+  metadata:
+    size: "24.65 GB (GGUF unico, 2,07 bpw)"
+    context: "200K (KV q4_0; GGUF declara 1M nativo)"
+    kv_cache: "q4_0/q4_0"
+    architecture: "mistral-large5"
+    embedding_length: 3072
+    mmproj: "mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf (ggml-org, 1,83 GB) — --no-mmproj-offload, --image-max-tokens 256"
+    vram_usage: "~3,65 GB pesos + KV (medido: 4,4 GB com servidor avulso)"
+    source: "TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF (sha256 c9cc5a5d...; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
+    parameters: 95200000000
+    active: 6700000000
+    context_length: 204800
+    native_context: 1048576
+    quantization: TernaryNet-2.07bpw
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: true
+      embedding: false
+      audio: false
+      image: false

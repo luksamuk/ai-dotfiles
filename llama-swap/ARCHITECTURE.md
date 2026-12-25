@@ -23,8 +23,7 @@ llama-swap/
 │   ├── minicpm5-15b-a2.5b.yaml
 │   ├── minicpm5-1b.yaml
 │   ├── minicpm5-2b.yaml
-│   ├── mistral-5-nano-95b-a7b.yaml
-│   ├── mistral-5-nano-95b-a7b-gsq-rco.yaml   # GSQ-RCO/Strata (24/dez)
+│   ├── mistral-5-nano-95b-a7b.yaml   # Strata ncx GSQ-RCO (24/dez; substitui a ternaria)
 │   ├── lfm3-1.7b.yaml
 │   ├── lfm3-audio-2b.yaml
 │   ├── minicpm-ocr-1.0.yaml
