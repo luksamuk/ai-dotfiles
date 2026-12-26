@@ -1496,32 +1496,99 @@ models:
       embedding_length: 2048
       quantization: Q8_0
       note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
+# ==========================================================
+# REATIVADA 26/dez/2026 (dono): volta como lane mistral-5-nano-95b-a7b depois de a
+# GSQ-RCO IQ2_XXS (Strata ncx) nao passar no teste de agente (pagoda) e de o APEX
+# I-Mini (cafe, 7 t/s) e o Strata Compact (trunk 4,33 GiB, nao cabe na 3050 6GB)
+# serem inviaveis. Pesos restaurados do HD: ~/.llama-models/nemochonk-nano-95b/.
+# ==========================================================
 # -----------------------------------------------------------
-# MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS abliterated (onemunanoyo) no Strata ncx — lane 26/dez/2026
-# NemoChonk/Mistral 5 Nano: 95,2B totais / 6,7B ativos; herdou id + aliases da lane ternaria (aposentada 24/dez).
-# Pesos (~/.llama-models/nemochonk-gsq-rco/):
-#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS-Abliterated.gguf  26,21 GiB  sha 6b308625...
-#     onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (ISTA skeleton; 34 tensores densos editados)
-#   NemoChonk-Nano-95B-A7B-Vision.strata  1,62 GiB  sha 61441ddc...  (encoder de visao; CPU)
-#   NemoChonk-Nano-95B-A7B-DMTP5.strata   1,0 GiB   sha af6e0322...  (nao usado: spec OFF na 6GB)
-#   tekken.json + tokdir/ (tokenizer) + prompts.json
-#   Os pesos ISTA originais (nao-abliterated) foram apagados do SSD 26/dez.
-# Engine: Strata v0.2.44 ncx (engine 0.1.96), build em ~/git/strata/build-nemochonk.
-#   exe = build-nemochonk/strata-nemochonk-ncx (symlink -> ncx): o serve reconhece engine NemoChonk pelo prefixo
-#   do basename; com o binario "ncx" puro a imagem morre em HTTP 400 "sem vision encoder".
-# Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (copia em strata-configs/).
-#   --ctx 204800 --kv q4_0 --cpu-experts 20 --vram-reserve-mib 256; user_args --vram-gib 4.9 --ram-gib 18;
-#   NCX_PAGEABLE_RAM_GIB=0; nemochonk_vision=Vision.strata, nemochonk_vision_device=cpu.
-# Medido (3050 6GB, 24-26/dez): prefill 288-339 t/s; decode 29-33 t/s @4K (26-29 ate 200K de profundidade);
-#   VRAM 5,17 GB (84,2%) no boot, pico ~5,6 GiB (~92%) no fundo do 200K; RAM 83,5% frio (avail 5,13);
-#   vision CPU: +1,75 GiB RAM, zero VRAM (pico ~92% com imagem). Tools ok; visao e2e ok 26/dez.
+# NEMOCHONK-NANO-95B-A7B-PREVIEW — TernaryNet ternary GGUF (fork do llama.cpp)
+# Mistral 5 Nano (NemoChonk 95B-A7B Preview) ternarizado pela TernaryNet:
+# 95,2B total / 6,7B ativos, 1M ctx nativo, 52 blocos (40 linear attn + 12 sparse),
+# 36 blocos MoE (512 experts, 10/token). GGUF UNICO 24,65 GB = 2,07 bpw:
+# T3_2 (ternary 87,3% dos pesos), U9_2 (9 niveis, 8,8%), U27_1 (27 niveis, 3,1%),
+# Q6_K embed/head, router F32.
+# EXIGE o fork TernaryNet/llama.cpp tag t-nemochonk-v1.0-ce0c72e (tipos T3_2,
+# T3_4, U9_2, U27_1) — llama.cpp stock NAO carrega. Build local 23/dez (CUDA
+# sm_86): ~/git/ternarynet-llama.cpp. Peso em ~/.llama-models/nemochonk-nano-95b/
+# (sha256 c9cc5a5d... == SHA256SUMS do repo HF).
+# Shape no 6GB: -ngl 999 + -ot "ffn_.*_exps=CPU" (experts 21,0 GB na RAM,
+# 3,65 GB denso/atencao na GPU) + -c 32768 (o card recomenda isso p/ experts-em-RAM).
+# TEXTO APENAS por enquanto (sem vision encoder nem camada draft/MTP no GGUF).
+# Smoke 23/dez (servidor avulso, prompt 441 tok, reasoning low): load 14 s;
+# prefill ~30 t/s (441 tok em 14,75 s); decode 9,1 t/s frio / 15,0 t/s warm
+# (200 tok). Sampling do card: temp 1.0, top-p 1.0, top-k 0, min-p 0.
+# Template: o do GGUF e minimo (sem tools); a lane usa o template CANONICO da
+# comunidade jackjusko/NemoChonk-Nano-95B-Chat-Template (mistral-common v15,
+# 18 KB: tools [AVAILABLE_TOOLS]/[TOOL_CALLS], [THINK], response_format,
+# reasoning_effort) em templates/nemochonk-nano-95b.jinja. Com
+# --reasoning-format deepseek o [THINK] vai para reasoning_content (testado).
+# Tools testado 23/dez: get_weather -> tool_calls {city: Paris} OK.
+# Reasoning effort: [MODEL_SETTINGS] reasoning_effort (default high; low/high/max).
+# KV/ctx (23/dez): so 8 dos 40 blocos tem KV (hybrid linear attention; ~10 KB/token f16).
+# Ladder 131072: f16 VRAM 5496-5574 MiB (aperta) | q8_0 5128-5194 | q4_0 4808-4874; decode
+# igual nos tres (~15 t/s, prefill ~190-200 t/s).
+# 23/dez (dono): 262144 com KV q4_0. SEM mmproj cabia com ub 512 (5592 MiB, pp 180). Com mmproj
+# ligado o boot OOMou em 'compute pp buffers' -> -ub 256 -b 512: VRAM 5627, pp 138. -ub 128 pp 48
+# (ruim); -nkvo 5231 MiB mas decode 11,3. 23/dez noite (dono: 'VRAM suou'): BAIXOU para 204800
+# com ub default (512): VRAM 5110-5176 MiB (folga ~1 GiB), prefill 139 t/s, decode 14,6-15 t/s.
+# Vision (23/dez): mmproj ggml-org Q8_0 (1,83 GB) do NemoChonk Nano; --no-mmproj-offload
+# (encoder fica na RAM da CPU, ~1,8-2,5 GiB; VRAM nao muda) + --image-max-tokens 256.
+# Licenca Mistral 5 Ecosystem Open-Weight (derivado).
 # -----------------------------------------------------------
+# 24/dez/2026 (dono): nome real e' Mistral 5 Nano 95B-A7B (NemoChonk = apelido da comunidade);
+# id/alias renomeado para mistral-5-nano-95b-a7b; 'nemochonk-nano-95b-a7b' e o id antigo ficam como aliases.
   mistral-5-nano-95b-a7b:
     name: Mistral 5 Nano 95B-A7B
     aliases:
       - nemochonk-nano-95b-a7b
       - nemochonk-nano-95b
-    description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+    description: "Mistral 5 Nano 95B-A7B (NemoChonk) — variante ternária (TernaryNet) — 95,2B/6,7B ativos, GGUF 24,65 GB, 2,07 bpw, experts na RAM; visão via mmproj Q8_0; 200K ctx; sem draft/MTP."
+    cmd: '${tn_llama_server} --port ${PORT}
+
+      --model ${models_dir}/nemochonk-nano-95b/T-NemoChonk-Nano-95B-A7B-Preview.gguf
+
+      --jinja
+
+      --chat-template-file ${templates_dir}/nemochonk-nano-95b.jinja
+
+      --reasoning-format deepseek
+
+      --mmproj ${models_dir}/nemochonk-nano-95b/mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+
+      --no-mmproj-offload
+
+      --image-max-tokens 256
+
+      --parallel 1
+
+      --ctx-size 204800
+
+      --cache-type-k q4_0
+
+      --cache-type-v q4_0
+
+      -ngl 999
+
+      -ot "ffn_.*_exps=CPU"
+
+      --threads 14
+
+      --temp 1.0
+
+      --top-p 1.0
+
+      --top-k 0
+
+      --min-p 0.005
+
+      --metrics
+
+      '
+    filters:
+      stripParams: temperature, top_p, top_k, min_p
+    ttl: 0
     health_check_timeout: 900
     capabilities:
       context: 204800
@@ -1530,41 +1597,27 @@ models:
         - image
       out:
         - text
-      reranker: false
       tools: true
+      reranker: false
       reasoning: true
       reasoning_efforts:
         - low
         - high
         - max
-    filters:
-      stripParams: temperature, top_p, top_k, min_p
-    cmd: '${strata_py} ${strata_dir}/serve/server.py
-
-      --engine strata
-
-      --config ${strata_dir}/strata-mistral-5-nano-95b-a7b.json
-
-      --tokenizer ${models_dir}/nemochonk-gsq-rco/tokdir
-
-      --port ${PORT}
-
-      '
-    ttl: 0
     metadata:
-      architecture: mistral-large5
-      context: 204800
-      context_length: 204800
+      size: "24.65 GB (GGUF unico, 2,07 bpw)"
+      context: "200K (KV q4_0; GGUF declara 1M nativo)"
+      kv_cache: "q4_0/q4_0"
+      architecture: "mistral-large5"
       embedding_length: 3072
-      engine: "Strata 0.2.44 ncx (engine 0.1.96, build-nemochonk, CUDA sm_86, 26/dez)"
-      kv_cache: q4_0
-      native_context: 1048576
+      mmproj: "mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf (ggml-org, 1,83 GB) — --no-mmproj-offload, --image-max-tokens 256"
+      vram_usage: "~3,65 GB pesos + KV (medido: 4,4 GB com servidor avulso)"
+      source: "TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF (sha256 c9cc5a5d...; base mistralai/NemoChonk-Nano-95B-A7B-Preview)"
       parameters: 95200000000
       active: 6700000000
-      quantization: GSQ-RCO-IQ2_XXS-abliterated
-      size: "~26.2 GB"
-      source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (IQ2_XXS abliterated, 28.141.301.344 B, sha 6b308625...; ISTA skeleton; 34 tensores densos editados; autor: untested)"
-      vram_usage: "~5.2 GB (84%) no boot; pico ~5.6 GiB no fundo do 200K"
+      context_length: 204800
+      native_context: 1048576
+      quantization: TernaryNet-2.07bpw
       features:
         completion: true
         tools: true
@@ -1573,9 +1626,6 @@ models:
         embedding: false
         audio: false
         image: false
-    tags:
-      - think
-      - tools
 # -------------------------------------------
 # QWEN3.8-FLASH-NEXT UD-IQ1_M — cafe-llama.cpp (lane experimental noturna)
 # Teste de viabilidade do "grandão": 125B parâmetros / 6B ativos + PLE n-gram 51B.
@@ -1805,7 +1855,7 @@ matrix:
     # flint11: flint-v1.1-40b  # APOSENTADO 03/dez (dono: nao vai acostumar) — Flint v1.1 APEX-I-MiniPlus-V2.1 40B MoE cafe -cmoe 262K MAX-first; backup provado no HD (rsync + sha d2ea16ae, indice duplo); fragment em _disabled com epitaph; pertencia ao pesados-session
     mc5: minicpm5-15b-a2.5b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
     q435: qwen4-35b-a3b  # ATIVO 03/dez — Qwen4-35B-A3B flagship aberto (qwen4exp A3B, engram+MTP, visão, 1M nativo); vanilla -cmoe UD-IQ2_M
-    tnn: mistral-5-nano-95b-a7b  # ATIVO 26/dez/2026 — lane Strata GSQ-RCO IQ2_XXS abliterated (onemunanoyo, ncx 0.2.44, 200K, KV q4_0, pin 18 + pageable 0, vram-gib 4.9, visao Vision.strata CPU; tools ok). HERDOU id+aliases da lane ternaria (TernaryNet fork, aposentada 24/dez -> _retired/mistral-5-nano-95b-a7b-ternary.yaml; pesos em nemochonk-nano-95b/)
+    tnn: mistral-5-nano-95b-a7b  # ATIVO 26/dez/2026 (REATIVADA) — lane ternaria TernaryNet (fork t-nemochonk, GGUF 24,65 GB 2,07 bpw, experts 21 GB em RAM via -ot ffn_.*_exps=CPU, mmproj Q8_0 CPU, 200K q4_0; decode 11-15 t/s, prefill ~139). A GSQ-RCO IQ2_XXS/Strata foi aposentada 26/dez (_retired/mistral-5-nano-95b-a7b-gsq-rco-strata.yaml)
     # ink: inkling-2-mini  # APOSENTADO 22/dez/2026 (dono, c/ honras: "so voltou pra um benchmark") — GGUFs/vision/tokenizer fora do SSD (backup HD); fragment _disabled/; era REATIVADO 21/dez (Strata strata-inkling, I-MiniPlus V2.1 abliterated, ctx 128K)
     # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
     # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
