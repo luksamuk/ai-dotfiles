@@ -4,7 +4,8 @@
 # mistral-5-nano-95b-a7b-ternary.yaml, 24/dez). NemoChonk/Mistral 5 Nano: 95,2B/6,7B ativos.
 # Pesos (~/.llama-models/nemochonk-gsq-rco/):
 #   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf  26,2 GiB  sha b989bc6f...  (ISTA-DASLab)
-#   mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf       1,7 GiB   sha fb2f2b7b...  (nao usado: sem visao no ncx ainda)
+#   mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf       1,7 GiB   sha fb2f2b7b...  (NAO usado: ncx usa o Vision.strata)
+#   NemoChonk-Nano-95B-A7B-Vision.strata                   1,62 GiB  sha 61441ddc...  (encoder de visao do Strata; CPU em <22 GiB; cfg nemochonk_vision)
 #   mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf         3,3 GiB   sha 4942af97...  (nao abre no ncx: dtype 39)
 #   NemoChonk-Nano-95B-A7B-DMTP5.strata                   1,0 GiB   sha af6e0322...  (carrega mas spec fica OFF)
 #   tekken.json + tokdir/ (tokenizer extraido; chat_template.jinja = o minimo do tekken: [THINK] e tools)
@@ -31,7 +32,8 @@
 #   --lookup nao existe no ncx. KV: q4_0 fixo por decreto do dono (q8_0 = 1,22 GiB/max; bf16 nao caberia).
 # Testado 24/dez (serve avulso + via llama-swap): chat PT-BR ok; reasoning em reasoning_content; TOOLS ok
 #   (get_weather -> finish tool_calls, args {city: Paris}); decode live 18-30 t/s conforme hit do momento.
-#   Visao: ncx exigiria Vision.strata (nao baixado) -> sem visao (o ternario tinha mmproj CPU).
+#   Visao (26/dez): Vision.strata 1,62 GiB (strata-engine) -> --vision (mode cpu: budget<22GiB) via cfg nemochonk_vision;
+#   serve passa image=... e o INFO anuncia images=1. Testar imagem e2e quando o dono liberar.
 # Rollback: lane ternaria aposentada em _retired/ + pesos em ~/.llama-models/nemochonk-nano-95b/ (HD tambem).
 # Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (copia em strata-configs/).
 # -----------------------------------------------------------
@@ -40,12 +42,13 @@ mistral-5-nano-95b-a7b:
   aliases:
   - nemochonk-nano-95b-a7b
   - nemochonk-nano-95b
-  description: "Mistral 5 Nano 95B-A7B (NemoChonk) — GSQ-RCO IQ2_XXS (ISTA) no engine Strata ncx: 95,2B/6,7B ativos, 200K ctx, KV q4_0 elastico, experts 18 GiB pinados na RAM, pool ~375 slots na VRAM; tools ok; sem visao."
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — GSQ-RCO IQ2_XXS (ISTA) on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
   health_check_timeout: 900
   capabilities:
     context: 204800
     in:
     - text
+    - image
     out:
     - text
     reranker: false
@@ -88,7 +91,7 @@ mistral-5-nano-95b-a7b:
       completion: true
       tools: true
       thinking: true
-      vision: false
+      vision: true
       embedding: false
       audio: false
       image: false

@@ -10,7 +10,8 @@
 | **minicpm5-15b-a2.5b** | ik + `-n-cpu-moe 26` | ~4,7 GB @262K | 262144 | `thinking`, `tools` |
 | **minicpm5-1b** | llama.cpp upstream | ~1,6 GB | 131072 | `thinking`, `tools` |
 | **minicpm5-2b** | llama.cpp upstream (`--fit-target 900`) | ~4,9 GB @131K | 131072 | `thinking`, `tools` |
-| **mistral-5-nano-95b-a7b** | Strata ncx (build-nemochonk) | ~5,25 GB (85,6%) | 204800 | `thinking` (low/high/max), `tools` |
+| **mistral-5-nano-95b-a7b** | Strata ncx 0.2.44 | ~5,2 GB (84%) boot | 204800 | `thinking` (low/high/max), `tools`, `vision` (Vision.strata CPU) |
+| **mistral-5-nano-95b-a7b-abliterated** | Strata ncx 0.2.44 (jikadafu abliterated) | ~5,2 GB | 204800 | `thinking` (low/high/max), `tools`, `vision` |
 | **lfm3-1.7b** | llama.cpp upstream | ~4,1 GB @262K | 262144 | `thinking` (dual-mode), `tools` |
 | **lfm3-audio-2b** | llama.cpp upstream | ~3,9 GB @32K | 32768 | `tools`, áudio in/out |
 | **minicpm-ocr-1.0** | llama.cpp upstream (+ DSpark) | ~3,5 GB | 131072 | `vision` (OCR) |

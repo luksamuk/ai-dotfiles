@@ -1,0 +1,78 @@
+# -----------------------------------------------------------
+# MISTRAL 5 NANO 95B-A7B — ABLITERATED (jikadafu) GSQ-RCO IQ2_XXS no Strata ncx — lane 26/dez/2026
+# Variante abliterated do NemoChonk/Mistral 5 Nano (o "Gordao"): jikadafu editou 82 matrizes de peso
+# ("NSFW-Uncensored"). Mesmo arch/runtime/tokenizer da lane mistral-5-nano-95b-a7b; so o GGUF muda.
+# Pesos (~/.llama-models/nemochonk-abliterated/):
+#   NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO-IQ2_XXS.gguf  26,27 GiB (28.206.656.000 B) sha 0398c076...
+#   (o resto e compartilhado: tokdir do tekken, Vision.strata, prompts)
+#   Fonte: jikadafu/NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO.
+#   Abliteration: editou 82 matrizes; card informa ΔNLL (edit-only) +0,01218 nats; PPL 7,6148 (base BF16/MXFP4) ->
+#   7,7032 (editado sem requant); por quant: IQ3_XXS 7,8371 (ΔNLL +0,02878), IQ2_M 7,9538, IQ2_XS 8,0121,
+#   IQ2_XXS 8,2905 (ΔNLL +0,08502 vs base). KL divergence NAO medido pelo autor. (Ordem de grandeza: o Abiray
+#   auditou mean KL 0,013 nats noutro abliterated GSQ-RCO — mesma faixa de heretic leve que a casa ja aceitou.)
+# Engine/argv: identicos a lane mae (--ctx 204800, --kv q4_0, --cpu-experts 20, --vram-reserve-mib 256,
+#   user_args --vram-gib 4.9 --ram-gib 18, NCX_PAGEABLE_RAM_GIB=0, nemochonk_vision=Vision.strata / device cpu).
+# Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b-abliterated.json (copia em strata-configs/).
+# PREPARADO 26/dez (dono pediu: baixar e ajustar fragment; NAO buildar ate liberar — Gordao compactando ctx).
+# -----------------------------------------------------------
+mistral-5-nano-95b-a7b-abliterated:
+  name: Mistral 5 Nano 95B-A7B Abliterated
+  aliases:
+  - nemochonk-abliterated
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (jikadafu, 82 weight matrices) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+  health_check_timeout: 900
+  capabilities:
+    context: 204800
+    in:
+    - text
+    - image
+    out:
+    - text
+    reranker: false
+    tools: true
+    reasoning: true
+    reasoning_efforts:
+    - low
+    - high
+    - max
+  filters:
+    stripParams: temperature, top_p, top_k, min_p
+  cmd: '${strata_py} ${strata_dir}/serve/server.py
+
+    --engine strata
+
+    --config ${strata_dir}/strata-mistral-5-nano-95b-a7b-abliterated.json
+
+    --tokenizer ${models_dir}/nemochonk-gsq-rco/tokdir
+
+    --port ${PORT}
+
+    '
+  ttl: 0
+  metadata:
+    architecture: mistral-large5
+    context: 204800
+    context_length: 204800
+    embedding_length: 3072
+    engine: "Strata 0.2.44 ncx (engine 0.1.96, build-nemochonk, CUDA sm_86, 26/dez)"
+    kv_cache: q4_0
+    native_context: 1048576
+    parameters: 95200000000
+    active: 6700000000
+    quantization: GSQ-RCO-IQ2_XXS-abliterated
+    size: "~29,5 GB em disco (GGUF IQ2_XXS abliterated 26,27 GiB; Vision.strata/tokdir compartilhados) — RAM 18 GiB pin; VRAM ~5,2 GB (84%) no boot"
+    source: "jikadafu/NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO (IQ2_XXS 28.206.656.000 B sha 0398c076...; 82 matrizes editadas; ΔNLL +0,0122 edit-only; PPL editado 7,7032 vs 7,6148 base; IQ2_XXS 8,2905); Vision.strata e tokdir da lane mae"
+    spec_decode: "off (6 GB < gate 11,5 GiB do drafter; hit mass < 40%)"
+    vram_usage: "~5,2 GB (84%) no boot; pico ~5,5 GiB no fundo do 200K (KV elastico)"
+    note: "Abliterated de terceiro (jikadafu) — PPL/ΔNLL publicados pelo autor, sem benchmark de tarefa; KL nao medido; testar comportamento (recusa vs qualidade) antes de promover."
+    features:
+      completion: true
+      tools: true
+      thinking: true
+      vision: true
+      embedding: false
+      audio: false
+      image: false
+  tags:
+  - think
+  - tools
