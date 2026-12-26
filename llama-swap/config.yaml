@@ -1503,13 +1503,12 @@ models:
 # -----------------------------------------------------------
 # MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS abliterated (onemunanoyo) no Strata ncx — lane 26/dez/2026
 # NemoChonk/Mistral 5 Nano: 95,2B totais / 6,7B ativos; herdou id + aliases da lane ternaria (aposentada 24/dez).
-# Pesos (~/.llama-models/nemochonk-gsq-rco/):
-#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS-Abliterated.gguf  26,21 GiB  sha 6b308625...
-#     onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (ISTA skeleton; 34 tensores densos editados)
-#   NemoChonk-Nano-95B-A7B-Vision.strata  1,62 GiB  sha 61441ddc...  (encoder de visao; CPU)
-#   NemoChonk-Nano-95B-A7B-DMTP5.strata   1,0 GiB   sha af6e0322...  (nao usado: spec OFF na 6GB)
-#   tekken.json + tokdir/ (tokenizer) + prompts.json
-#   Os pesos ISTA originais (nao-abliterated) foram apagados do SSD 26/dez.
+# Pesos (~/.llama-models/nemochonk-ud-abliterated/):
+#   NemoChonk-Nano-95B-A7B-Preview-Abliterated-UD-IQ2_XXS-F32-Edit-ncx.gguf  26,18 GiB (28.115.128.768 B)
+#     onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-UD-Abliterated-GGUF -> UD-IQ2_XXS-F32-Edit (abliterated, 34 tensores F32; KL 0,0140)
+#     convertido 26/dez p/ whitelist do ncx: Q5_K (138) + Q6_K (54) -> Q8_0; F32 preservado; experts IQ intactos
+#   Vision.strata 1,62 GiB sha 61441ddc... (CPU) + DMTP5.strata 1,0 GiB + tekken.json + tokdir/ + prompts.json — em nemochonk-gsq-rco/ (o cmd usa tokdir de la)
+#   fallback: GSQ-RCO IQ2_XXS abliterated (6b308625..., 26,21 GiB) segue em nemochonk-gsq-rco/
 # Engine: Strata v0.2.44 ncx (engine 0.1.96), build em ~/git/strata/build-nemochonk.
 #   exe = build-nemochonk/strata-nemochonk-ncx (symlink -> ncx): o serve reconhece engine NemoChonk pelo prefixo
 #   do basename; com o binario "ncx" puro a imagem morre em HTTP 400 "sem vision encoder".
@@ -1525,7 +1524,7 @@ models:
     aliases:
       - nemochonk-nano-95b-a7b
       - nemochonk-nano-95b
-    description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+    description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) UD-IQ2_XXS-F32-Edit (Q8_0 swap) on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 17 GiB pinned RAM; tools and vision (CPU Vision.strata)."
     health_check_timeout: 900
     capabilities:
       context: 204800
@@ -1565,9 +1564,9 @@ models:
       native_context: 1048576
       parameters: 95200000000
       active: 6700000000
-      quantization: GSQ-RCO-IQ2_XXS-abliterated
+      quantization: UD-IQ2_XXS-F32-Edit-abliterated
       size: "~26.2 GB"
-      source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (IQ2_XXS abliterated, 28.141.301.344 B, sha 6b308625...; ISTA skeleton; 34 tensores densos editados; autor: untested)"
+      source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-UD-Abliterated-GGUF UD-IQ2_XXS-F32-Edit (abliterated, 27.132.899.872 B sha 5727040298a7...; 34 tensores F32) -> convertido 26/dez p/ whitelist ncx (Q5_K/Q6_K->Q8_0) = 28.115.128.768 B"
       vram_usage: "~5.2 GB (84%) no boot; pico ~5.6 GiB no fundo do 200K"
       features:
         completion: true
@@ -1809,7 +1808,7 @@ matrix:
     # flint11: flint-v1.1-40b  # APOSENTADO 03/dez (dono: nao vai acostumar) — Flint v1.1 APEX-I-MiniPlus-V2.1 40B MoE cafe -cmoe 262K MAX-first; backup provado no HD (rsync + sha d2ea16ae, indice duplo); fragment em _disabled com epitaph; pertencia ao pesados-session
     mc5: minicpm5-15b-a2.5b  # ATIVO 03/dez — MiniCPM5-15B-A2.5B OpenBMB (MoE 15B/2.5B, upstream -nkvo + n-cpu-moe, 262K); DSpark draft estacionado (A/B -11%, note do fragment)
     q435: qwen4-35b-a3b  # ATIVO 03/dez — Qwen4-35B-A3B flagship aberto (qwen4exp A3B, engram+MTP, visão, 1M nativo); vanilla -cmoe UD-IQ2_M
-    tnn: mistral-5-nano-95b-a7b  # ATIVO 26/dez/2026 (REATIVADA por excecao de velocidade; ternaria a 6 t/s no uso real -> _retired/mistral-5-nano-95b-a7b-ternary.yaml) — lane Strata GSQ-RCO IQ2_XXS abliterated (onemunanoyo, ncx 0.2.44, 200K, KV q4_0, pin 17 + pageable 0, vram-gib 4.9, visao Vision.strata CPU; tools ok)
+    tnn: mistral-5-nano-95b-a7b  # ATIVO 26/dez/2026 (swap pesos 26/dez noite: UD-IQ2_XXS-F32-Edit abliterated + Q8_0 swap p/ whitelist ncx; ex-GSQ-RCO) — lane Strata ncx 0.2.44, 200K, KV q4_0, pin 17 + pageable 0, vram-gib 4.9, visao Vision.strata CPU; tools ok
     # ink: inkling-2-mini  # APOSENTADO 22/dez/2026 (dono, c/ honras: "so voltou pra um benchmark") — GGUFs/vision/tokenizer fora do SSD (backup HD); fragment _disabled/; era REATIVADO 21/dez (Strata strata-inkling, I-MiniPlus V2.1 abliterated, ctx 128K)
     # ring: ring-mini-2.0  # ENTROU e SAIU 30/nov/2026 (dono) — desinstalado no mesmo dia: template do vendor sem macro de tools => tools=false, disqualifica uso agêntico; think sem split (sem parser da família no motor); fragment + receita no git history
     # groot: groot-19b  # APOSENTADO 24/nov/2026 (dono: "com honras; pode ser que volte") — GGUFs deletados p/ liberar disco; epitaph + re-download no fragment _disabled/groot-19b.yaml
