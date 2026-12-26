@@ -10,7 +10,7 @@
 | **minicpm5-15b-a2.5b** | ik + `-n-cpu-moe 26` | ~4,7 GB @262K | 262144 | `thinking`, `tools` |
 | **minicpm5-1b** | llama.cpp upstream | ~1,6 GB | 131072 | `thinking`, `tools` |
 | **minicpm5-2b** | llama.cpp upstream (`--fit-target 900`) | ~4,9 GB @131K | 131072 | `thinking`, `tools` |
-| **mistral-5-nano-95b-a7b** | Strata ncx 0.2.44 (UD-IQ2_XXS-F32-Edit, Q8_0 swap) | ~5,2 GB (84%) boot | 204800 | `thinking` (low/high/max), `tools`, `vision` (Vision.strata CPU) |
+| **mistral-5-nano-95b-a7b** | Strata ncx 0.2.44 (UD-IQ2_XXS-F32-Edit, Q4_K swap) | ~5,2 GB (84%) boot | 204800 | `thinking` (low/high/max), `tools`, `vision` (Vision.strata CPU) |
 | **lfm3-1.7b** | llama.cpp upstream | ~4,1 GB @262K | 262144 | `thinking` (dual-mode), `tools` |
 | **lfm3-audio-2b** | llama.cpp upstream | ~3,9 GB @32K | 32768 | `tools`, áudio in/out |
 | **minicpm-ocr-1.0** | llama.cpp upstream (+ DSpark) | ~3,5 GB | 131072 | `vision` (OCR) |

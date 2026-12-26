@@ -6,17 +6,17 @@
 # MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS abliterated (onemunanoyo) no Strata ncx — lane 26/dez/2026
 # NemoChonk/Mistral 5 Nano: 95,2B totais / 6,7B ativos; herdou id + aliases da lane ternaria (aposentada 24/dez).
 # Pesos (~/.llama-models/nemochonk-ud-abliterated/):
-#   NemoChonk-Nano-95B-A7B-Preview-Abliterated-UD-IQ2_XXS-F32-Edit-ncx.gguf  26,18 GiB (28.115.128.768 B)
+#   NemoChonk-Nano-95B-A7B-Preview-Abliterated-UD-IQ2_XXS-F32-Edit-ncx-q4.gguf  25,03 GiB (26.879.644.096 B)
 #     onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-UD-Abliterated-GGUF -> UD-IQ2_XXS-F32-Edit (abliterated, 34 tensores F32; KL 0,0140)
-#     convertido 26/dez p/ whitelist do ncx: Q5_K (138) + Q6_K (54) -> Q8_0; F32 preservado; experts IQ intactos
+#     convertido 26/dez p/ whitelist do ncx: Q5_K (138) -> Q4_K; Q6_K (54) -> Q8_0; F32 preservado; experts IQ intactos
 #   Vision.strata 1,62 GiB sha 61441ddc... (CPU) + DMTP5.strata 1,0 GiB + tekken.json + tokdir/ + prompts.json — em nemochonk-gsq-rco/ (o cmd usa tokdir de la)
 #   fallback: GSQ-RCO IQ2_XXS abliterated (6b308625..., 26,21 GiB) segue em nemochonk-gsq-rco/
 # Engine: Strata v0.2.44 ncx (engine 0.1.96), build em ~/git/strata/build-nemochonk.
 #   exe = build-nemochonk/strata-nemochonk-ncx (symlink -> ncx): o serve reconhece engine NemoChonk pelo prefixo
 #   do basename; com o binario "ncx" puro a imagem morre em HTTP 400 "sem vision encoder".
 # Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (copia em strata-configs/).
-#   --ctx 204800 --kv q4_0 --cpu-experts 20 --vram-reserve-mib 64 --tmax 128; user_args --vram-gib 5.5 --ram-gib 17;
-#   (trunk do UD = 3.73 GiB vs 2.07 do GSQ -> pool apertado: 0.24 GiB/140 slots, GPU 5.52/5.68 GiB; ctx fundo nao cabe)
+#   --ctx 204800 --kv q4_0 --cpu-experts 20 --vram-reserve-mib 256; user_args --vram-gib 4.9 --ram-gib 17;
+#   (Q4_K swap: trunk 2.68 GiB, pool 0.57 GiB/334 slots, GPU 4.93/5.68 GiB; com Q8_0 o trunk era 3.73 e nao cabia)
 #   NCX_PAGEABLE_RAM_GIB=0; nemochonk_vision=Vision.strata, nemochonk_vision_device=cpu.
 # Medido (3050 6GB, 24-26/dez): prefill 288-339 t/s; decode 29-33 t/s @4K (26-29 ate 200K de profundidade);
 #   VRAM 5,17 GB (84,2%) no boot, pico ~5,6 GiB (~92%) no fundo do 200K; RAM 83,5% frio (avail 5,13);
@@ -27,7 +27,7 @@ mistral-5-nano-95b-a7b:
   aliases:
   - nemochonk-nano-95b-a7b
   - nemochonk-nano-95b
-  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) UD-IQ2_XXS-F32-Edit (Q8_0 swap) on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 17 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) UD-IQ2_XXS-F32-Edit (Q4_K swap) on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 17 GiB pinned RAM; tools and vision (CPU Vision.strata)."
   health_check_timeout: 900
   capabilities:
     context: 204800
@@ -67,9 +67,9 @@ mistral-5-nano-95b-a7b:
     native_context: 1048576
     parameters: 95200000000
     active: 6700000000
-    quantization: UD-IQ2_XXS-F32-Edit-abliterated
+    quantization: UD-IQ2_XXS-F32-Edit-Q4swap
     size: "~26.2 GB"
-    source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-UD-Abliterated-GGUF UD-IQ2_XXS-F32-Edit (abliterated, 27.132.899.872 B sha 5727040298a7...; 34 tensores F32) -> convertido 26/dez p/ whitelist ncx (Q5_K/Q6_K->Q8_0) = 28.115.128.768 B"
+    source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-UD-Abliterated-GGUF UD-IQ2_XXS-F32-Edit (abliterated, sha 5727040298a7...; 34 tensores F32) -> 2a conversao 26/dez: Q5_K->Q4_K, Q6_K->Q8_0 = 25,03 GiB"
     vram_usage: "~5.2 GB (84%) no boot; pico ~5.6 GiB no fundo do 200K"
     features:
       completion: true

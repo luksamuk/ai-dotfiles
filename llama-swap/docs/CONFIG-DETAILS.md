@@ -42,7 +42,7 @@ With ~5GB free VRAM (after desktop environment):
 | `minicpm5-1b` | Fits entirely in VRAM (~1.6 GB) — fastest |
 | `minicpm5-15b-a2.5b` | MoE com experts em RAM — `-n-cpu-moe 26` (A/B) |
 | `qwen4-35b-a3b` | engine Strata; PLE file-backed (~41 GB no HD), visão na CPU |
-| `mistral-5-nano-95b-a7b` | Strata ncx UD-IQ2_XXS-F32-Edit (Q8_0 swap) — experts 21,7 GiB, pin 17 na RAM (pageable 0); visao Vision.strata CPU |
+| `mistral-5-nano-95b-a7b` | Strata ncx UD-IQ2_XXS-F32-Edit (Q4_K swap) — experts 21,7 GiB, pin 17 na RAM (pageable 0); trunk 2,68 GiB; visao Vision.strata CPU |
 
 The `--fit` flag will:
 1. Detect available VRAM
