@@ -1,48 +1,29 @@
 # -----------------------------------------------------------
-# MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS no engine Strata (ncx) — lane 24/dez/2026
-# Herda o id + aliases da lane ternaria aposentada (mistral-5-nano-95b-a7b -> _retired/
-# mistral-5-nano-95b-a7b-ternary.yaml, 24/dez). NemoChonk/Mistral 5 Nano: 95,2B/6,7B ativos.
+# MISTRAL 5 NANO 95B-A7B — GSQ-RCO IQ2_XXS abliterated (onemunanoyo) no Strata ncx — lane 26/dez/2026
+# NemoChonk/Mistral 5 Nano: 95,2B totais / 6,7B ativos; herdou id + aliases da lane ternaria (aposentada 24/dez).
 # Pesos (~/.llama-models/nemochonk-gsq-rco/):
-#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf  26,2 GiB  sha b989bc6f...  (ISTA-DASLab)
-#   mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf       1,7 GiB   sha fb2f2b7b...  (NAO usado: ncx usa o Vision.strata)
-#   NemoChonk-Nano-95B-A7B-Vision.strata                   1,62 GiB  sha 61441ddc...  (encoder de visao do Strata; CPU em <22 GiB; cfg nemochonk_vision)
-#   mtp-NemoChonk-Nano-95B-A7B-Preview-MXFP4.gguf         3,3 GiB   sha 4942af97...  (nao abre no ncx: dtype 39)
-#   NemoChonk-Nano-95B-A7B-DMTP5.strata                   1,0 GiB   sha af6e0322...  (carrega mas spec fica OFF)
-#   tekken.json + tokdir/ (tokenizer extraido; chat_template.jinja = o minimo do tekken: [THINK] e tools)
-#   prompts.json (sanity). Fonte: ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF + strata-engine (DMTP5).
-# Engine: Strata v0.2.42, checkout ~/git/strata, build-nemochonk, ALVO ncx (o runtime que le GSQ-RCO/IQ).
-#   ATENCAO: o alvo strata-nemochonk (engine do PR) REJEITA dtype 16/GSQ-RCO ("unsupported GGUF dtype 16").
-# Shape na 3050 6GB (24/dez, medido):
-#   --vram-gib 4.9 (via user_args, 24/dez noite; era 5.1 — o dono viu 93% de VRAM em contexto fundo), --vram-reserve-mib 256:
-#   plano 4,53 de 4,90 GiB -> ctx 0,78 + trunk 2,07
-#   + state 0,03 + scratch 0,41 + experts ~1,23; POOL ~375 slots de 1,92 MiB; KV q4_0 elastico (kv_max 0,83 GiB
-#   @204800; cresce roubando slots do pool: a 64K mapeou 0,28 GiB, pool 515->225 no fill).
-#   nvidia-smi: ~5172/6144 MiB (84,2%) no boot; com vram-gib 5.1 era 5250 (85%)/pico 5,57 no fill de 200K; em 4.9 o pico fica ~5,37.
-#   RAM (o inimigo): 28 MoE x 512 = 22,54 GiB de experts. --ram-gib 18 (pin) + embeddings 1,6 GiB na RAM
-#   + NCX_PAGEABLE_RAM_GIB=0 (24/dez noite, decisao pos-teste: com pageable 1,8 o total residente ia a 91,5%
-#   (28,4/31 GiB); sem pageable ~78-83% (24,3-25,9). pageable = malloc swappable, mas nao cabia no alvo de 82%).
-#   Ladder 24/dez (bench gen96, 2 reps): pin 20 puro = 19,5 t/s | pin18+pageable1,8 = 24,3 | pin21 = 24,8 (91,8% RAM);
-#   pin18 p0 (vram 4.9, live): 16,9 frio; 23 t/s a 169K de profundidade.
-#   --vram-gib/--ram-gib SO sobrevivem em "user_args": memory_args() apaga de "args" o que nao estiver em
-#   mine=user_args.capture(cfg). NCX_PAGEABLE_RAM_GIB=0 desliga o tier (default auto encheria a RAM de volta).
-# Medido: prefill 288-339 t/s (4K: 339; 64K: 312; fill 204800: 287,8 em 711,6 s); decode 29-33 t/s a 4K,
-#   26-29 t/s a 64K-200K de profundidade (hit 0,30-0,40; SSD reads 0); load 14-22 s; VRAM estavel.
-#   speculative decode OFF: hit mass ~21-26% < limiar de 40%; --dmtp5 carrega 0,36 GiB e nao drafta -> NAO usar.
-#   --cpu-experts N = threads CPU (a flag --cpu-threads NAO existe no ncx); 20 threads (auto=10).
-#   --lookup nao existe no ncx. KV: q4_0 fixo por decreto do dono (q8_0 = 1,22 GiB/max; bf16 nao caberia).
-# Testado 24/dez (serve avulso + via llama-swap): chat PT-BR ok; reasoning em reasoning_content; TOOLS ok
-#   (get_weather -> finish tool_calls, args {city: Paris}); decode live 18-30 t/s conforme hit do momento.
-#   Visao (26/dez): Vision.strata 1,62 GiB (strata-engine) -> --vision (mode cpu: budget<22GiB) via cfg nemochonk_vision;
-#   serve passa image=... e o INFO anuncia images=1. Testar imagem e2e quando o dono liberar.
-# Rollback: lane ternaria aposentada em _retired/ + pesos em ~/.llama-models/nemochonk-nano-95b/ (HD tambem).
+#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS-Abliterated.gguf  26,21 GiB  sha 6b308625...
+#     onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (ISTA skeleton; 34 tensores densos editados)
+#   NemoChonk-Nano-95B-A7B-Vision.strata  1,62 GiB  sha 61441ddc...  (encoder de visao; CPU)
+#   NemoChonk-Nano-95B-A7B-DMTP5.strata   1,0 GiB   sha af6e0322...  (nao usado: spec OFF na 6GB)
+#   tekken.json + tokdir/ (tokenizer) + prompts.json
+#   Os pesos ISTA originais (nao-abliterated) foram apagados do SSD 26/dez.
+# Engine: Strata v0.2.44 ncx (engine 0.1.96), build em ~/git/strata/build-nemochonk.
+#   exe = build-nemochonk/strata-nemochonk-ncx (symlink -> ncx): o serve reconhece engine NemoChonk pelo prefixo
+#   do basename; com o binario "ncx" puro a imagem morre em HTTP 400 "sem vision encoder".
 # Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (copia em strata-configs/).
+#   --ctx 204800 --kv q4_0 --cpu-experts 20 --vram-reserve-mib 256; user_args --vram-gib 4.9 --ram-gib 18;
+#   NCX_PAGEABLE_RAM_GIB=0; nemochonk_vision=Vision.strata, nemochonk_vision_device=cpu.
+# Medido (3050 6GB, 24-26/dez): prefill 288-339 t/s; decode 29-33 t/s @4K (26-29 ate 200K de profundidade);
+#   VRAM 5,17 GB (84,2%) no boot, pico ~5,6 GiB (~92%) no fundo do 200K; RAM 83,5% frio (avail 5,13);
+#   vision CPU: +1,75 GiB RAM, zero VRAM (pico ~92% com imagem). Tools ok; visao e2e ok 26/dez.
 # -----------------------------------------------------------
 mistral-5-nano-95b-a7b:
   name: Mistral 5 Nano 95B-A7B
   aliases:
   - nemochonk-nano-95b-a7b
   - nemochonk-nano-95b
-  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — GSQ-RCO IQ2_XXS (ISTA) on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
   health_check_timeout: 900
   capabilities:
     context: 204800
@@ -77,16 +58,15 @@ mistral-5-nano-95b-a7b:
     context: 204800
     context_length: 204800
     embedding_length: 3072
-    engine: "Strata 0.2.42 ncx (build-nemochonk, CUDA sm_86, 24/dez)"
+    engine: "Strata 0.2.44 ncx (engine 0.1.96, build-nemochonk, CUDA sm_86, 26/dez)"
     kv_cache: q4_0
     native_context: 1048576
     parameters: 95200000000
     active: 6700000000
-    quantization: GSQ-RCO-IQ2_XXS
-    size: "~29,5 GB em disco (GGUF IQ2_XXS 26,2 GiB + mmproj 1,7 + mtp 3,3 + DMTP5 1,0; tokdir 11 MB) — RAM 18 GiB pin (sistema ~78-83%); VRAM 5,17 GB (84,2%) no boot, 5,57 GiB (92,8%) no fundo do 200K"
-    source: "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (IQ2_XXS b989bc6f...; mmproj Q8_0 fb2f2b7b...; mtp MXFP4 4942af97...); DMTP5 de strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata (af6e0322...); tokdir do tekken.json (TernaryNet)"
-    spec_decode: "off (hit mass ~21-26% < 40%; DMTP5 nao drafta sem >=40% dos experts na VRAM)"
-    vram_usage: "~5,17 GB (84,2%) no boot com --vram-gib 4.9; pico 5,57 GiB (92,8%) no fundo do 200K (KV elastico, nao respeita o vram-gib)"
+    quantization: GSQ-RCO-IQ2_XXS-abliterated
+    size: "~26.2 GB"
+    source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (IQ2_XXS abliterated, 28.141.301.344 B, sha 6b308625...; ISTA skeleton; 34 tensores densos editados; autor: untested)"
+    vram_usage: "~5.2 GB (84%) no boot; pico ~5.6 GiB no fundo do 200K"
     features:
       completion: true
       tools: true

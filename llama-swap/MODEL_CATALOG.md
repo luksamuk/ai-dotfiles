@@ -42,8 +42,7 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 | `minicpm5-15b-a2.5b` | MiniCPM5 15B A2.5B (APEX-I-Quality) | ik | 262144 | sim | sim | não | APEX-I-Quality (10,5 GB) | ~4,7 GB @262K |
 | `minicpm5-1b` | MiniCPM5 1B (Q8_0) | llama.cpp | 131072 | sim | sim | não | Q8_0 (1,15 GB) | ~1,6 GB |
 | `minicpm5-2b` | MiniCPM5 2B (Q8_0) | llama.cpp | 131072 | sim | sim | não | Q8_0 (2,68 GB) | ~4,9 GB @131K (85%) |
-| `mistral-5-nano-95b-a7b` | Mistral 5 Nano 95B-A7B (GSQ-RCO, Strata) | strata ncx | 204800 | sim | sim (`low/high/max`) | sim (Vision.strata CPU) | GSQ-RCO IQ2_XXS (26,2 GiB) | ~5,17 GB (84,2%) boot · pico 5,57 · RAM 18 pin |
-| `mistral-5-nano-95b-a7b-abliterated` | Mistral 5 Nano 95B-A7B — Abliterated (onemunanoyo) | strata ncx | 204800 | sim | sim (`low/high/max`) | sim (Vision.strata CPU) | GSQ-RCO IQ2_XXS abliterated (26,21 GiB) | ~5,2 GB (84%) boot · RAM 18 pin |
+| `mistral-5-nano-95b-a7b` | Mistral 5 Nano 95B-A7B — Abliterated (onemunanoyo) | strata ncx | 204800 | sim | sim (`low/high/max`) | sim (Vision.strata CPU) | GSQ-RCO IQ2_XXS abliterated (26,21 GiB) | ~5,17 GB (84,2%) boot · pico 5,57 · RAM 18 pin |
 | `lfm3-1.7b` | LFM3 1.7B (Q6_K_S) | llama.cpp | 262144 | sim | sim (dual-mode) | não | Q6_K_S (1,4 GB) | ~4,1 GB @262K |
 | `lfm3-audio-2b` | LFM3 Audio 2B (Q6_K) | llama.cpp | 32768 | sim | não | não (áudio in/out) | Q6_K (1,43 GB) + mmproj F16 | ~3,9 GB @32K | 
 | `minicpm-ocr-1.0` | MiniCPM-OCR 1.0 (Q8_0 + DSpark) | llama.cpp | 131072 | não | não | sim | Q8_0 (0,81 GB) + mmproj F16 | ~3,5 GB |
@@ -113,7 +112,7 @@ Qwen4 v1.0.0 dentro do pack do engine Strata. Os outros `.jinja` em
 - **VRAM ≤ 86%** é a régua da casa; subir ctx exige cortar em outro lugar.
 - `qwen4-35b-a3b`: PLE file-backed (~41 GB no HD) — o pack v2 é o do refresh 23/dez; visão roda na CPU.
 - `minicpm5-15b-a2.5b`: `-n-cpu-moe 26` é o piso vencedor do A/B (22 = OOM); DSpark draft estacionado (A/B -11%).
-- `mistral-5-nano-95b-a7b`: lane Strata ncx (GSQ-RCO IQ2_XXS, `--ram-gib 18`, pageable 0; VRAM 5,1 cap; visao via Vision.strata CPU desde 26/dez) — a ternaria foi aposentada 24/dez (`_retired/mistral-5-nano-95b-a7b-ternary.yaml`; pesos em `nemochonk-nano-95b/`, HD tambem). Variante abliterated (onemunanoyo, ISTA skeleton) 26/dez: `mistral-5-nano-95b-a7b-abliterated` (aditiva, mesma classe).
+- `mistral-5-nano-95b-a7b`: lane Strata ncx (GSQ-RCO IQ2_XXS abliterated onemunanoyo, `--ram-gib 18`, pageable 0; VRAM 4.9 cap; visao via Vision.strata CPU; tools ok) — rodou o IQ2_XXS do ISTA ate 26/dez (pesos apagados; a ternaria foi aposentada 24/dez em `_retired/mistral-5-nano-95b-a7b-ternary.yaml`).
 - `lfm3-audio-2b`: a saída de fala depende do llama-tts; realtime não é proxyado pelo swap.
 - `d1-2b` / `julia-2`: decision — não geram texto (rota `/v1/systemone` / `/decide`).
 - `minicpm-ocr-1.0`: DSpark draft acoplado no cmd (não carrega standalone).
