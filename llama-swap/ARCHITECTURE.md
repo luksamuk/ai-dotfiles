@@ -23,7 +23,7 @@ llama-swap/
 │   ├── minicpm5-15b-a2.5b.yaml
 │   ├── minicpm5-1b.yaml
 │   ├── minicpm5-2b.yaml
-│   ├── mistral-5-nano-95b-a7b.yaml   # fork t-nemochonk (TernaryNet, 24,65 GB, experts 21 GB RAM; reativada 26/dez)
+│   ├── mistral-5-nano-95b-a7b.yaml   # Strata ncx GSQ-RCO abliterated (26/dez; exceção de velocidade)
 │   ├── lfm3-1.7b.yaml
 │   ├── lfm3-audio-2b.yaml
 │   ├── minicpm-ocr-1.0.yaml
