@@ -24,7 +24,7 @@ llama-swap/
 │   ├── minicpm5-1b.yaml
 │   ├── minicpm5-2b.yaml
 │   ├── mistral-5-nano-95b-a7b.yaml   # Strata ncx GSQ-RCO (24/dez; substitui a ternaria; visao 26/dez)
-│   ├── mistral-5-nano-95b-a7b-abliterated.yaml   # abliterated jikadafu (preparado 26/dez)
+│   ├── mistral-5-nano-95b-a7b-abliterated.yaml   # abliterated onemunanoyo (26/dez)
 │   ├── lfm3-1.7b.yaml
 │   ├── lfm3-audio-2b.yaml
 │   ├── minicpm-ocr-1.0.yaml

@@ -1,25 +1,23 @@
 # -----------------------------------------------------------
-# MISTRAL 5 NANO 95B-A7B — ABLITERATED (jikadafu) GSQ-RCO IQ2_XXS no Strata ncx — lane 26/dez/2026
-# Variante abliterated do NemoChonk/Mistral 5 Nano (o "Gordao"): jikadafu editou 82 matrizes de peso
-# ("NSFW-Uncensored"). Mesmo arch/runtime/tokenizer da lane mistral-5-nano-95b-a7b; so o GGUF muda.
+# MISTRAL 5 NANO 95B-A7B — ABLITERATED (onemunanoyo) GSQ-RCO IQ2_XXS no Strata ncx — lane 26/dez/2026
+# Variante abliterated do NemoChonk/Mistral 5 Nano (o "Gordao"), em cima do MESMO esqueleto ISTA GSQ-RCO
+# (dtype profile identico ao nosso IQ2_XXS: 0,8,16,17,18,19,21,22,29,30 -> o ncx le).
 # Pesos (~/.llama-models/nemochonk-abliterated/):
-#   NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO-IQ2_XXS.gguf  26,27 GiB (28.206.656.000 B) sha 0398c076...
-#   (o resto e compartilhado: tokdir do tekken, Vision.strata, prompts)
-#   Fonte: jikadafu/NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO.
-#   Abliteration: editou 82 matrizes; card informa ΔNLL (edit-only) +0,01218 nats; PPL 7,6148 (base BF16/MXFP4) ->
-#   7,7032 (editado sem requant); por quant: IQ3_XXS 7,8371 (ΔNLL +0,02878), IQ2_M 7,9538, IQ2_XS 8,0121,
-#   IQ2_XXS 8,2905 (ΔNLL +0,08502 vs base). KL divergence NAO medido pelo autor. (Ordem de grandeza: o Abiray
-#   auditou mean KL 0,013 nats noutro abliterated GSQ-RCO — mesma faixa de heretic leve que a casa ja aceitou.)
+#   NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS-Abliterated.gguf  26,21 GiB (28.141.301.344 B, mesmo tamanho do ISTA) sha 6b308625...
+#   Fonte: onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF.
+#   Abliteration: 34 tensores densos 2D editados (17x attn_output.weight + 17x ffn_latent_up.weight) transferidos do
+#   BF16 abliterated de referencia deles; experts/roteados, cabecalhos, escalas e o resto preservados byte a byte.
+#   AUTOR DECLARA "UNTESTED": so integridade (bytes nao editados, escala, SHA-256). Sem PPL/KL/recusa medidos.
+#   (o jikadafu NSFW-Uncensored foi testado e NAO serve: base Xylolabs mixed-precision com Q5_K/Q6_K/F16 -> ncx rejeita.)
 # Engine/argv: identicos a lane mae (--ctx 204800, --kv q4_0, --cpu-experts 20, --vram-reserve-mib 256,
 #   user_args --vram-gib 4.9 --ram-gib 18, NCX_PAGEABLE_RAM_GIB=0, nemochonk_vision=Vision.strata / device cpu).
 # Config viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b-abliterated.json (copia em strata-configs/).
-# PREPARADO 26/dez (dono pediu: baixar e ajustar fragment; NAO buildar ate liberar — Gordao compactando ctx).
 # -----------------------------------------------------------
 mistral-5-nano-95b-a7b-abliterated:
   name: Mistral 5 Nano 95B-A7B Abliterated
   aliases:
   - nemochonk-abliterated
-  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (jikadafu, 82 weight matrices) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
+  description: "Mistral 5 Nano (NemoChonk 95B-A7B) — abliterated (onemunanoyo, 34 dense tensors) GSQ-RCO IQ2_XXS on the Strata ncx engine: 95.2B total / 6.7B active, 200K context, q4_0 elastic KV, 18 GiB pinned RAM; tools and vision (CPU Vision.strata)."
   health_check_timeout: 900
   capabilities:
     context: 204800
@@ -60,11 +58,11 @@ mistral-5-nano-95b-a7b-abliterated:
     parameters: 95200000000
     active: 6700000000
     quantization: GSQ-RCO-IQ2_XXS-abliterated
-    size: "~29,5 GB em disco (GGUF IQ2_XXS abliterated 26,27 GiB; Vision.strata/tokdir compartilhados) — RAM 18 GiB pin; VRAM ~5,2 GB (84%) no boot"
-    source: "jikadafu/NemoChonk-Nano-95B-A7B-Preview-NSFW-Uncensored-GSQ-RCO (IQ2_XXS 28.206.656.000 B sha 0398c076...; 82 matrizes editadas; ΔNLL +0,0122 edit-only; PPL editado 7,7032 vs 7,6148 base; IQ2_XXS 8,2905); Vision.strata e tokdir da lane mae"
+    size: "~29,5 GB em disco (GGUF IQ2_XXS abliterated 26,21 GiB — mesmo tamanho do ISTA; Vision.strata/tokdir compartilhados) — RAM 18 GiB pin; VRAM ~5,2 GB (84%) no boot"
+    source: "onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (IQ2_XXS abliterated 28.141.301.344 B sha 6b308625...; ISTA skeleton; 34 tensores densos editados); Vision.strata e tokdir da lane mae"
     spec_decode: "off (6 GB < gate 11,5 GiB do drafter; hit mass < 40%)"
     vram_usage: "~5,2 GB (84%) no boot; pico ~5,5 GiB no fundo do 200K (KV elastico)"
-    note: "Abliterated de terceiro (jikadafu) — PPL/ΔNLL publicados pelo autor, sem benchmark de tarefa; KL nao medido; testar comportamento (recusa vs qualidade) antes de promover."
+    note: "Abliterated de terceiro (onemunanoyo) — NAO testado pelo autor (so integridade); sem PPL/KL/benchmark; validar recusa x qualidade neste teste."
     features:
       completion: true
       tools: true
