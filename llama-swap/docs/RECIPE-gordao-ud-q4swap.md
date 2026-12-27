@@ -8,7 +8,7 @@ IQ3_XXS(18), IQ3_S(21), IQ4_XS(23), BF16(30) — o UD tem Q5_K/Q6_K nos densos.
 
 ## Arquivo produzido
 `NemoChonk-Nano-95B-A7B-Preview-Abliterated-UD-IQ2_XXS-F32-Edit-ncx-q4.gguf`
-`~/.llama-models/nemochonk-ud-abliterated/` — 26.879.644.096 B (25,03 GiB)
+`~/.llama-models/nemochonk-ud-q4swap/` — 26.879.644.096 B (25,03 GiB)
 dtypes: {F32:632, Q8_0:181, Q4_K:177, IQ2_XXS:25, IQ2_XS:9, IQ1_S:13, IQ2_S:9, IQ4_XS:2}
 = Q5_K (138) → Q4_K ; Q6_K (54) → Q8_0 ; todo o resto copiado (34 tensores F32-edit preservados, experts IQ intactos)
 
@@ -40,7 +40,7 @@ llama-quantize --allow-requantize --tensor-type-file /tmp/udabl_tensor_types_q4.
 ## Lane (strata-configs/strata-mistral-5-nano-95b-a7b.json)
 exe `build-nemochonk/strata-nemochonk-ncx`; args `--model <ncx-q4.gguf> --ctx 204800 --kv q4_0 --cpu-experts 20 --vram-reserve-mib 256`;
 user_args `--vram-gib 4.9 --ram-gib 17`; env `NCX_PAGEABLE_RAM_GIB=0`;
-`nemochonk_vision .../nemochonk-gsq-rco/NemoChonk-Nano-95B-A7B-Vision.strata` (cpu); tokenizer `nemochonk-gsq-rco/tokdir`.
+`nemochonk_vision .../nemochonk-ud-q4swap/NemoChonk-Nano-95B-A7B-Vision.strata` (cpu); tokenizer `nemochonk-ud-q4swap/tokdir`.
 
 ## Histórico das tentativas
 1. Q5_K→Q8_0 — 26,18 GiB, **trunk 3,73 GiB**: não cabia (plano 4,89 em orçamento 4,9; subiu pra vram 5,5 → 93% VRAM e pool 0,24) — descartado.
@@ -48,5 +48,6 @@ user_args `--vram-gib 4.9 --ram-gib 17`; env `NCX_PAGEABLE_RAM_GIB=0`;
 
 ## Notas
 - fonte F32-Edit e a variante Q8_0 apagadas do SSD 26/dez (re-baixar pela sha se preciso).
-- GSQ-RCO (abliterated onemunanoyo, ISTA skeleton) eliminado do HD 26/dez (reprovado no teste do snake); no SSD
-  `nemochonk-gsq-rco/` ainda tem Vision.strata + tokdir (usados) + o GGUF GSQ-RCO velho (28,1 GB, obsoleto) + DMTP5/mmproj/mtp (não usados).
+- GSQ-RCO (abliterated onemunanoyo, ISTA skeleton) reprovado no snake 26/dez -> GGUF + extras apagados (HD e SSD); 26/dez noite os dirs foram fundidos em nemochonk-ud-q4swap/ (GGUF + Vision.strata + tekken + tokdir).
+- Vision: o wrapper so reconhece GGUF ncx por nome com "gsq-rco" (nemochonk_family.is_gsqrco_path) -> patch local 26/dez: tambem aceita "-ncx-" no nome.
+- Patch local em ~/git/strata/terminal/strata_control/nemochonk_family.py (is_gsqrco_path) e ~/git/llama.cpp/src/llama-quant.cpp.
