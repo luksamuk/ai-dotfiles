@@ -21,6 +21,7 @@ dtypes: {F32:632, Q8_0:181, Q4_K:177, IQ2_XXS:25, IQ2_XS:9, IQ1_S:13, IQ2_S:9, I
 - rebuild só do quantizador: `cmake --build build --target llama-quantize -j 6` (unit própria / MemoryMax se for pelo worker)
 
 ## tensor-type-file (obrigatório: padrões ANCORADOS)
+A lista usada está versionada em `docs/RECIPE-gordao-ud-q4swap.types.txt` (1048 linhas `^nome$=tipo`).
 Gerado do header do GGUF fonte (1048 tensores): uma linha `^<nome com escape de regex>$=<GGML_TYPE>`.
 Regra: Q5_K→Q4_K, Q6_K→Q8_0, resto→tipo atual.
 **Pitfall**: padrão sem âncora `output.weight` casa também `blk.N.attn_output.weight` e rebaixou os 17 F32 attn_output a Q8_0 numa 1ª rodada (silencioso).
