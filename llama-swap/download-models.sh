@@ -51,7 +51,7 @@
 #   minicpm-ocr-1.0       - MiniCPM-OCR 1.0 Q8_0 (~0.81 GB + 0.90 GB mmproj) - doc parse OCR EN/zh (text/table/formula)
 #   minicpm-ocr-jev       - MiniCPM-OCR-Jev Q8_0 (~2.01 GB + 0.67 GB mmproj) - OCR candidate quality scorer (decision model, CPU-only)
 #   minicpm-ocr-dspark    - MiniCPM-OCR DSpark draft Q8_0 (~0.33 GB) - speculative draft for minicpm-ocr-1.0 (not standalone)
-#   pingo-ptbr-edge      - Pingo pt-BR Edge TTS (repo inteiro, ~8.8 MB: wasm+lexicon+C+weights) - CPU-only, bridge node/wasm (nao e GGUF)
+#   pingo-ptbr-edge      - Pingo pt-BR Edge v2 TTS (repo inteiro, ~5.6 MB: C puro + 148 KiB pesos + samples) - CPU-only, bridge chama c/say (nao e GGUF)
 #   nomic-embed-text-v2-moe - Nomic Embed v2 MoE Q4_K_M (~0.33 GB) - embedding, RAG/search
 #   nemotron-3-embed-1b - Nemotron 3 Embed 1B Q8_0 (~1.2 GB) - embedding, RAG/search (MANUAL CONVERSION)
 #   embeddinggemma-2    - EmbeddingGemma 2 Q8_0 (~0.31 GB + 0.55 GB mmproj) - embedding multimodal (texto+img+audio), RAG/search
@@ -523,7 +523,7 @@ show_sizes() {
   echo "  glm-ocr             ~0.95 GB  (Q8_0) + 0.48 GB mmproj - OCR/document specialist"
   echo "  minicpm-ocr-1.0     ~0.81 GB  (Q8_0) + 0.90 GB mmproj - doc parse OCR EN/zh + DSpark draft paired"
   echo "  minicpm-ocr-jev     ~2.01 GB  (Q8_0) + 0.67 GB mmproj - OCR quality scorer (decision, CPU-only)"
-  echo "  pingo-ptbr-edge     ~8.8 MB   (repo inteiro: wasm 308 KB + lexicon 932 KB + C/esp32/weights) - TTS pt-BR 379k params, CPU-only, bridge node/wasm"
+  echo "  pingo-ptbr-edge     ~5.6 MB   (repo v2: fonte C + 148 KiB de pesos + samples) - TTS pt-BR 199k params, 24 kHz, CPU-only, bridge chama c/say"
   echo "  nomic-embed-text-v2-moe  ~0.33 GB  (Q4_K_M) - Embedding, RAG/search/similarity"
   echo "  nemotron-3-embed-1b      ~1.2 GB   (Q8_0)   - Embedding, multilingual RAG (MANUAL CONVERSION)"
   echo "  nanbeige4.2-3b       ~2.40 GB  (Q4_K_M) - Looped Transformer 3B, thinking + XML tools (nanbeige fork)"
@@ -553,15 +553,16 @@ show_sizes() {
 case "${1:-qwen3.5-4b}" in
 
   "pingo-ptbr-edge")
-    # Repo inteiro (nao e arquivo unico): runtime node/wasm + C/esp32 + pesos.
+    # Repo inteiro (nao e arquivo unico): v2 = fonte C + pesos 148 KiB + samples.
     pingo_dst="$MODELS_DIR/audio/pingo-ptbr-edge"
-    if [[ -f "$pingo_dst/web/public/pingo_edge.wasm" ]]; then
+    if [[ -f "$pingo_dst/model.safetensors" ]]; then
       echo "  ✓ Already exists: $pingo_dst"
     else
       mkdir -p "$pingo_dst"
       hf download semfence/pingo-ptbr-edge --local-dir "$pingo_dst"
       echo "  ✓ Downloaded: $pingo_dst"
     fi
+    [[ -x "$pingo_dst/c/say" ]] || { make -C "$pingo_dst/c" >/dev/null && echo "  ✓ Built: $pingo_dst/c/say"; }
     ;;
   *)
     download_model "$1"
