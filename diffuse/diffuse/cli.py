@@ -153,10 +153,11 @@ def _model_installed(info: dict) -> bool:
         wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
         return (wgp / "flux3_image_klein_sd_int8_convrot.safetensors").exists()
     elif backend == "krea2_wan2gp":
-        # Weights live in the WanGP ckpts/ tree (GonzaLomo DiT baixado à mão
-        # do Civitai)
+        # Weights live in the WanGP ckpts/ tree; um DiT por entry
+        # (dir krea2-wan2gp = GonzaLomo v5.0, dir kreamagine-wan2gp = Kreamagine v1.0)
         wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
-        return (wgp / "gonzalomo_krea2_v5_int8_convrot.safetensors").exists()
+        dit = "Kreamagine-INT8-ConvRot.safetensors" if model_dir == "kreamagine-wan2gp" else "gonzalomo_krea2_v5_int8_convrot.safetensors"
+        return (wgp / dit).exists()
     elif backend == "h3img_wan2gp":
         # H3-Image oficial: distingue a instalação a LoRA pDMD 2-step +
         # o DiT pruned_rank8 no ckpt (VAE e TE compartilhados)
@@ -682,7 +683,7 @@ def main() -> None:
         elif backend_type == "ideogram46_wan2gp":
             args.steps = 12          # receita oficial 4.6 Dev (V4_6_TURBO_12, sem CFG)
         elif backend_type == "krea2_wan2gp":
-            args.steps = 6           # receita empirica do dono (11/dez: CFG 1 + 6 steps; def upstream RAW = 52/cfg 3.5)
+            args.steps = model_info.get("sample_steps", 6)  # krea2 (GonzaLomo v5): 6 (regua do dono; def RAW 52); kreamagine: 8 (Turbo)
         elif backend_type == "agate":
             args.steps = 50
         elif backend_type == "tessera":
@@ -1533,22 +1534,25 @@ def _run_krea2_wan2gp_image(
     width: int,
     height: int,
 ) -> None:
-    """Krea 2 (GonzaLomo v5.0) T2I RAW via WanGP def nativo (`defaults/krea2_gonzalomo_v5.json`).
+    """Krea 2 family T2I via WanGP def nativo: GonzaLomo v5.0 (krea2, arch
+    krea2_raw) e Kreamagine v1.0 (kreamagine, arch krea2_turbo).
 
-    Repack int8_convrot clean + TE Qwen3-VL-4B (espelho Fibo2) + VAE qwen_image,
-    receita RAW do def upstream (52 steps, CFG 3.5). T2I only: os modos
-    turbo/edit do handler pertencem as variantes oficiais Krea2 (Identity Edit
-    LoRA) — o fine-tune não declara essa destilação.
+    Repack int8_convrot clean + TE Qwen3-VL-4B (espelho Fibo2) + VAE qwen_image;
+    receita e model_type vem do registry (sample_steps / cfg_scale /
+    wangp_model_type). T2I only: os modos edit do handler pertencem as
+    variantes oficiais Krea2 (Identity Edit LoRA).
     """
     from diffuse.backends.wan2gp import (
         load_pipeline_wan2gp,
         generate_image_wan2gp,
     )
 
-    steps = args.steps if args.steps is not None else 6
-    guidance = args.cfg if args.cfg is not None else 1.0
+    wangp_model_type = model_info.get("wangp_model_type", "krea2_gonzalomo_v5")
+    steps = args.steps if args.steps is not None else model_info.get("sample_steps", 6)
+    guidance = args.cfg if args.cfg is not None else model_info.get("cfg_scale", 1.0)
 
-    print(f"  \U0001f3a8 Krea 2 (GonzaLomo v5.0) T2I")
+    title = "Kreamagine v1.0 (RealRebelAI)" if wangp_model_type == "krea2_kreamagine" else "Krea 2 (GonzaLomo v5.0)"
+    print(f"  \U0001f3a8 {title} T2I")
     print(f"     {width}x{height}, {steps} steps, cfg={guidance}, seed={seed}")
 
     enhanced = None
@@ -1587,8 +1591,8 @@ def _run_krea2_wan2gp_image(
     output_path, diffusion_time, peak_hbm = generate_image_wan2gp(
         config, prompt, seed, width, height, output_path,
         steps=steps, cfg_scale=guidance,
-        model_type="krea2_gonzalomo_v5",
-        unit_name="diffuse-krea2", lora_root_name="krea2",
+        model_type=wangp_model_type,
+        unit_name=f"diffuse-{model_name}", lora_root_name="krea2",
     )
     wall_time = time.perf_counter() - wall_t0
 

@@ -217,13 +217,34 @@ def load_pipeline_wan2gp(model_name: str, model_root: Path | None = None) -> tup
             "VAE qwen": wgp_dir / "ckpts" / "qwen_vae.safetensors",
         }
         missing_processor = [
-            name for name in ("chat_template.jinja", "fibo2_encoder_config.json",
-                              "fibo2_processor_config.json", "tokenizer.json", "tokenizer_config.json")
+            name for name in ("config.json", "preprocessor_config.json", "chat_template.jinja",
+                              "fibo2_encoder_config.json", "fibo2_processor_config.json",
+                              "tokenizer.json", "tokenizer_config.json")
             if not (wgp_dir / "ckpts" / "Qwen3-VL-4B-Instruct" / name).exists()
         ]
         if missing_processor:
             raise FileNotFoundError(
                 f"WanGP krea2 processor files missing in ckpts/Qwen3-VL-4B-Instruct/: {missing_processor}"
+            )
+    elif model_name == "kreamagine":
+        # Kreamagine v1.0 (RealRebelAI): finetune de estilo do Krea-2-Turbo.
+        # Def WanGP defaults/krea2_kreamagine.json (model_type krea2_kreamagine,
+        # architecture krea2_turbo). DiT INT8 ConvRot formato ComfyUI native
+        # (groupsize 256); TE/VAE os compartilhados do krea2.
+        checks = {
+            "transformer Kreamagine int8_convrot": wgp_dir / "ckpts" / "Kreamagine-INT8-ConvRot.safetensors",
+            "TE Qwen3-VL-4B int8_convrot": wgp_dir / "ckpts" / "Qwen3-VL-4B-Instruct" / "Qwen3-VL-4B-Instruct_int8_convrot.safetensors",
+            "VAE qwen": wgp_dir / "ckpts" / "qwen_vae.safetensors",
+        }
+        missing_processor = [
+            name for name in ("config.json", "preprocessor_config.json", "chat_template.jinja",
+                              "fibo2_encoder_config.json", "fibo2_processor_config.json",
+                              "tokenizer.json", "tokenizer_config.json")
+            if not (wgp_dir / "ckpts" / "Qwen3-VL-4B-Instruct" / name).exists()
+        ]
+        if missing_processor:
+            raise FileNotFoundError(
+                f"WanGP kreamagine processor files missing in ckpts/Qwen3-VL-4B-Instruct/: {missing_processor}"
             )
     else:
         raise ValueError(f"load_pipeline_wan2gp: unsupported model {model_name}")

@@ -245,6 +245,9 @@ MODELS: dict[str, dict] = {
         "backend_id": "krea2-wan2gp",
         "dir": "krea2-wan2gp",  # weights live in WanGP ckpts/, not here
         "backend_type": "krea2_wan2gp",
+        "wangp_model_type": "krea2_gonzalomo_v5",
+        "sample_steps": 6,
+        "cfg_scale": 1.0,
         "lora_root": "krea2",
         "category": "image",
         "bits": "INT8 ConvRot (GBRX repack)",
@@ -254,6 +257,33 @@ MODELS: dict[str, dict] = {
         "default_size": (1024, 1024),
         "components": [
             {"name": "gonzalomo_krea2_v5_int8_convrot.safetensors (DiT GonzaLomo v5.0)", "path": "Wan2GP/ckpts/gonzalomo_krea2_v5_int8_convrot.safetensors", "size_gb": 13.18},
+            {"name": "Qwen3-VL-4B-Instruct_int8_convrot.safetensors (TE, compartilhado com fibo2/flux3)", "path": "Wan2GP/ckpts/Qwen3-VL-4B-Instruct/Qwen3-VL-4B-Instruct_int8_convrot.safetensors", "size_gb": 4.84},
+            {"name": "qwen_vae.safetensors (VAE qwen_image, compartilhado)", "path": "Wan2GP/ckpts/qwen_vae.safetensors", "size_gb": 0.25},
+        ],
+    },
+    # Krea 2 - Kreamagine v1.0 (RealRebelAI, HF realrebelai/Kreamagine_v1.0):
+    # finetune de ESTILO do Krea-2-Turbo (dataset do Grok Imagine v0.9/v1.0;
+    # LoRA Kreamagine_LoRA mergeada a 0.75). Mesma arch do Turbo
+    # (krea2_turbo: 8 steps, cfg 0), DiT INT8 ConvRot formato ComfyUI native
+    # (groupsize 256, per_row), 878 tensores (mesmo set do gonzalomo). TE
+    # Qwen3-VL-4B + VAE qwen compartilhados com o krea2. Def WanGP:
+    # defaults/krea2_kreamagine.json (model_type krea2_kreamagine).
+    "kreamagine": {
+        "backend_id": "kreamagine-wan2gp",
+        "dir": "kreamagine-wan2gp",  # weights live in WanGP ckpts/, not here
+        "backend_type": "krea2_wan2gp",
+        "wangp_model_type": "krea2_kreamagine",
+        "sample_steps": 8,
+        "cfg_scale": 0.0,
+        "lora_root": "krea2",
+        "category": "image",
+        "bits": "INT8 ConvRot (Comfy native, groupsize 256)",
+        "description": "Kreamagine v1.0 (RealRebelAI) - finetune de estilo do Krea-2-Turbo (luz mais agressiva, mais micro-detalhe), T2I 8 steps cfg 0, TE Qwen3-VL-4B, VAE qwen, via WanGP def nativo",
+        "enhance_model": "ornith-1.5-35b-heretic",
+        "enhance_type": "krea2",
+        "default_size": (1024, 1024),
+        "components": [
+            {"name": "Kreamagine-INT8-ConvRot.safetensors (DiT Kreamagine v1.0)", "path": "Wan2GP/ckpts/Kreamagine-INT8-ConvRot.safetensors", "size_gb": 13.16},
             {"name": "Qwen3-VL-4B-Instruct_int8_convrot.safetensors (TE, compartilhado com fibo2/flux3)", "path": "Wan2GP/ckpts/Qwen3-VL-4B-Instruct/Qwen3-VL-4B-Instruct_int8_convrot.safetensors", "size_gb": 4.84},
             {"name": "qwen_vae.safetensors (VAE qwen_image, compartilhado)", "path": "Wan2GP/ckpts/qwen_vae.safetensors", "size_gb": 0.25},
         ],
