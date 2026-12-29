@@ -1,0 +1,63 @@
+# ---- MiniCPM-o 5.5 (OpenBMB, 35B-A3B MoE omni) — llama.cpp-omni (fork tc-mb) + ponte omni_lane.py ----
+# Lane: omni_lane.py (ponte OpenAI-compat /v1/chat/completions: texto + imagem) que spawna o
+#   llama-omni-server (build local CUDA sm_86 em ~/git/llama.cpp-omni/build/bin). O server do fork
+#   NAO tem /v1/chat/completions: fala /v1/stream/omni_init -> prefill -> decode SSE + WS /backend.
+# Pesos (openbmb/MiniCPM-o-5_5-gguf, oficial, 29/dez/2026 — ~24,6 GB):
+#   MiniCPM-o-5_5-Q4_K_M.gguf 21,17 GB + vision F16 1,11 + audio F16 0,63 + tts F16 0,84 +
+#   projector 4 MB + token2wav-gguf/ (~0,83). Dir: ~/.llama-models/minicpm-o-5_5-gguf/.
+# Engine: experts na RAM (--n-cpu-moe 40), trunk na GPU (VRAM ~4,4 GB a 32K; 16K na lane).
+# Sampling do model card: temp 0.6, top_p 0.95, top_k 20 (defaults da ponte).
+# SEM efforts: o modelo nao tem reasoning_effort por niveis (template so tem enable_thinking bool;
+#   o path stream do o5 nao expoe o toggle) -> capabilities sem reasoning.
+# Visao: a ponte aceita image_url (data URL/base64); no path simplex do o5 o decode as vezes entra
+#   em loop de '?' (instabilidade vista em 3/4 tentativas; texto ok).
+minicpm-o-5.5:
+  name: MiniCPM-o 5.5
+  description: "OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Fala, ouve e ve (full-duplex nativo no engine; aqui chat OpenAI texto+imagem). 16K nesta lane (256K nativo); sampling do card (temp 0.6, top_k 20, top_p 0.95)."
+  tags: [vis]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: 'env -u PYTHONPATH ${omni_py} ${omni_lane} --port ${PORT}
+    --engine ${omni_engine}
+    --model ${models_dir}/minicpm-o-5_5-gguf/MiniCPM-o-5_5-Q4_K_M.gguf
+    --model-id minicpm-o-5.5
+    --ctx 16384
+    --n-cpu-moe 40
+    --temp 0.6 --top-p 0.95 --top-k 20
+    --engine-cwd ${env.HOME}
+    '
+  filters:
+    stripParams: temperature, top_p, top_k, min_p, repeat_penalty, presence_penalty, frequency_penalty, seed, stop, max_tokens
+  ttl: 0
+  concurrencyLimit: 1
+  health_check_timeout: 600
+  capabilities:
+    in:
+    - text
+    - image
+    out:
+    - text
+    tools: false
+    reranker: false
+    context: 16384
+  metadata:
+    size: "~21.17 GB Q4_K_M + 1.11 vision + 0.63 audio + 0.84 tts + 0.83 token2wav"
+    context: 16384
+    vram_usage: "~4,4 GB VRAM (trunk na GPU; experts 21 GB em RAM via --n-cpu-moe 40; KV f16)"
+    source: "openbmb/MiniCPM-o-5_5-gguf (Q4_K_M + vision/audio/tts F16 + token2wav-gguf), 29/dez/2026; engine tc-mb/llama.cpp-omni (7a44ba2, build local)"
+    kv_cache: f16
+    features:
+      completion: true
+      tools: false
+      thinking: false
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: false
+    architecture: minicpmo
+    parameters: 35000000000
+    context_length: 16384
+    embedding_length: 2048
+    quantization: Q4_K_M
+    note: "Lane nova 29/dez/2026. Texto ok (~3 s/ resposta curta, decode ~30-48 t/s medido na ponte). Visao: engine simplex o5 loopa em parte das tentativas. Audio/TTS/duplex existem no engine (WS /backend) mas nao sao expostos na ponte."
