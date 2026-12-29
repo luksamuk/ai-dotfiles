@@ -1,86 +1,132 @@
 #!/usr/bin/env python3
 """pingo-bridge — rota OpenAI-compatible /v1/audio/speech para o semfence/pingo-ptbr-edge.
 
-Pingo pt-BR Edge: TTS pt-BR de 379.814 params (acustico 270k em 4 bits + vocoder
-FARGAN xxs 110k int8), CPU-only, feito para ESP32-S3. O runtime no host e o
-WebAssembly do proprio repo (web/public/pingo_edge.wasm, 308 KB) + o fonemizador
-dizione (lexicon.tsv 932 KB) em node >= 18 SEM dependencias; o bridge chama o
-js/cli.mjs do repo por requisicao (carga 0,08 s + sintese 37x tempo real).
+Pingo pt-BR Edge v2 (29/dez/2026): TTS pt-BR de 199.318 params em 148 KiB (leitor
+117.329 em 4 bits + vocoder 81.989 em 8 bits), CPU-only. Texto comum entra e vira
+letras dentro do proprio modelo (sem dicionario nem fonemas); saida 24 kHz mono.
+O runtime no host e o C puro do repo (c/say, compilado com make -C c, libm only,
+~950x tempo real em um nucleo, primeiro som em 0.3 ms, 250 KiB de RAM de trabalho).
 
 Padrao stt-bridge/woof-bridge da casa: processo unico, /health pro swap,
 POST /v1/audio/speech {input, voice, speed} e /v1/audio/voices no shape da casa.
+Texto longo (limite do C: 8191 bytes apos expandir numeros) e fatiado por frase
+em pedacos de ~1500 chars e os PCMs sao concatenados num WAV so.
 
 ROTAS
   GET  /health            -> 200 ok
-  GET  /v1/audio/voices   -> {"aliases": {}, "voices": ["F_s4", "M_sm4"]}
-  POST /v1/audio/speech   -> WAV 16 kHz mono s16
+  GET  /v1/audio/voices   -> {"aliases": {}, "voices": ["female", "male"]}
+  POST /v1/audio/speech   -> WAV 24 kHz mono s16
 
 VOZES
-  F_s4 (feminina) | M_sm4 (masculina). Aliases OpenAI do playground do swap
-  (SpeechInterface hardcodeia os 6 nomes): coral/fable/nova/shimmer -> F_s4,
-  alloy/echo/onyx -> M_sm4.
+  female (0) | male (1). Aliases OpenAI do playground do swap (SpeechInterface
+  hardcodeia os 6 nomes) e os nomes da v1: coral/fable/nova/shimmer/F_s4 -> female,
+  alloy/echo/onyx/M_sm4 -> male.
 
 HIGIENE DE DISCO
-  WAV temporario em /dev/shm/pingo-edge, apagado no finally (nunca toca disco).
+  WAVs temporarios em /dev/shm/pingo-edge, apagados no finally (nunca toca disco).
 
 AMBIENTE
   PINGO_EDGE_DIR  checkout do repo (default ~/.llama-models/audio/pingo-ptbr-edge)
-  PINGO_NODE      binario node (default /usr/bin/node, fallback PATH)
+  PINGO_SAY       binario C (default $PINGO_EDGE_DIR/c/say)
   PINGO_TMPDIR    temporarios (default /dev/shm/pingo-edge)
   Uso: pingo-bridge --port PORT
 """
+import io
 import json
 import os
-import shutil
+import re
 import subprocess
 import sys
 import threading
 import time
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPO = os.environ.get("PINGO_EDGE_DIR", os.path.expanduser("~/.llama-models/audio/pingo-ptbr-edge"))
-CLI = os.path.join(REPO, "js", "cli.mjs")
+SAY = os.environ.get("PINGO_SAY", os.path.join(REPO, "c", "say"))
 WAVDIR = os.environ.get("PINGO_TMPDIR", "/dev/shm/pingo-edge")
+RATE = 24000
 _PORT = int(os.environ.get("PORT", "0") or 0)
 
-CANON = {"f_s4": "F_s4", "m_sm4": "M_sm4"}
-ALIAS = {"coral": "F_s4", "fable": "F_s4", "nova": "F_s4", "shimmer": "F_s4",
-         "alloy": "M_sm4", "echo": "M_sm4", "onyx": "M_sm4"}
-DEFAULT_VOICE = "F_s4"
-VOICES = ["F_s4", "M_sm4"]
+VOICE_INDEX = {"female": 0, "male": 1}
+ALIAS = {"coral": "female", "fable": "female", "nova": "female", "shimmer": "female",
+         "f_s4": "female", "alloy": "male", "echo": "male", "onyx": "male", "m_sm4": "male"}
+DEFAULT_VOICE = "female"
+VOICES = ["female", "male"]
 TIMEOUT = 180
 SLOTS = threading.BoundedSemaphore(4)
+CHUNK_CHARS = 1500
 
 
-def _node():
-    node = os.environ.get("PINGO_NODE", "")
-    if node:
-        return node
-    if os.access("/usr/bin/node", os.X_OK):
-        return "/usr/bin/node"
-    return shutil.which("node") or "node"
+def _split_long(sentence, limit):
+    parts = []
+    while len(sentence) > limit:
+        cut = max(sentence.rfind(", ", 0, limit), sentence.rfind(" ", 0, limit))
+        if cut < limit // 2:
+            cut = limit
+        parts.append(sentence[:cut].rstrip(" ,"))
+        sentence = sentence[cut:].lstrip(" ,")
+    if sentence:
+        parts.append(sentence)
+    return parts
+
+
+def text_chunks(text, limit=CHUNK_CHARS):
+    """Fatia por frase e agrupa em pedacos <= limit chars (limite do C: 8191 bytes)."""
+    flat = " ".join(text.split())
+    sentences = [s for s in re.split(r"(?<=[.!?\u2026])\s+", flat) if s]
+    out, cur = [], ""
+    for s in sentences:
+        if len(s) > limit:
+            if cur:
+                out.append(cur)
+                cur = ""
+            out.extend(_split_long(s, limit))
+            continue
+        if cur and len(cur) + 1 + len(s) > limit:
+            out.append(cur)
+            cur = s
+        else:
+            cur = (cur + " " + s) if cur else s
+    if cur:
+        out.append(cur)
+    return out or [flat]
 
 
 def synth(text, voice, speed):
-    """Roda o cli.mjs do repo (um node por requisicao) e devolve os bytes do WAV."""
+    """Roda c/say por pedaco e devolve os bytes de um WAV 24 kHz mono concatenado."""
     os.makedirs(WAVDIR, exist_ok=True)
-    tmp = os.path.join(WAVDIR, "pingo_%d_%d.wav" % (os.getpid(), int(time.time() * 1e6) % 1000000000))
+    base = "pingo_%d_%d" % (os.getpid(), int(time.time() * 1e6) % 1000000000)
+    frames = []
     try:
         with SLOTS:
-            proc = subprocess.run(
-                [_node(), CLI, text, "-o", tmp, "--voice", voice, "--speed", "%g" % speed],
-                capture_output=True, timeout=TIMEOUT)
-        if proc.returncode != 0 or not os.path.exists(tmp):
-            msg = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
-            raise RuntimeError(msg[-400:] or "node exit %d" % proc.returncode)
-        with open(tmp, "rb") as fh:
-            return fh.read()
+            for i, part in enumerate(text_chunks(text)):
+                tmp = os.path.join(WAVDIR, "%s_%d.wav" % (base, i))
+                try:
+                    proc = subprocess.run(
+                        [SAY, part, tmp, str(VOICE_INDEX[voice]), "%g" % speed],
+                        capture_output=True, timeout=TIMEOUT)
+                    if proc.returncode != 0 or not os.path.exists(tmp):
+                        msg = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
+                        raise RuntimeError(msg[-400:] or "say exit %d" % proc.returncode)
+                    with wave.open(tmp, "rb") as w:
+                        frames.append(w.readframes(w.getnframes()))
+                finally:
+                    if os.path.exists(tmp):
+                        try:
+                            os.remove(tmp)
+                        except OSError:
+                            pass
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(RATE)
+            for f in frames:
+                out.writeframes(f)
+        return buf.getvalue()
     finally:
-        if os.path.exists(tmp):
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
+        pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -120,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(text) > 20000:
             return self._json(400, {"error": "texto longo demais"})
         raw_voice = str(body.get("voice") or DEFAULT_VOICE).strip().lower()
-        voice = CANON.get(raw_voice) or ALIAS.get(raw_voice) or DEFAULT_VOICE
+        voice = raw_voice if raw_voice in VOICE_INDEX else ALIAS.get(raw_voice, DEFAULT_VOICE)
         try:
             speed = float(body.get("speed") or 1.0)
         except (TypeError, ValueError):
@@ -132,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(504, {"error": "sintese excedeu %ds" % TIMEOUT})
         except Exception as exc:
             msg = str(exc)
-            return self._json(400 if "only reads Brazilian Portuguese" in msg else 500, {"error": msg})
+            return self._json(400 if "text too long" in msg else 500, {"error": msg})
         self._send(200, wav, "audio/wav")
 
     def log_message(self, *args):
