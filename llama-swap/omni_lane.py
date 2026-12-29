@@ -135,10 +135,10 @@ def engine_ensure():
 
 def _content_parts(c):
     if c is None:
-        return [], []
+        return [], [], []
     if isinstance(c, str):
-        return [c], []
-    texts, imgs = [], []
+        return [c], [], []
+    texts, imgs, audios = [], [], []
     if isinstance(c, list):
         for p in c:
             if not isinstance(p, dict):
@@ -151,7 +151,20 @@ def _content_parts(c):
                 url = iu.get("url") if isinstance(iu, dict) else (iu or p.get("url"))
                 if url:
                     imgs.append(url)
-    return texts, imgs
+            elif t in ("input_audio", "audio"):
+                ia = p.get("input_audio") or p.get("audio") or {}
+                if isinstance(ia, dict) and ia.get("data"):
+                    audios.append((ia.get("data"), ia.get("format") or "wav"))
+    return texts, imgs, audios
+
+
+def _save_audio(b64_data, fmt, idx=0):
+    raw = base64.b64decode(b64_data)
+    ext = (fmt or "wav").lower().replace("x-wav", "wav")
+    path = os.path.join(IMG_DIR, "aud_%d_%s.%s" % (int(time.time()), idx, ext))
+    with open(path, "wb") as f:
+        f.write(raw)
+    return path
 
 
 def _save_image(url, idx):
@@ -178,12 +191,13 @@ def _save_image(url, idx):
 
 def build_turn_text(messages):
     """Flattena o historico: primeiro user cru (estado apos system prompt =
-    '<|im_start|>user\\n'), depois '<|im_end|>\\n<|im_start|>{role}\\n' + conteudo."""
+    '<|im_start|>user\\n'), depois '<|im_end|>\\n<|im_start|>{role}\\n' + conteudo.
+    Devolve (text, images, audios)."""
     system_texts = []
     turns = []
     for m in messages:
         role = m.get("role", "user")
-        texts, imgs = _content_parts(m.get("content"))
+        texts, imgs, auds = _content_parts(m.get("content"))
         t = "".join(texts).strip()
         if role == "system":
             if t:
@@ -191,13 +205,14 @@ def build_turn_text(messages):
             continue
         if role not in ("user", "assistant"):
             role = "user"
-        turns.append((role, t, imgs))
+        turns.append((role, t, imgs, auds))
     if not turns:
-        turns = [("user", "", [])]
+        turns = [("user", "", [], [])]
     first = True
     text = ""
     images = []
-    for role, t, imgs in turns:
+    audios = []
+    for role, t, imgs, auds in turns:
         if first:
             first = False
             pre = ""
@@ -207,13 +222,15 @@ def build_turn_text(messages):
         else:
             text += "<|im_end|>\n<|im_start|>%s\n" % role + t
         images.extend(imgs)
+        audios.extend(auds)
     if turns[-1][0] != "user":
         text += "<|im_end|>\n<|im_start|>user\n"
-    return text, images
+    return text, images, audios
 
 
-def run_turn(text, images):
-    """omni_init + prefill 0 + prefill 1 (+imagem) + decode. Devolve (content, meta)."""
+def run_turn(text, images, audios=None):
+    """omni_init + prefill 0 + prefill 1 (+imagem/audio) + decode. Devolve (content, meta)."""
+    audios = audios or []
     media_type = 2 if images else 1
     r = _post("/v1/stream/omni_init", {
         "media_type": media_type, "use_tts": False,
@@ -222,6 +239,8 @@ def run_turn(text, images):
     body = {"audio_path_prefix": "", "cnt": 1, "text": text}
     if images:
         body["img_path_prefix"] = _save_image(images[-1], 0)
+    if audios:
+        body["audio_path_prefix"] = _save_audio(audios[-1][0], audios[-1][1], 0)
     r = _post("/v1/stream/prefill", body)
 
     # decode SSE
@@ -254,6 +273,49 @@ def run_turn(text, images):
 
 
 # --------------------------------------------------------------------------
+# TTS (OpenAI /v1/audio/speech)
+
+def run_tts(text):
+    """omni_init(use_tts) -> prefill text -> decode -> junta os wav chunks (mono 24k)."""
+    import glob
+    import io
+    import re
+    import wave
+    outdir = tempfile.mkdtemp(prefix="omni-tts-")
+    _post("/v1/stream/omni_init", {
+        "media_type": 1, "use_tts": True, "duplex_mode": False,
+        "fc_mode": False, "output_dir": outdir})
+    _post("/v1/stream/prefill", {"audio_path_prefix": "", "cnt": 0})
+    _post("/v1/stream/prefill", {"audio_path_prefix": "", "cnt": 1, "text": text})
+    _post("/v1/stream/decode", {"stream": False}, timeout=1200)
+    wavdir = os.path.join(outdir, "round_000", "tts_wav")
+    flag = os.path.join(wavdir, "generation_done.flag")
+    t0 = time.time()
+    while time.time() - t0 < 180 and not os.path.exists(flag):
+        time.sleep(0.5)
+    merged = os.path.join(wavdir, "tts_output_merged.wav")
+    if os.path.exists(merged) and os.path.getsize(merged) > 0:
+        with open(merged, "rb") as f:
+            return f.read()
+    chunks = sorted(glob.glob(os.path.join(wavdir, "wav_*.wav")),
+                    key=lambda q: int(re.search(r"wav_(\d+)\.wav$", q).group(1)))
+    if not chunks:
+        raise RuntimeError("TTS nao gerou wav (dir %s)" % wavdir)
+    buf = io.BytesIO()
+    w = None
+    for c in chunks:
+        with wave.open(c, "rb") as r:
+            if w is None:
+                w = wave.open(buf, "wb")
+                w.setnchannels(r.getnchannels())
+                w.setsampwidth(r.getsampwidth())
+                w.setframerate(r.getframerate())
+            w.writeframes(r.readframes(r.getnframes()))
+    w.close()
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------
 # HTTP
 
 class Handler(BaseHTTPRequestHandler):
@@ -276,6 +338,35 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(n) if n else b"{}"
         return json.loads(raw.decode() or "{}")
+
+    def _handle_speech(self):
+        try:
+            body = self._read_json()
+        except Exception as e:
+            self._send_json(400, {"error": {"message": "json invalido: %s" % e}})
+            return
+        text = (body.get("input") or "").strip()
+        if not text:
+            self._send_json(400, {"error": {"message": "input e obrigatorio"}})
+            return
+        with LOCK:
+            t0 = time.time()
+            try:
+                engine_ensure()
+                audio = run_tts(text)
+                STATE["requests"] += 1
+                STATE["last_dur"] = round(time.time() - t0, 2)
+            except Exception as e:
+                STATE["errors"] += 1
+                STATE["last_err"] = str(e)
+                log("erro no TTS:", repr(e))
+                self._send_json(500, {"error": {"message": str(e), "type": "omni_lane_error"}})
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(len(audio)))
+        self.end_headers()
+        self.wfile.write(audio)
 
     def do_GET(self):
         p = self.path.split("?")[0]
@@ -304,6 +395,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = self.path.split("?")[0]
+        if p == "/v1/audio/speech":
+            self._handle_speech()
+            return
         if p != "/v1/chat/completions":
             self._send_json(404, {"error": "not found"})
             return
@@ -322,8 +416,8 @@ class Handler(BaseHTTPRequestHandler):
             t0 = time.time()
             try:
                 engine_ensure()
-                text, images = build_turn_text(messages)
-                content, meta = run_turn(text, images)
+                text, images, audios = build_turn_text(messages)
+                content, meta = run_turn(text, images, audios)
                 STATE["requests"] += 1
                 STATE["last_dur"] = round(time.time() - t0, 2)
                 STATE["last_media_type"] = meta.get("media_type")

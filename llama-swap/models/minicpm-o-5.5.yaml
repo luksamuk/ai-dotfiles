@@ -13,8 +13,8 @@
 #   em loop de '?' (instabilidade vista em 3/4 tentativas; texto ok).
 minicpm-o-5.5:
   name: MiniCPM-o 5.5
-  description: "OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Fala, ouve e ve (full-duplex nativo no engine; aqui chat OpenAI texto+imagem). 16K nesta lane (256K nativo); sampling do card (temp 0.6, top_k 20, top_p 0.95)."
-  tags: [vis]
+  description: "OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Fala, ouve e ve: chat texto+audio+imagem e TTS via /v1/audio/speech (full-duplex nativo fica no engine). 16K nesta lane (256K nativo); sampling do card (temp 0.6, top_k 20, top_p 0.95)."
+  tags: [vis, audio]
   proxy: http://127.0.0.1:${PORT}
   checkEndpoint: /health
   cmd: 'env -u PYTHONPATH ${omni_py} ${omni_lane} --port ${PORT}
@@ -34,12 +34,16 @@ minicpm-o-5.5:
   capabilities:
     in:
     - text
+    - audio
     - image
     out:
     - text
+    - audio
     tools: false
     reranker: false
     context: 16384
+    voices:
+    - default
   metadata:
     size: "~21.17 GB Q4_K_M + 1.11 vision + 0.63 audio + 0.84 tts + 0.83 token2wav"
     context: 16384
@@ -53,7 +57,7 @@ minicpm-o-5.5:
       vision: true
       embedding: false
       insert: false
-      audio: false
+      audio: true
       image: false
     architecture: minicpmo
     parameters: 35000000000
