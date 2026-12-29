@@ -13,7 +13,7 @@
 #   em loop de '?' (instabilidade vista em 3/4 tentativas; texto ok).
 minicpm-o-5.5:
   name: MiniCPM-o 5.5
-  description: "OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Fala, ouve e ve: chat texto+audio+imagem e TTS via /v1/audio/speech (full-duplex nativo fica no engine). 16K nesta lane (256K nativo); sampling do card (temp 0.6, top_k 20, top_p 0.95)."
+  description: "OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Subir a lane sobe o painel duplex (MiniCPM-o-Demo) em http://127.0.0.1:9529 (gateway+worker+frontend como filhos; chat OpenAI desligado nesse modo). Visao/audio/TTS ficam na CPU (6GB); 16K; sampling do card (temp 0.6, top_k 20, top_p 0.95)."
   tags: [vis, audio]
   proxy: http://127.0.0.1:${PORT}
   checkEndpoint: /health
@@ -25,6 +25,7 @@ minicpm-o-5.5:
     --n-cpu-moe 40
     --temp 0.6 --top-p 0.95 --top-k 20
     --engine-cwd ${env.HOME}
+    --demo
     '
   filters:
     stripParams: temperature, top_p, top_k, min_p, repeat_penalty, presence_penalty, frequency_penalty, seed, stop, max_tokens

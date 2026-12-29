@@ -29,6 +29,7 @@ import argparse
 import base64
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -100,9 +101,11 @@ def engine_start():
            "--host", "127.0.0.1", "--port", str(port)]
     logf = open(ARGS.engine_log, "ab") if ARGS.engine_log else subprocess.DEVNULL
     log("spawn engine:", " ".join(cmd))
+    env = os.environ.copy()
+    # (OMNI_VISION_CPU=1 e OMNI_APM_CPU=1 quebram no fork: GGML_ASSERT cur_backend_id / backend sched)
     STATE["engine"] = subprocess.Popen(
         cmd, cwd=ARGS.engine_cwd, stdout=logf, stderr=logf,
-        stdin=subprocess.DEVNULL)
+        stdin=subprocess.DEVNULL, env=env)
     # espera o health do engine
     t0 = time.time()
     while time.time() - t0 < 300:
@@ -115,6 +118,8 @@ def engine_start():
             if st == 200:
                 STATE["engine_ready"] = True
                 log("engine pronto (porta %d, %.1fs)" % (port, time.time() - t0))
+                if ARGS.demo:
+                    demo_start()
                 return
         except Exception:
             pass
@@ -128,6 +133,91 @@ def engine_ensure():
         engine_start()
     if not STATE["engine_ready"]:
         raise RuntimeError(STATE["last_err"] or "engine nao pronto")
+
+
+# --------------------------------------------------------------------------
+# demo: painel MiniCPM-o-Demo (gateway + worker + frontend) pendurado na lane
+
+def _spawn_child(name, cmd, cwd=None):
+    """Spawna um filho do demo em sessao propria (killpg no cleanup)."""
+    logdir = os.path.dirname(ARGS.engine_log) if ARGS.engine_log else tempfile.gettempdir()
+    path = os.path.join(logdir, "omni-demo-%s.log" % name)
+    f = open(path, "ab")
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=f,
+                         stdin=subprocess.DEVNULL, start_new_session=True)
+    STATE.setdefault("demo_pids", []).append(p)
+    log("demo: %s pid=%d" % (name, p.pid))
+    return p
+
+
+def demo_start():
+    """omni_init duplex (tts/t2w na CPU p/ caber em 6GB) + gateway + worker + app."""
+    try:
+        d = ARGS.demo_dir
+        body = {"media_type": 2, "duplex_mode": True, "use_tts": True,
+                "fc_mode": False, "vision_backend": "metal",
+                "output_dir": os.path.join(tempfile.gettempdir(), "omni-demo-out")}
+        if ARGS.demo_tts_cpu:
+            body["tts_gpu_layers"] = 0
+            body["token2wav_device"] = "cpu"
+        _post("/v1/stream/omni_init", body)
+        STATE["demo_ready"] = True
+        log("demo: omni_init duplex ok")
+        py = ARGS.demo_python
+        _spawn_child("gateway", [py, os.path.join(d, "cpp/gateway.py"),
+                                 "--host", "127.0.0.1", "--port", str(ARGS.demo_gateway_port),
+                                 "--internal-host", "127.0.0.1",
+                                 "--internal-port", str(ARGS.demo_gateway_internal_port)])
+        gw = "http://127.0.0.1:%d/v1/models" % ARGS.demo_gateway_port
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            try:
+                urllib.request.urlopen(gw, timeout=2)
+                break
+            except Exception:
+                time.sleep(0.5)
+        _spawn_child("worker", [py, os.path.join(d, "cpp/worker.py"),
+                                "--host", "127.0.0.1", "--port", str(ARGS.demo_worker_port),
+                                "--backend-server-url", "http://127.0.0.1:%d" % STATE["engine_port"],
+                                "--gateway-url", "http://127.0.0.1:%d" % ARGS.demo_gateway_internal_port])
+        _spawn_child("app", ["bash", os.path.join(d, "app/start.sh"), "local",
+                             str(ARGS.demo_web_port),
+                             "ws://127.0.0.1:%d/v1/realtime" % ARGS.demo_gateway_port,
+                             "--disable-fc"], cwd=os.path.join(d, "app"))
+        log("demo: painel em http://127.0.0.1:%d" % ARGS.demo_web_port)
+    except Exception as e:
+        log("demo_start erro:", repr(e))
+        STATE["last_err"] = "demo: %s" % e
+
+
+def demo_stop():
+    for p in STATE.get("demo_pids", []):
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+        except Exception:
+            pass
+    time.sleep(0.5)
+    for p in STATE.get("demo_pids", []):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except Exception:
+            pass
+    STATE["demo_pids"] = []
+    STATE["demo_ready"] = False
+
+
+def _sigterm(signum, frame):
+    log("sinal %d: encerrando demo + engine" % signum)
+    try:
+        demo_stop()
+    except Exception:
+        pass
+    try:
+        if STATE.get("engine") is not None and STATE["engine"].poll() is None:
+            STATE["engine"].terminate()
+    except Exception:
+        pass
+    os._exit(0)
 
 
 # --------------------------------------------------------------------------
@@ -370,7 +460,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = self.path.split("?")[0]
-        if p in ("/health", "/v1/health"):
+        if p == "/":
+            self._send_json(200, {"status": "ok", "model": ARGS.model_id,
+                                  "demo": ("http://127.0.0.1:%d" % ARGS.demo_web_port) if ARGS.demo else None})
+        elif p in ("/health", "/v1/health"):
             ok = STATE["engine_ready"] and STATE["engine"] is not None and STATE["engine"].poll() is None
             self._send_json(200 if ok else 503,
                             {"status": "ok" if ok else "loading",
@@ -400,6 +493,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if p != "/v1/chat/completions":
             self._send_json(404, {"error": "not found"})
+            return
+        if ARGS.demo:
+            self._send_json(503, {"error": {"message": "lane em modo demo: painel duplex em http://127.0.0.1:%d (chat OpenAI desligado)" % ARGS.demo_web_port, "type": "omni_demo_mode"}})
             return
         try:
             body = self._read_json()
@@ -481,13 +577,26 @@ def main():
         "~/.local/state/ik-engine/llama-omni-server.log"))
     ap.add_argument("--decode-timeout", type=int, default=600)
     ap.add_argument("--verbose", action="store_true")
+    # modo demo: em vez de so a API OpenAI, sobe tambem o painel MiniCPM-o-Demo
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--demo-dir", default=os.path.expanduser("~/git/MiniCPM-o-Demo"))
+    ap.add_argument("--demo-python", default="/usr/bin/python3")
+    ap.add_argument("--demo-gateway-port", type=int, default=8066)
+    ap.add_argument("--demo-gateway-internal-port", type=int, default=8067)
+    ap.add_argument("--demo-worker-port", type=int, default=22465)
+    ap.add_argument("--demo-web-port", type=int, default=9529)
+    ap.add_argument("--demo-tts-cpu", action=argparse.BooleanOptionalAction, default=True,
+                    help="TTS/token2wav na CPU (libera VRAM; default ON no 6GB)")
     ARGS = ap.parse_args()
 
     os.makedirs(os.path.dirname(ARGS.engine_log), exist_ok=True)
+    signal.signal(signal.SIGTERM, _sigterm)
+    signal.signal(signal.SIGINT, _sigterm)
     # boot do engine em background (health fica 503 ate pronto)
     threading.Thread(target=engine_start, daemon=True).start()
 
-    log("bridge em http://%s:%d (model_id=%s)" % (ARGS.host, ARGS.port, ARGS.model_id))
+    log("bridge em http://%s:%d (model_id=%s, demo=%s)" % (
+        ARGS.host, ARGS.port, ARGS.model_id, ARGS.demo))
     srv = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     try:
         srv.serve_forever()
