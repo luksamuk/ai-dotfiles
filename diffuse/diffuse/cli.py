@@ -185,6 +185,9 @@ def _model_installed(info: dict) -> bool:
     elif backend == "qwen21_turbo_wan2gp":
         wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
         return (wgp / "qwen_image_21_turbo_7B_int8_convrot.safetensors").exists()
+    elif backend == "ideogram46_wan2gp":
+        wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
+        return (wgp / "Ideogram4_6_Transformer_int8_convrot.safetensors").exists()
     else:
         p = MODELS_DIR / model_dir
     return p.exists() and any(p.iterdir()) if p.exists() else False

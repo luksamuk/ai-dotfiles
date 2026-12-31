@@ -1,0 +1,47 @@
+# ---- Ideogram 4.6 Dev (9.3B) — T2I + edição multi-ref via WanGP, exposto pela ponte diffuse_lane.py ----
+# Modelo: Ideogram 4.6 Dev 9.3B (open-weights 9/dez; licença Non-Commercial: comercial OK <US$1M receita),
+#   12 steps sem CFG (no_negative_prompt), default 1024², T2I até 4K, edição multi-ref (snapback).
+# Pesos em WanGP ckpts/ (restaurados do HD 31/dez via docs/restore.sh, 18.9 GB):
+#   Ideogram4_6_Transformer_int8_convrot.safetensors 9.59 GB (DiT) +
+#   Qwen3-VL-8B-Instruct_int8_convrot.safetensors 8.94 GB (TE) + flux2_vae.safetensors 0.35 GB (VAE, dedupe flux-3).
+# Lane: diffuse_lane.py — chama o runner _run_ideogram46_wan2gp_image (mesmo caminho do diffuse generate).
+#   T2I + EDICAO (/v1/images/edits JSON ou multipart → ref_image_paths; 1a img = source).
+# Evict: llama-swap (matrix); var idg + set image_idg (exclusiva com LLMs; companions CPU-only).
+# timeouts.responseHeader 300 (resposta ~1 min). Diffuse: enhance_type 'ideogram' usa Magic Prompt oficial do WanGP.
+ideogram4-6:
+  name: Ideogram 4.6 Dev
+  description: "Ideogram 4.6 Dev (9.3B) — T2I e edição multi-ref (snapback) via WanGP pela ponte diffuse_lane; 12 steps sem CFG, texto forte. ~1 min/imagem."
+  tags: [img]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: 'env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}'
+  ttl: 0
+  concurrencyLimit: 1
+  health_check_timeout: 300
+  timeouts:
+    responseHeader: 300
+  capabilities:
+    in:
+    - text
+    - image
+    out:
+    - image
+    tools: false
+    reranker: false
+  metadata:
+    size: "18.9 GB (DiT 9.59 + TE 8.94 + VAE 0.35) em WanGP ckpts/"
+    vram_usage: "profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)"
+    source: "Ideogram 4.6 Dev open-weights (DeepBeepMeep/Ideogram4, DDM int8 convrot); WanGP defaults/ideogram4_6"
+    kv_cache: n/a
+    features:
+      completion: false
+      tools: false
+      thinking: false
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: true
+    architecture: ideogram4_6
+    quantization: INT8 ConvRot
+    note: "Lane nova 31/dez/2026 (ponte diffuse_lane; pesos restaurados do HD). 12 steps sem CFG. T2I + edicao multi-ref."

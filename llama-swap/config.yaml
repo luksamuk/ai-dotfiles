@@ -417,6 +417,44 @@ models:
       parameters: 390000000
       quantization: bf16
       note: Lane nova 31/dez/2026. Text-to-image 1024² 4 steps ~1s; edicao instrucional (source + refs) ~1.4s. Sem CFG (mobile). Sem quantizacao oficial ainda.
+  ideogram4-6:
+    name: Ideogram 4.6 Dev
+    description: Ideogram 4.6 Dev (9.3B) — T2I e edição multi-ref (snapback) via WanGP pela ponte diffuse_lane; 12 steps sem CFG, texto forte. ~1 min/imagem.
+    tags:
+    - img
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    cmd: env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}
+    ttl: 0
+    concurrencyLimit: 1
+    health_check_timeout: 300
+    timeouts:
+      responseHeader: 300
+    capabilities:
+      in:
+      - text
+      - image
+      out:
+      - image
+      tools: false
+      reranker: false
+    metadata:
+      size: 18.9 GB (DiT 9.59 + TE 8.94 + VAE 0.35) em WanGP ckpts/
+      vram_usage: profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)
+      source: Ideogram 4.6 Dev open-weights (DeepBeepMeep/Ideogram4, DDM int8 convrot); WanGP defaults/ideogram4_6
+      kv_cache: n/a
+      features:
+        completion: false
+        tools: false
+        thinking: false
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: true
+      architecture: ideogram4_6
+      quantization: INT8 ConvRot
+      note: Lane nova 31/dez/2026 (ponte diffuse_lane; pesos restaurados do HD). 12 steps sem CFG. T2I + edicao multi-ref.
   julia-2:
     name: Julia-2 (decision)
     description: 'Supersonic Labs Julia-2 (1.06B decision model): structured decisions (choice/noul/score) over text, JSON, images and audio in one pass; returns calibrated probabilities (no generation). Served by the julia2 PyTorch runtime wrapper.'
@@ -773,12 +811,14 @@ matrix:
     dl2: dreamlite2
     krmg: kreamagine
     q21t: qwen-image-2.1-turbo
+    idg: ideogram4-6
   sets:
     small_embed: lfm317 & eg2 & pkstt & pgo & d1 & jl2
     small_only: lfm317 & pkstt & pgo & d1 & jl2
     image_dl2: dl2 & eg2 & pkstt & pgo & d1 & jl2
     image_krmg: krmg & eg2 & pkstt & pgo & d1 & jl2
     image_q21t: q21t & eg2 & pkstt & pgo & d1 & jl2
+    image_idg: idg & eg2 & pkstt & pgo & d1 & jl2
     heavy: (q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2
     embed_only: eg2 & pkstt & pgo & d1 & jl2
     rerank_embed: eg2 & pkstt & pgo & d1 & jl2
@@ -793,4 +833,5 @@ matrix:
     dl2: 2
     krmg: 1
     q21t: 1
+    idg: 1
     eg2: 1

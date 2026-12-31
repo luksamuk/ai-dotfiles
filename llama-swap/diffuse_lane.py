@@ -203,6 +203,9 @@ def _gen_one(model_name, prompt, seed, steps, cfg, w, h, ref_paths=None):
             fn(a, model_name, model_info, prompt, prompt, seed, w, h, **kw)
         except SystemExit as e:
             raise RuntimeError(f"runner {fn_name} falhou (exit {e.code}): {buf.getvalue()[-400:]}")
+        except BaseException as e:
+            log("gen-exc", type(e).__name__, str(e)[:200])
+            raise
     if not out_path.exists():
         raise RuntimeError(f"runner {fn_name} nao gerou {out_path}: {buf.getvalue()[-300:]}")
     tail = buf.getvalue().strip().splitlines()[-3:]
@@ -375,6 +378,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    import faulthandler
+    faulthandler.enable()
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, required=True)
@@ -392,6 +397,11 @@ def main():
     # `llama-swap-cli unload` e derruba a própria lane.
     _cli.evict_llm = lambda: None
     _cli.llama_swap_running_models = lambda: []
+    # alguns runners (_run_ideogram46_*) fazem `from diffuse.llm import ...` DENTRO da funcao ->
+    # pegam as funcoes reais e burlam o patch do cli -> evict_llm() derruba a propria lane.
+    import diffuse.llm as _llm
+    _llm.evict_llm = lambda: None
+    _llm.llama_swap_running_models = lambda: []
     CLI, MODELS, OUTPUTS_DIR = _cli, _M, _O
 
     log(f"modelos expostos: {', '.join(_supported_models())}")
