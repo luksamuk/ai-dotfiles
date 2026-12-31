@@ -178,6 +178,7 @@ matrix:
     # nbe4: nemotron-bolt-e4b  # APOSENTADO 31/10/2026 (dono) — GGUFs (UD-Q4_K_XL 5.1G + dflash draft) deletados, fragment _disabled/; restore: re-download unsloth (GATED)
     lfm317: lfm3-1.7b  # ATIVO 27/out: LFM3 1.7B dual-mode (plain + [handle-think-EXTINTO 12/nov/2026]), slots 5x64K ~4.4GB na 3050. 30/out: entrou SEM var — solver tratava como exclusivo e cada FIM do pollard o despeja (ping-pong cravado no journal 30/out 14:53)
     dl2: dreamlite2  # 31/dez/2026 — geracao/edicao de imagem DreamLite2 (ByteDance 0.39B DiT mobile + Qwen3.5 TE bf16 2.55GB; lane dreamlite2_lane.py; pico ~3.1GB VRAM)
+    krmg: kreamagine  # 31/dez/2026 — T2I Kreamagine via ponte diffuse_lane.py (WanGP one-shot; lane fake, nao segura modelo)
     # lfm3lp: lfm3-loop-1.7b  # REMOVIDO 02/dez/2026 (dono) — extinção total ("como se nunca tivesse existido"): fragment git rm + surgery scripts fora + GGUF deletado  # 28/nov: candidato depth-loop (tuned oficial + janela 8-11 x2 alpha 0.5, training-free); eval A/B vs lfm317 pendente; var OBRIGATORIA (licao 30/out: sem var = exclusivo no solver = ping-pong)
     # sn9: sensenova-loop-9b  # RETIRADO de novo 17/nov ~23:20 (prefill O(n^2) em CPU mata agente; epitaph em _disabled/) 
     # sn9v: sensenova-loop-9b-vision  # RETIRADO junto # fragment em _disabled/
@@ -199,6 +200,9 @@ matrix:
 
     # Geracao/edicao de imagem (DreamLite2) + companions CPU-only — nunca co-reside com LLM (~3.1GB VRAM)
     image_dl2: "dl2 & eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez/2026: set novo da lane dreamlite2 (image gen); pedir ela evicta os LLMs e vice-versa | +eg2: e CPU-only (CUDA_VISIBLE_DEVICES=) como os companions
+
+    # T2I Kreamagine (diffuse_lane, WanGP one-shot ~55s) — exclusiva com LLMs como a image_dl2
+    image_krmg: "krmg & eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez/2026: set novo da lane diffuse (kreamagine); pedir derruba o LLM (WanGP precisa GPU+RAM)
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -302,6 +306,7 @@ matrix:
     # qpfim: 1  # APOSENTADO 10/dez/2026 (dono)
     lfm317: 2  # 1.7B Q8 ~2GB GPU
     dl2: 2  # 31/dez/2026: DreamLite2 mobile (2.55GB bf16, reload ~3s) — barato, mas 3.1GB VRAM
+    krmg: 1  # 31/dez/2026: Kreamagine via diffuse_lane — lane fake (sem estado); evict e de graca
     # lfm3lp: 2  # REMOVIDO 02/dez/2026 (extinção do loop)  # 1.7B looped Q8 ~2.1GB GPU
     # spc: 1   # APOSENTADO 25/nov/2026 (dono)
     # fct: 2   # APOSENTADO 25/nov/2026 (dono)

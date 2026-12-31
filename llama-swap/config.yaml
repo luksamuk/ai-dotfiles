@@ -25,6 +25,8 @@ macros:
   dreamlite2_lane: ${env.HOME}/git/ai-dotfiles/llama-swap/dreamlite2_lane.py
   dreamlite2_repo: ${env.HOME}/git/DreamLite2
   dreamlite2_tf5: ${env.HOME}/.local/share/dreamlite2/tf5
+  diffuse_py: ${env.HOME}/git/ai-dotfiles/diffuse/.venv/bin/python
+  diffuse_lane: ${env.HOME}/git/ai-dotfiles/llama-swap/diffuse_lane.py
   llama_server: ${env.HOME}/git/llama.cpp/build/bin/llama-server
   tn_llama_server: ${env.HOME}/git/ternarynet-llama.cpp/build/bin/llama-server
   ik_llama_server: ${env.HOME}/git/ik_llama.cpp/build/bin/llama-server
@@ -602,6 +604,43 @@ models:
       embedding_length: 1024
       quantization: bf16
       note: 'NOVO 19/dez/2026. Teste do zero: CPU bf16 load 8.0s, decide 0.90s (estado 183 tok + 3 perguntas); GPU bf16 0.48s (medido com o runtime direto). /decide (nativo) e /v1/systemone (alias) ok; imagem ok (0.999 no Hello OCR 123, 2.1s CPU). Sem sampling (deterministico). Limites do card: acuracia cai com estado (63% @2k -> 53% @32k), imagem sem treino de decisao, fala 70-72% vs texto 74.9%, alerta ao vivo com 32% FP.'
+  kreamagine:
+    name: Kreamagine (diffuse)
+    description: Kreamagine v1.0 (RealRebelAI, finetune de Krea-2-Turbo) 8 steps CFG 0, 1024² — T2I via WanGP pela ponte diffuse_lane (mesmo caminho do diffuse generate). ~55 s/imagem.
+    tags:
+    - img
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    cmd: env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}
+    ttl: 0
+    concurrencyLimit: 1
+    health_check_timeout: 300
+    timeouts:
+      responseHeader: 300
+    capabilities:
+      in:
+      - text
+      out:
+      - image
+      tools: false
+      reranker: false
+    metadata:
+      size: 18.25 GB (DiT 13.16 + TE 4.84 + VAE 0.25) em WanGP ckpts/
+      vram_usage: profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)
+      source: realrebelai/Kreamagine_v1.0 (HF); WanGP defaults/krea2_kreamagine.json (model_type krea2_kreamagine)
+      kv_cache: n/a
+      features:
+        completion: false
+        tools: false
+        thinking: false
+        vision: false
+        embedding: false
+        insert: false
+        audio: false
+        image: true
+      architecture: krea2_turbo
+      quantization: INT8 ConvRot
+      note: 'Lane nova 31/dez/2026: ponte diffuse_lane.py (reusa diffuse.cli, sem CLI). ~55s/1024². T2I only.'
   lfm3-1.7b:
     name: LFM3 1.7B
     description: LiquidAI LFM3 1.7B descensurado (Heretic, KL 0.0094 / refusals 3-100 vs 92-100 do original — par KL+recusas verificado), gerico edge da nova geracao tri-hybrid (13 short-conv + 5 SWA + 6 global attn), 256K de contexto nativo, raciocinio dual-mode. Substituto drop-in do GGUF oficial (mesmo tamanho/quant).
@@ -1067,10 +1106,12 @@ matrix:
     jl2: julia-2
     lfm317: lfm3-1.7b
     dl2: dreamlite2
+    krmg: kreamagine
   sets:
     small_embed: lfm317 & eg2 & pkstt & pgo & d1 & jl2 & mojev
     small_only: lfm317 & pkstt & pgo & d1 & jl2 & mojev
     image_dl2: dl2 & eg2 & pkstt & pgo & d1 & jl2 & mojev
+    image_krmg: krmg & eg2 & pkstt & pgo & d1 & jl2 & mojev
     heavy: (mc5 | q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2 & mojev
     embed_only: eg2 & pkstt & pgo & d1 & jl2 & mojev
     rerank_embed: eg2 & pkstt & pgo & d1 & jl2 & mojev
@@ -1086,4 +1127,5 @@ matrix:
     tnn: 9
     lfm317: 2
     dl2: 2
+    krmg: 1
     eg2: 1

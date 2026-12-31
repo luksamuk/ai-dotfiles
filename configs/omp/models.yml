@@ -176,3 +176,20 @@ providers:
       input: [text, image]
       contextWindow: 4096
       maxTokens: 4096
+
+  # Modelos do diffuse expostos pela ponte diffuse_lane.py (llama-swap): T2I via WanGP
+  # one-shot (~55 s/imagem). Provider separado (como o llama-swap-image) porque a cadeia
+  # de imagem do OMP exige apiKey nao-vazio: provider auth: none vira sentinel "N/A" ->
+  # "credentials unavailable". baseUrl raiz: o gen vai em POST /v1/images/generations
+  # (JSON) e o llama-swap despacha pelo campo model. Sem edit nesses modelos.
+  llama-swap-diffuse:
+    baseUrl: http://127.0.0.1:12434/v1
+    api: openai-completions
+    apiKey: local
+    models:
+    - id: kreamagine
+      name: Kreamagine (diffuse)
+      api: openai-images
+      input: [text]
+      contextWindow: 4096
+      maxTokens: 4096

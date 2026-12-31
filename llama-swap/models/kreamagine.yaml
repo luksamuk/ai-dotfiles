@@ -1,0 +1,49 @@
+# ---- Kreamagine v1.0 (RealRebelAI) — T2I via WanGP exposto pela ponte diffuse_lane.py ----
+# Modelo: finetune de estilo do Krea-2-Turbo (arch krea2_turbo, mesma familia do krea2), 8 steps
+#   CFG 0, 1024². Pesos em WanGP ckpts/: Kreamagine-INT8-ConvRot.safetensors 13.16 GB (DiT) +
+#   Qwen3-VL-4B-Instruct_int8_convrot 4.84 GB (TE, compartilhado com fibo2/flux3) + qwen_vae 0.25 GB.
+# Lane: diffuse_lane.py = ponte HTTP que importa o pacote do diffuse (checkout ai-dotfiles/diffuse)
+#   e chama o mesmo runner do `diffuse generate -m kreamagine` (_run_krea2_wan2gp_image) com args
+#   sintetico — sem copia de receita. LANE FAKE: o processo da lane nao segura modelo nem VRAM;
+#   cada request dispara o subprocesso WanGP (wgp.py --process, profile 5, systemd-run MemoryMax=20G).
+#   Medido 30-31/dez: 53-59 s por imagem 1024² (8 steps). T2I only (sem edit).
+# Evict: quem faz e o llama-swap (matrix) — pedir kreamagine derruba o LLM carregado (WanGP quer a
+#   GPU + RAM); a lane neutraliza o evict_llm do cli (chamar llama-swap-cli unload daqui derrubaria
+#   a propria lane). timeouts.responseHeader 300 porque a resposta leva ~1 min.
+# matrix: var krmg + set image_krmg (exclusiva com LLMs; convive com os companions CPU-only).
+kreamagine:
+  name: Kreamagine (diffuse)
+  description: "Kreamagine v1.0 (RealRebelAI, finetune de Krea-2-Turbo) 8 steps CFG 0, 1024² — T2I via WanGP pela ponte diffuse_lane (mesmo caminho do diffuse generate). ~55 s/imagem."
+  tags: [img]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: 'env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}'
+  ttl: 0
+  concurrencyLimit: 1
+  health_check_timeout: 300
+  timeouts:
+    responseHeader: 300
+  capabilities:
+    in:
+    - text
+    out:
+    - image
+    tools: false
+    reranker: false
+  metadata:
+    size: "18.25 GB (DiT 13.16 + TE 4.84 + VAE 0.25) em WanGP ckpts/"
+    vram_usage: "profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)"
+    source: "realrebelai/Kreamagine_v1.0 (HF); WanGP defaults/krea2_kreamagine.json (model_type krea2_kreamagine)"
+    kv_cache: n/a
+    features:
+      completion: false
+      tools: false
+      thinking: false
+      vision: false
+      embedding: false
+      insert: false
+      audio: false
+      image: true
+    architecture: krea2_turbo
+    quantization: INT8 ConvRot
+    note: "Lane nova 31/dez/2026: ponte diffuse_lane.py (reusa diffuse.cli, sem CLI). ~55s/1024². T2I only."
