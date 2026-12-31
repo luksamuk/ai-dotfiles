@@ -133,3 +133,25 @@ providers:
       pingo-ptbr-edge:
         reasoning: false
         api: openai-speech
+
+  # OMP dá UM kind por modelo. O lfm3-audio-2b é um lane só (chat + TTS +
+  # STT, full-duplex), então estas entradas expõem o MESMO lane como TTS e
+  # STT para os roles speech/dictation. O baseUrl /upstream/<model> fixa o
+  # modelo no llama-swap por path (o id do alias no body é ignorado lá).
+  llama-swap-audio:
+    baseUrl: http://127.0.0.1:12434/upstream/lfm3-audio-2b/v1
+    api: openai-completions
+    auth: none
+    models:
+    - id: lfm3-audio-2b-tts
+      name: LFM3 Audio 2B (TTS)
+      api: openai-speech
+      input: [text]
+      contextWindow: 32768
+      maxTokens: 8192
+    - id: lfm3-audio-2b-stt
+      name: LFM3 Audio 2B (STT)
+      api: openai-transcriptions
+      input: [audio]
+      contextWindow: 32768
+      maxTokens: 8192
