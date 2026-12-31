@@ -1,24 +1,28 @@
-# omp config.yml — roles mirroring the Hefesto Hermes profile
-# default = GLM 5.3 (senior programmer, same as Hefesto's main model)
-# plan/advisor/slow = Kimi K3 (Master Architect — expensive, used for critique)
-# everything else = GLM 5.3 Flash (minion model — fast, cheap, vision)
-
-setupVersion: 1
+setupVersion: 3
 defaultThinkingLevel: medium
 modelRoles:
-  default: ollama/glm-5.3:cloud
-  smol: ollama/glm-5.3-flash:cloud
-  slow: ollama/kimi-k3:cloud
-  vision: ollama/glm-5.3-flash:cloud
-  plan: ollama/kimi-k3:cloud
-  designer: ollama/glm-5.3-flash:cloud
-  commit: ollama/glm-5.3-flash:cloud
-  tiny: ollama/glm-5.3-flash:cloud
-  task: ollama/glm-5.3-flash:cloud
-  advisor: ollama/kimi-k3:cloud
+  default: llama-swap/qwen4-35b-a3b:xhigh
 compaction:
-  strategy: context-full
+  methodOrder:
+    - remote
+    - soft
 task:
   maxConcurrency: 1
   batch: false
   maxRecursionDepth: 1
+composer:
+  shape: claude
+update:
+  auto: true
+disabledProviders:
+  - huggingface
+enabledModels:
+  - ollama/*
+  - opencode-go/*
+  - llama-swap/qwen4-35b-a3b
+  - llama-swap/mistral-5-nano-95b-a7b
+  - llama-swap/lfm3-1.7b
+  - llama-swap/lfm3-audio-2b
+  - llama-swap/minicpm5-15b-a2.5b
+  - llama-swap/minicpm5-1b
+  - llama-swap/minicpm5-2b

@@ -1,9 +1,8 @@
-# omp models.yml — cloud-only via local Ollama proxy
-# Provider: local Ollama daemon (localhost:11434), authenticated to the user's
-# Ollama account — :cloud model IDs route to Ollama Cloud, no key needed here
-# (nothing sensitive is versioned in this public repo).
-# Mirrors the Hefesto Hermes profile: default=glm-5.3, minions=glm-5.3-flash,
-# architect/planner=kimi-k3.
+# omp models.yml — providers
+# Ollama (proxy local, :cloud) e OpenCode Go vêm do catálogo/descoberta do omp.
+# llama-swap (frota local, 12434) entra por discovery do /v1/models; os
+# modelOverrides abaixo cobrem só o que o anúncio do llama-swap não fala na
+# língua do omp.
 
 providers:
   ollama:
@@ -69,3 +68,68 @@ providers:
         - medium
         - high
         - xhigh
+
+  llama-swap:
+    baseUrl: http://127.0.0.1:12434/v1
+    api: openai-completions
+    auth: none
+    discovery:
+      type: openai-models-list
+    modelOverrides:
+      qwen4-35b-a3b:
+        name: Qwen4 35B-A3B
+        thinking:
+          mode: effort
+          efforts: [low, high, xhigh]
+          defaultLevel: high
+          requiresEffort: false
+        compat:
+          reasoningDisableMode: none-effort
+      mistral-5-nano-95b-a7b:
+        compat:
+          trustExplicitThinkingOnly: true
+      # Pensam, mas o /v1/models não anuncia escada: toggle via
+      # chat_template_kwargs.enable_thinking (lfm3-1.7b é pinado true no swap).
+      lfm3-1.7b:
+        reasoning: true
+        compat:
+          thinkingFormat: qwen-chat-template
+      minicpm5-15b-a2.5b:
+        reasoning: true
+        compat:
+          thinkingFormat: qwen-chat-template
+      minicpm5-2b:
+        reasoning: true
+        compat:
+          thinkingFormat: qwen-chat-template
+      # Sem reasoning (features.thinking: false ou enable_thinking pinado false)
+      lfm3-audio-2b:
+        reasoning: false
+        input: [text, audio]
+      minicpm5-1b:
+        reasoning: false
+      minicpm-o-5.5:
+        reasoning: false
+      minicpm-ocr-1.0:
+        reasoning: false
+      minicpm-ocr-jev:
+        reasoning: false
+      # Modelos de decisão: POST /v1/systemone (ollama-systemone = api System
+      # One que tira o /v1 do baseUrl antes de montar o path).
+      d1-2b:
+        reasoning: false
+        api: ollama-systemone
+        kind: judge
+      julia-2:
+        reasoning: false
+        api: ollama-systemone
+        kind: judge
+      embeddinggemma-2:
+        reasoning: false
+        api: openai-embeddings
+      parakeet-tdt-0.6b-v3:
+        reasoning: false
+        api: openai-transcriptions
+      pingo-ptbr-edge:
+        reasoning: false
+        api: openai-speech
