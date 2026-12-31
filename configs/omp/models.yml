@@ -155,3 +155,24 @@ providers:
       input: [audio]
       contextWindow: 32768
       maxTokens: 8192
+
+  # DreamLite2 (lane de imagem do llama-swap, 0.39B DiT) — provider dedicado
+  # com baseUrl /upstream/<model>: o OMP manda o EDIT como JSON
+  # {images:[{image_url}]} para /images/edits, e o /v1/images/edits do
+  # llama-swap é rota multipart (recusaria JSON com 400). O
+  # /upstream/<model>/... fixa o modelo e pula a extração de body.
+  # api openai-images => kind image (role "image" do OMP).
+  llama-swap-image:
+    baseUrl: http://127.0.0.1:12434/upstream/dreamlite2/v1
+    api: openai-completions
+    # apiKey dummy (o llama-swap ignora Authorization): o check "authenticated()" da
+    # cadeia de imagem do OMP rejeita o sentinel "N/A" de providers auth: none
+    # (Xa(e) = Boolean(e) && e !== "N/A") -> "credentials unavailable".
+    apiKey: local
+    models:
+    - id: dreamlite2
+      name: DreamLite2
+      api: openai-images
+      input: [text, image]
+      contextWindow: 4096
+      maxTokens: 4096

@@ -123,7 +123,19 @@ def _parse_size(s):
 
 
 def _b64_to_image(data):
-    """aceita base64 cru, data URL ou bytes; devolve PIL.Image RGB."""
+    """aceita base64 cru, data URL, bytes, ou dict no estilo OMP/OpenAI.
+
+    Dicts aceitos: {"image_url": "data:..."} | {"image_url": {"url": ...}} |
+    {"url": "..."} | {"data": "<b64>", "mime_type": "image/png"} |
+    {"b64_json": "..."} (formato que o Oh My Pi manda no edit JSON).
+    """
+    if isinstance(data, dict):
+        v = data.get("image_url", data.get("url"))
+        if v is None:
+            v = data.get("data", data.get("b64_json"))
+        if isinstance(v, dict):
+            v = v.get("url") or v.get("data")
+        data = v
     if isinstance(data, (bytes, bytearray)):
         raw = bytes(data)
     elif isinstance(data, str):
@@ -131,7 +143,7 @@ def _b64_to_image(data):
             data = data.split(",", 1)[-1]
         raw = base64.b64decode(data)
     else:
-        raise ValueError("imagem deve ser base64 ou data URL")
+        raise ValueError("imagem deve ser base64, data URL ou {image_url}/{data}")
     img = PIL_IMAGE.open(io.BytesIO(raw))
     return img.convert("RGB")
 
