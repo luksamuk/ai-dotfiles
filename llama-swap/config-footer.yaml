@@ -156,14 +156,19 @@ matrix:
     eg2: embeddinggemma-2
     # Reranker (late-interaction, CPU-only)
     # lfmcol: lfm2.5-colbert-350m  # APOSENTADO 10/dez/2026 (dono) — reranker late-interaction; arquivo unico lfm2.5-embed/LFM2.5-ColBERT-350M-Q8_0.gguf espelhado no HD (378 MB, MATCH); sets rerank_*/embed_only comentados junto; restore: mv fragment + rsync gguf + descomentar
-    # Decision models (System One scorers, /v1/systemone) — exclusive no
-    # matrix (fora de sets). HISTORICO: laya DESINSTALADO 20/out (recall@3 21%);
+    # Decision models (System One scorers, /v1/systemone) — CPU-only de fato:
+    # env CUDA_VISIBLE_DEVICES= + -ngl 0 no cmd (llama-server default -ngl auto
+    # offloadava pro GPU) + assento AND em TODOS os sets (31/dez/2026: fora de
+    # sets, cada judge call evictava o heavy residente). Nunca evictam nem sao
+    # evictados por lane de set. HISTORICO: laya DESINSTALADO 20/out (recall@3 21%);
     # julia-1 APOSENTADO 11/nov/2026 (dono: snake em refactor, sem uso) —
     # fragment em _disabled/, GGUF 144M apagado (ggml-org/Julia-1-GGUF re-download).
     # MiniCPM-OCR-Jev (OpenBMB) — scorer 0-1 de qualidade de candidatos OCR
     # (2 scores via pooled output, UMA passada). CPU-only (doutrina decision).
     # Uma pergunta fixa (prompt no template do GGUF), rota /v1/systemone.
     mojev: minicpm-ocr-jev  # REATIVADO 19/dez/2026 (embaixador OpenBMB; pesos do HD)
+    d1: d1-2b  # 31/dez/2026: CPU-only enforced (env CUDA_VISIBLE_DEVICES= + -ngl 0) + assento AND nos sets (fix: todo judge call derrubava o heavy)
+    jl2: julia-2  # 31/dez/2026: CPU ja era (--device cpu); ganhou assento AND nos sets (mesmo fix)
     # sp26: spark-x2.6-4b  # APOSENTADO 10/dez/2026 (dono) — pesos JA AUSENTES do SSD (lane zumbi: fragment apontava GGUF inexistente local); espelho HD models/llama-models/spark-x2.6-4b/ (9.5 G); default do sprachspiel migrado p/ cyber-tiel-coder; restore: rsync HD + mv fragment + descomentar
     # raon: raon-1-nano  # APOSENTADO 25/nov/2026 (dono) — pesos deletados; fragment unlisted, receita intacta
     # raonmini: raon-1-mini-preview  # APOSENTADO 15/nov/2026 (dono, sem uso) — fragment _disabled/ + pesos fora (16 GB); raon-1-nano permanece
@@ -186,10 +191,10 @@ matrix:
     # LLM pequeno + Embedding (sem vision)
     # +qpoll: FIM completion sobrevive ao ping-pong small_embed<->heavy (CPU-only,
     # custo zero de VRAM — sem isso, cada troca de lane despeja ele por nao ser membro)
-    small_embed: "lfm317 & eg2 & pkstt & pgo"  # 22/dez: +pgo | 10/dez: -sp26 -qpfim -lfmcol (aposentados c/ honras) | 16/dez: -nb43 (aposentada c/ honras - dono) | 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
+    small_embed: "lfm317 & eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez: +d1 +jl2 +mojev (decision CPU-only; antes fora de sets, cada judge call evictava o heavy) | 22/dez: +pgo | 10/dez: -sp26 -qpfim -lfmcol (aposentados c/ honras) | 16/dez: -nb43 (aposentada c/ honras - dono) | 09/dez: +nb43 (Nanbeige4.3-3B, looped 2x22 Q4_K_M 2.6GB) | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras; lfm3lp extinguido) | 30/nov: +neo4 +nb42 +s5h (ressurreições) | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 12/nov: nemb saiu (REMOVIDO, dono)  # 31/10: twp + nbe4 aposentados | 09/11: +nemb | 10/11: +spc/fct | 11/11: +raon
 
     # LLM pequeno sozinho (sem vision, sem embedding obrigatório)
-    small_only: "lfm317 & pkstt & pgo"  # 22/dez: +pgo | 10/dez: -sp26 (aposentadoria c/ honras) | 16/dez: -nb43 (aposentada) | 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
+    small_only: "lfm317 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez: +d1 +jl2 +mojev | 22/dez: +pgo | 10/dez: -sp26 (aposentadoria c/ honras) | 16/dez: -nb43 (aposentada) | 09/dez: +nb43 | 02/dez: -sp26 -lfm3lp -nb42 -s5h (aposentados c/ honras) | 30/nov: +neo4 +nb42 +s5h | 25/nov: -raon -spc -fct (aposentados) | 24/nov: lfm24 aposentado  # 21/out 2026: neo4 + lfm26 aposentados (GGUFs deletados) | 30/out: +lfm317 | 31/10: twp + nbe4 aposentados | 10/11: +spc/fct | 11/11: +raon
 
     # GPT-2 XL sozinho ou com embedding/reranker (~3.75GB, sem space pros médios)
     # gpt2xl_embed: "gpt2xl & (nemb | lfmcol)"  # DISABLED Oct 3 2026 - gpt2xl removido
@@ -210,7 +215,7 @@ matrix:
     # glm removed Sep 09 2026 — see vars note
     # q38g removed Sep 20 2026 — 27B dense e estruturalmente offload-bound na 3050
     # 28/nov: +ink — Cyber e Inkling são alternativas; embeddings/reranker/FIM/ASR CPU-only coexistem e preservam o prompt cache
-    heavy: "(mc5 | q435 | tnn) & eg2 & pkstt & pgo"  # 26/dez: -tna (abliterated virou a propria tnn; lane separada removida) | 23/dez: +tnn (Mistral 5 Nano / NemoChonk; 24/dez a tnn passou a ser a lane Strata GSQ-RCO — mesma var, mesma classe) | 22/dez: -ink (aposentado c/ honras) | 22/dez: +pgo | 21/dez: +ink (reativado)  # 18/dez: -ctiel -ink (aposentados c/ honras, pesos fora)  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
+    heavy: "(mc5 | q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez: +d1 +jl2 +mojev (decision CPU-only) | 26/dez: -tna (abliterated virou a propria tnn; lane separada removida) | 23/dez: +tnn (Mistral 5 Nano / NemoChonk; 24/dez a tnn passou a ser a lane Strata GSQ-RCO — mesma var, mesma classe) | 22/dez: -ink (aposentado c/ honras) | 22/dez: +pgo | 21/dez: +ink (reativado)  # 18/dez: -ctiel -ink (aposentados c/ honras, pesos fora)  # 10/dez: -lfmcol -qpfim (aposentados c/ honras) | 03/dez: +mc5 (MiniCPM5 15B-A2.5B OpenBMB, upstream; draft DSpark estacionado) | 02/dez: +flint11 (Flint v1.1 40B MoE, classe ctiel/ink) | 30/nov: +ring entrou e saiu no dia (dono desistiu: sem tools) | 24/nov: -groot (aposentado c/ honras — GGUFs fora; heavy volta a 1) | 21/nov: -mcv35 (aposentado c/ honras, GGUF fora — heavy volta a 2) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3)  # 21/out: os 4 pesados declarados juntos (pedido do dono) — laguna fora | 25/out: +qpfim | 25/out tarde: +qw38d (5º pesado, dense 27B) | 25/out fim: qw38d retirado (volto pra 4) | 07/11: +b27 (Bonsai 1-bit reativado, agora como 5º — 4.4GB VRAM dense) | 09/11: +nemb | 11/11: +raonmini (staged, sem build-config) | 12/11: b27 aposentado (tq3d também) | 12/nov tarde: +saluki27 (toma o lugar do bonsai2 TPE aposentado) | 12/nov fim: SALUKI27 REMOVIDO (dono, orçamento disco p/ H3-Image) e NEMB saiu — heavy volta a 4 | 15/nov: +ctiel 5o pesado +groot (troca do raonmini aposentado) | 16/nov: -orn35 (aposentada c/ honras, GGUFs fora; heavy volta a 3) | 03/dez: +q435 (Qwen4-35B-A3B, 6º pesado, day-zero)
 
     # Papel query do sprach: sem set o solver trata bonsai2-9b como exclusivo e ele
     # evicta o embedding a cada request de RAG (ping-pong → HTTP 500).
@@ -224,13 +229,13 @@ matrix:
 
     # Embedding/Reranker sozinho (RAG indexing, semantic search, reranking)
     # AND entre todos os CPU-only: coexistem (zero VRAM) — OR evitaria em ping-pong
-    embed_only: "eg2 & pkstt & pgo"  # 22/dez: +pgo | 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula | 31/10: lfmemb aposentado | 09/11: +nemb reativado | 12/nov: nemb REMOVIDO
+    embed_only: "eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez: +d1 +jl2 +mojev | 22/dez: +pgo | 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula | 31/10: lfmemb aposentado | 09/11: +nemb reativado | 12/nov: nemb REMOVIDO
 
     # Reranker sozinho (late-interaction reranking, CPU-only)
     # rerank_only: "lfmcol"  # APOSENTADO 10/dez/2026 (dono) — set morre com o colbert
 
     # Reranker + Embedding (two-stage retrieval: dense → rerank)
-    rerank_embed: "eg2 & pkstt & pgo"  # 22/dez: +pgo | 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula (OR vira single member) | 31/10: lfmemb aposentado | 09/11: +nemb | 12/nov: nemb REMOVIDO
+    rerank_embed: "eg2 & pkstt & pgo & d1 & jl2 & mojev"  # 31/dez: +d1 +jl2 +mojev | 22/dez: +pgo | 10/dez: -lfmcol (aposentado c/ honras) | 27/11: lfmemb des-reativado pós-aula (OR vira single member) | 31/10: lfmemb aposentado | 09/11: +nemb | 12/nov: nemb REMOVIDO
 
   # Custo de eviction (modelos mais caros pra recarregar = prioridade pra ficar)
   evict_costs:
@@ -260,6 +265,8 @@ matrix:
     # ocr: 3  # APOSENTADO 25/nov/2026 (dono)
     mocr: 3  # reativado 19/dez/2026
     mojev: 1  # reativado 19/dez/2026
+    d1: 1  # 31/dez/2026: CPU-only (env + -ngl 0), assento AND nos sets
+    jl2: 1  # 31/dez/2026: CPU (--device cpu), assento AND nos sets
     # qwvl: 3  # REMOVED Sep 10 2026
     # lfmvl3: 3  # APOSENTADO 27/out/2026
     # q4: 2  # removed Oct 11 2026 junto do modelo (aposentadoria qwen3.5-4b)

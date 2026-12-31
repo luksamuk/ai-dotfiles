@@ -3,7 +3,9 @@ d1-2b:
   description: "System One decision model da LiquidAI (2B, familia lfm3, com encoder
     de visao). Serves POST /v1/systemone com respostas tipadas (choice/noul/score
     + probabilities). Substituto em teste do d1-3b (seletor de LoRA do diffuse)
-    e candidato a juiz do laya-snake. CPU-only."
+    e candidato a juiz do laya-snake. CPU-only (env CUDA_VISIBLE_DEVICES= + -ngl 0)."
+  env:
+  - CUDA_VISIBLE_DEVICES=
   cmd: '${llama_server} --port ${PORT}
 
     --model ${models_dir}/lfm3-d1-2b/d1-2B-Q8_0.gguf
@@ -19,6 +21,8 @@ d1-2b:
     --parallel 1
 
     --no-webui
+
+    -ngl 0
 
     --metrics
 

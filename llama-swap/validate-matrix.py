@@ -17,8 +17,10 @@ sets = cfg["matrix"]["sets"]
 costs = cfg["matrix"]["evict_costs"]
 
 errs = []
-aposentados = ["laguna-xs-2.1", "lfm2.5-2.6b", "minicpm-v-4.7-1b", "minicpm5-2b",
-               "nanbeige4.2-3b", "nemotron-3-embed-1b", "bonsai2-2b", "bonsai2-4b"]
+aposentados = ["laguna-xs-2.1", "lfm2.5-2.6b", "minicpm-v-4.7-1b",
+               "nanbeige4.2-3b", "nemotron-3-embed-1b", "bonsai2-2b", "bonsai2-4b",
+               # 31/dez/2026: unlisted -> _retired (glm-ocr, s5-nano-heretic, raon-1-nano, qwen38-flash-next-1m) ou git rm (nanbeige4.2-3b, whittle-45b)
+               "glm-ocr", "s5-nano-heretic", "raon-1-nano", "qwen38-flash-next-1m", "whittle-45b"]
 
 # 1. var -> model exists
 for v, m in vars_.items():

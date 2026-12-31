@@ -62,7 +62,8 @@ See [docs/USAGE.md](docs/USAGE.md) for full usage details and [docs/SETUP.md](do
 | `config-footer.yaml` | Hooks + matrix (source of truth) |
 | `build-config.py` | Assembles fragments into `config.yaml` |
 | `models/*.yaml` | Active model definitions |
-| `models/_disabled/*.yaml` | Unlisted models (each has `unlisted: true`) |
+| `models/_disabled/*.yaml` | Disabled models (out of the build) |
+| `models/_retired/*.yaml` | Aposentados com honras (out of the build; epitáfio + restore) |
 | `models/_removed/*.yaml` | Dead code (reference only, not built) |
 | `download-models.sh` | Download GGUF models from HuggingFace |
 | `run.sh` | Run llama-swap directly (no systemd) |
@@ -79,7 +80,7 @@ instead of the template embedded in their GGUF metadata.
 
 | Template | Models | Description |
 |----------|--------|-------------|
-| `nanbeige-chat-template.jinja` | nanbeige4.2-3b (unlisted) | template do card (looped 3B; `tool_call_format` xml) |
+| `nanbeige-chat-template.jinja` | nanbeige4.2-3b (removido 31/dez/2026) | template do card (looped 3B; `tool_call_format` xml) — histórico |
 | `nemochonk-nano-95b.jinja` | lane ternaria aposentada 24/dez (histórico) | template do card Mistral 5 Nano (reasoning_effort low/high/max; default high) |
 
 Os demais `.jinja` em `templates/` são de modelos aposentados (histórico):

@@ -68,7 +68,7 @@ ORIGINAL_ORDER = [
     "gemma4-e2b",            # ✅
     "lfm2.5-1.2b",           # ✅
     "spark-x2.6-4b",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso fora (era ✅ upstream spark2_5, 131K @88,7% 24/out)
-    "raon-1-nano",          # APOSENTADA 25/nov/2026 (dono) — unlisted, pesos fora; fragment intacto
+    "raon-1-nano",          # APOSENTADO 31/dez/2026 — _retired; pesos deletados (sem copia HD)
     "groot-19b",   # 15/nov — qwen35moe 19B-A3B (GrootTeam), MiniPlus IsValorum; cafe -cmoe + MTP embed
     "groot-19b-fast", # fast ik do mesmo GGUF (-cmoe, MTP embed, hadamard; alvo 262K; fora dos sets)
     # "nemotron-bolt-e4b",  # APOSENTADO 31/10/2026 (dono) — _disabled/ + HELPER; re-download unsloth UD-Q4_K_XL
@@ -100,7 +100,7 @@ ORIGINAL_ORDER = [
     "agents-a1-35b",          # ✅ 35B MoE long-horizon search + tool calling (reactivated Jul 2026)
     "bonsai-27b-1bit",        # ✅ 27B 1-bit (Q1_0) — upstream llama.cpp, ngram-mod spec decode (reactivated Jul 2026)
     "bonsai2-27b-heretic",    # ATIVO Oct 10 2026 — troca definitiva: original PTQ1_0 deletado; Heretic v2 (OS-Software) mesmo formato/kernels, uncensored
-    "s5-nano-heretic",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, pesos fora (30/nov: Maritaca S5-nano + ablação heretic; ik canônico 08/nov, IQ4_XS + mmproj-F16)
+    "s5-nano-heretic",        # APOSENTADO 31/dez/2026 — _retired; pesos deletados (SSD+HD, decreto do dono) (30/nov: Maritaca S5-nano + ablação heretic; ik canônico 08/nov, IQ4_XS + mmproj-F16)
     # "qwen3.8-27b-gsq",        # REMOVED Sep 20 2026 — 3.6 t/s, denso 27B não vence o PCIe; GGUF deleted; fragment em _disabled/
     "qwopus-coder-9b",       # ✅
     # "littlelamb-0.3b-tc",   # REMOVED Jun 2026 — tool-calling broken, too small
@@ -111,7 +111,7 @@ ORIGINAL_ORDER = [
     "smolvlm2-500m-video",  # ✅ ultra-light video VLM
     "lfm2.5-vl-1.6b",       # ✅ LFM flagship VLM with grounding
     "athenas-symbiote-9b",  # ✅ Qwen3.5-9B LoRA PT-BR legal (OAB/ENEM)
-    "nanbeige4.2-3b",        # APOSENTADO 02/dez/2026 (dono, c/ honras) — unlisted, peso fora (✅ Looped Transformer; ik @131K Oct 15 2026, KV q4_0 na RAM via -nkvo, PR ik #2590)
+    "nanbeige4.2-3b",        # REMOVIDO 31/dez/2026 (git rm; pesos deletados; sucedido pelo 4.3) (✅ Looped Transformer; ik @131K Oct 15 2026, KV q4_0 na RAM via -nkvo, PR ik #2590)
     "nanbeige4.3-3b",        # ATIVO 09/dez/2026 (dono) — Looped Transformer 2x22, 512K nativo, vendor GGUF RL-QAT (arch nanbeige, upstream 4333+)
     "nemotron-bolt-74b",     # EXPERIMENTO Oct 15 2026 — Nemotron 3.5 Bolt 74B-A9B IQ2 QAT, vanilla server + -ncmoe 88 (tweet-referência 24 t/s em 3060 12GB); criterio <10 t/s ou OOM = delete
     # "twil-lm3-pro",      # APOSENTADO 31/10/2026 (dono) — _disabled/ + HELPER; re-download webAI Q6_K

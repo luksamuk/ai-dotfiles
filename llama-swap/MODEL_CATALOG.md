@@ -55,49 +55,54 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 
 ---
 
-## Unlisted (lane registrada, sem pesos — NÃO usar)
+## Aposentados / removidos (31/dez/2026)
 
-| ID | Nome | Estado |
-|----|------|--------|
-| `raon-1-nano` | Raon-1 nano | aposentado 25/nov/2026 — pesos deletados |
-| `s5-nano-heretic` | S5-nano Heretic | aposentado 02/dez/2026 — pesos deletados |
-| `nanbeige4.2-3b` | Nanbeige 4.2 3B | aposentado 02/dez/2026 — pesos deletados |
-| `glm-ocr` | GLM-OCR | aposentado 25/nov/2026 — pesos deletados |
-| `qwen38-flash-next-1m` | Qwen3.8 Flash Next 1M | pesos removidos 04/nov/2026 (lane experimental inviável) |
-| `whittle-45b` | Whittle Qwen3.8 45B-A3B | aposentado 05/nov/2026 — GGUF deletado |
+Nenhum modelo `unlisted` restou: os 6 que estavam em hiato foram resolvidos.
 
-Restore de cada um está no epitáfio do fragmento em `models/` (ou em
-`models/_disabled` / `models/_retired` para os que saíram da pasta ativa).
+| ID | Destino | Pesos | Nota |
+|----|---------|-------|------|
+| `glm-ocr` | `models/_retired/` | backup byte-exato no HD (`models/llama-models/glm-ocr/`, Q8_0 + mmproj Q8_0, sha256 no epitáfio) | aposentado com honras 25/nov (sem uso); backup feito 31/dez |
+| `s5-nano-heretic` | `models/_retired/` | deletados (SSD 02/dez, HD 31/dez) | aposentado 31/dez por falta de lugar no fleet |
+| `raon-1-nano` | `models/_retired/` | deletados (SSD 25/nov; sem cópia no HD) | aposentado 31/dez (sem lugar) |
+| `qwen38-flash-next-1m` | `models/_retired/` | removidos do SSD 04/nov; sem cópia no HD | aposentado em definitivo 31/dez (experimental inviável) |
+| `nanbeige4.2-3b` | REMOVIDO (`git rm`) | deletados | substituído pelo 4.3; nunca volta |
+| `whittle-45b` | REMOVIDO (`git rm`) | GGUF deletado 05/nov | qwen4 cobre; sem lugar |
+
+Epitáfio + receita de restore em cada fragmento em `models/_retired/` (ou no
+histórico do git para os removidos).
 
 ---
 
 ## Matriz (config-footer.yaml)
 
-- `vars`: `mocr`, `mc5`, `q435`, `tnn`, `pkstt`, `pgo`, `eg2`, `mojev`, `lfm317`.
+- `vars`: `mocr`, `mc5`, `q435`, `tnn`, `pkstt`, `pgo`, `eg2`, `mojev`, `lfm317`, `d1`, `jl2`.
 - `sets`:
-  - `small_embed`: `lfm317 & eg2 & pkstt & pgo`
-  - `small_only`: `lfm317 & pkstt & pgo`
-  - `heavy`: `(mc5 | q435 | tnn) & eg2 & pkstt & pgo`
-  - `embed_only` / `rerank_embed`: `eg2 & pkstt & pgo`
-- `evict_costs`: classe pesada = 9 (`mc5`, `q435`, `tnn`); `mocr` 3; `lfm317` 2; `pkstt`/`pgo`/`mojev`/`eg2` 1.
+  - `small_embed`: `lfm317 & eg2 & pkstt & pgo & d1 & jl2 & mojev`
+  - `small_only`: `lfm317 & pkstt & pgo & d1 & jl2 & mojev`
+  - `heavy`: `(mc5 | q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2 & mojev`
+  - `embed_only` / `rerank_embed`: `eg2 & pkstt & pgo & d1 & jl2 & mojev`
+- `evict_costs`: classe pesada = 9 (`mc5`, `q435`, `tnn`); `mocr` 3; `lfm317` 2; `pkstt`/`pgo`/`mojev`/`eg2`/`d1`/`jl2` 1.
 - `routing.scheduler`: fila fifo com prioridade `qwen4-35b-a3b` 10 e `minicpm5-15b-a2.5b` 1.
 
 Regra de ouro: embedding/TTS/ASR/OCR CPU-only ENTRAM no `&` de todo set de LLM
-(sem isso o solver faz ping-pong de eviction).
+(sem isso o solver faz ping-pong de eviction). O mesmo vale para os decision
+models CPU-only (`d1`, `jl2`, `mojev`): CPU-only de fato (env
+`CUDA_VISIBLE_DEVICES=` + `-ngl 0` no llama-server / `--device cpu`) e assento
+`&` em todos os sets — antes ficavam fora e cada judge call evictava o heavy.
 
 ---
 
 ## Templates em uso
 
-`--chat-template-file` só nesses dois fragmentos:
+Nenhum fragmento ativo usa `--chat-template-file` hoje (o template vem do GGUF;
+o Qwen4 usa o Sharp Qwen4 v1.0.0 dentro do pack do engine Strata). Histórico:
 
-| Template | Modelo |
-|----------|--------|
-| `templates/nanbeige-chat-template.jinja` | `nanbeige4.2-3b` (unlisted) |
-| `templates/nemochonk-nano-95b.jinja` | lane ternaria aposentada 24/dez (histórico; a lane atual usa o template do `tokdir`) |
+| Template | Ex-modelo |
+|----------|-----------|
+| `templates/nanbeige-chat-template.jinja` | `nanbeige4.2-3b` (removido 31/dez/2026) |
+| `templates/nemochonk-nano-95b.jinja` | lane ternaria aposentada 24/dez (a lane atual usa o template do `tokdir`) |
 
-O resto usa o template embutido no GGUF; o Qwen4 roda com o template Sharp
-Qwen4 v1.0.0 dentro do pack do engine Strata. Os outros `.jinja` em
+Os outros `.jinja` em
 `templates/` são de modelos aposentados (histórico) — `qwen-fixed-chat-template.jinja`,
 `lfm2.5-chat-template.jinja`, `k2-horizon-chat-template.jinja`,
 `minicpm-v-4.7-chat-template.jinja`, `laguna-chat-template.jinja`,
@@ -114,7 +119,7 @@ Qwen4 v1.0.0 dentro do pack do engine Strata. Os outros `.jinja` em
 - `minicpm5-15b-a2.5b`: `-n-cpu-moe 26` é o piso vencedor do A/B (22 = OOM); DSpark draft estacionado (A/B -11%).
 - `mistral-5-nano-95b-a7b`: lane Strata ncx (GSQ-RCO IQ2_XXS abliterated onemunanoyo, `--ram-gib 18`, pageable 0; VRAM 4.9 cap; visao via Vision.strata CPU; tools ok) — reativada 26/dez por exceção de velocidade (ternária a 6 t/s no uso real; `_retired/mistral-5-nano-95b-a7b-ternary.yaml`).
 - `lfm3-audio-2b`: a saída de fala depende do llama-tts; realtime não é proxyado pelo swap.
-- `d1-2b` / `julia-2`: decision — não geram texto (rota `/v1/systemone` / `/decide`).
+- `d1-2b` / `julia-2` / `minicpm-ocr-jev`: decision — não geram texto (rota `/v1/systemone` / `/decide`); CPU-only enforced (env `CUDA_VISIBLE_DEVICES=` + `-ngl 0`; julia `--device cpu`) e membros `&` de todos os sets (nunca evictam nem são evictados por lane de set).
 - `minicpm-ocr-1.0`: DSpark draft acoplado no cmd (não carrega standalone).
 - Unlisted = crash-loop se alguém tentar carregar sem pesos (por isso ficam fora do `/v1/models`).
 
@@ -128,3 +133,4 @@ Qwen4 v1.0.0 dentro do pack do engine Strata. Os outros `.jinja` em
 | 2026-09-10 | 10 modelos removidos da frota; `qwen3.6-35b-a3b` reinstalado com APEX-MTP + vision a 131K ctx |
 | 2026-10-02 | Decision models `/v1/systemone` (laya, julia-1) |
 | 2026-12-24 | Catalog reescrito com a frota atual (14 listados + 6 unlisted); seções de modelos de maio–outubro (gemma4, qwen3.5/3.6, gpt-oss, world, sensenova, kat-coder…) arquivadas em `models/_retired` / `_disabled` / `_removed` |
+| 2026-12-31 | 6 unlisted resolvidos: `glm-ocr` (honras, backup HD), `s5-nano-heretic`, `raon-1-nano`, `qwen38-flash-next-1m` → `_retired`; `nanbeige4.2-3b` e `whittle-45b` → git rm. Decision CPU-only (`d1-2b`, `julia-2`, `minicpm-ocr-jev`) ganham CPU enforced + assento `&` nos 5 sets (fim do evict por judge call): frota 15 listados, 0 unlisted. |
