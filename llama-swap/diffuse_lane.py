@@ -204,8 +204,12 @@ def _gen_one(model_name, prompt, seed, steps, cfg, w, h, ref_paths=None):
         except SystemExit as e:
             raise RuntimeError(f"runner {fn_name} falhou (exit {e.code}): {buf.getvalue()[-400:]}")
         except BaseException as e:
-            log("gen-exc", type(e).__name__, str(e)[:200])
-            raise
+            lines = buf.getvalue().strip().splitlines()
+            err_line = next((l.replace("wgp: ", "").strip() for l in reversed(lines) if "[ERROR]" in l), None)
+            tail = " | ".join(x.strip() for x in lines[-8:])[-700:]
+            msg = err_line or str(e)
+            log("gen-exc", type(e).__name__, msg[:300])
+            raise RuntimeError(f"{msg} || wgp tail: {tail}") from e
     if not out_path.exists():
         raise RuntimeError(f"runner {fn_name} nao gerou {out_path}: {buf.getvalue()[-300:]}")
     tail = buf.getvalue().strip().splitlines()[-3:]
