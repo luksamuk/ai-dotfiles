@@ -96,6 +96,17 @@ def _metrics_text():
     return "\n".join(out) + "\n"
 
 
+def _seed_or_random(v):
+    """int(v) se veio numero >= 0; senao (None, '', -1) sorteia (convencao A1111: seed -1)."""
+    try:
+        s = int(v)
+    except (TypeError, ValueError):
+        s = -1
+    if s < 0:
+        s = int(time.time() * 1000) % (2**31)
+    return s
+
+
 def _parse_size(s):
     """'1024x1024' / '1024×1024' / '1024 1024' -> (w, h). Vazio -> (1024, 1024)."""
     if not s:
@@ -232,6 +243,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/props":
             self._send(200, {"model": STATE.get("model_id")})
             _record(path, 200, time.time() - t0)
+        elif path == "/sdapi/v1/loras":
+            # A1111: {"loras": [{name, path, ...}]} — DreamLite2 nao tem LoRA da casa
+            self._send(200, {"loras": []})
+            _record(path, 200, time.time() - t0)
         elif path == "/metrics":
             self._send_text(200, _metrics_text())
             _record(path, 200, time.time() - t0)
@@ -242,12 +257,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         t0 = time.time()
-        if path not in ("/v1/images/generations", "/v1/images/edits"):
-            self._send(404, {"error": {"message": "not found", "type": "invalid_request_error"}})
-            _record(path, 404, time.time() - t0)
-            return
         try:
+            # Lê o body SEMPRE antes de responder: no HTTP/1.1 keep-alive, body nao lido
+            # desincroniza a proxima request na MESMA conexao ("Bad request syntax" -> 400).
             body = self._read_body()
+            ctype = self.headers.get("Content-Type") or ""
+
             if path == "/v1/images/generations":
                 req = json.loads(body.decode("utf-8")) if body else {}
                 if not isinstance(req, dict):
@@ -260,8 +275,7 @@ class Handler(BaseHTTPRequestHandler):
                 if n < 1 or n > 4:
                     raise ValueError("n fora de 1..4")
                 steps = int(req.get("steps") or STATE.get("steps") or 4)
-                seed = req.get("seed")
-                seed = int(seed) if seed is not None and str(seed) != "" else int(time.time() * 1000) % (2**31)
+                seed = _seed_or_random(req.get("seed"))
                 negative = req.get("negative_prompt") or ""
                 with LOCK:
                     data = []
@@ -273,49 +287,99 @@ class Handler(BaseHTTPRequestHandler):
                 _record(path, 200, time.time() - t0)
                 return
 
-            # /v1/images/edits
-            ctype = self.headers.get("Content-Type") or ""
-            if ctype.startswith("multipart/form-data"):
-                fields, files = _parse_multipart(ctype, body)
-                prompt = (fields.get("prompt") or "").strip()
-                if not prompt:
-                    raise ValueError('"prompt" is required')
-                w, h = _parse_size(fields.get("size")) if fields.get("size") else (None, None)
-                n = int(fields.get("n") or 1)
-                steps = int(fields.get("steps") or STATE.get("steps") or 4)
-                seed_s = fields.get("seed")
-                seed = int(seed_s) if seed_s not in (None, "") else int(time.time() * 1000) % (2**31)
-                negative = fields.get("negative_prompt") or ""
-                if not files:
-                    raise ValueError("nenhuma imagem enviada (campo image/image[])")
-                images = [_b64_to_image(raw) for _, raw in files]
-            else:
+            if path == "/v1/images/edits":
+                if ctype.startswith("multipart/form-data"):
+                    fields, files = _parse_multipart(ctype, body)
+                    prompt = (fields.get("prompt") or "").strip()
+                    if not prompt:
+                        raise ValueError('"prompt" is required')
+                    w, h = _parse_size(fields.get("size")) if fields.get("size") else (None, None)
+                    n = int(fields.get("n") or 1)
+                    steps = int(fields.get("steps") or STATE.get("steps") or 4)
+                    seed = _seed_or_random(fields.get("seed"))
+                    negative = fields.get("negative_prompt") or ""
+                    if not files:
+                        raise ValueError("nenhuma imagem enviada (campo image/image[])")
+                    images = [_b64_to_image(raw) for _, raw in files]
+                else:
+                    req = json.loads(body.decode("utf-8")) if body else {}
+                    if not isinstance(req, dict):
+                        raise ValueError("body must be a JSON object")
+                    prompt = (req.get("prompt") or "").strip()
+                    if not prompt:
+                        raise ValueError('"prompt" is required')
+                    w, h = _parse_size(req.get("size")) if req.get("size") else (None, None)
+                    n = int(req.get("n") or 1)
+                    steps = int(req.get("steps") or STATE.get("steps") or 4)
+                    seed = _seed_or_random(req.get("seed"))
+                    negative = req.get("negative_prompt") or ""
+                    imgs_req = req.get("images") or ([req["image"]] if req.get("image") else [])
+                    if not imgs_req:
+                        raise ValueError('"image" or "images" is required')
+                    images = [_b64_to_image(x) for x in imgs_req]
+                if n < 1 or n > 4:
+                    raise ValueError("n fora de 1..4")
+                with LOCK:
+                    data = []
+                    for i in range(n):
+                        img = _edit(prompt, images, steps, seed + i, w=w, h=h, negative=negative)
+                        data.append({"b64_json": _image_to_b64(img)})
+                        STATE["images"] = STATE.get("images", 0) + 1
+                self._send(200, {"created": int(time.time()), "data": data})
+                _record(path, 200, time.time() - t0)
+                return
+
+            if path in ("/sdapi/v1/txt2img", "/sdapi/v1/img2img"):
+                # A1111/Forge SDAPI (usado pelo playground do llama-swap no modo SDAPI).
+                # Mobile: steps configuravel (default 4); cfg_scale/sampler/scheduler/negative
+                # sao ecoados mas IGNORADOS (CFG-free, FlowMatchEuler fixo).
                 req = json.loads(body.decode("utf-8")) if body else {}
                 if not isinstance(req, dict):
                     raise ValueError("body must be a JSON object")
                 prompt = (req.get("prompt") or "").strip()
                 if not prompt:
                     raise ValueError('"prompt" is required')
-                w, h = _parse_size(req.get("size")) if req.get("size") else (None, None)
-                n = int(req.get("n") or 1)
+                n = int(req.get("batch_size") or 1)
+                if n < 1 or n > 4:
+                    raise ValueError("batch_size fora de 1..4")
                 steps = int(req.get("steps") or STATE.get("steps") or 4)
-                seed = req.get("seed")
-                seed = int(seed) if seed not in (None, "") else int(time.time() * 1000) % (2**31)
+                seed = _seed_or_random(req.get("seed"))
                 negative = req.get("negative_prompt") or ""
-                imgs_req = req.get("images") or ([req["image"]] if req.get("image") else [])
-                if not imgs_req:
-                    raise ValueError('"image" or "images" is required')
-                images = [_b64_to_image(x) for x in imgs_req]
-            if n < 1 or n > 4:
-                raise ValueError("n fora de 1..4")
-            with LOCK:
-                data = []
-                for i in range(n):
-                    img = _edit(prompt, images, steps, seed + i, w=w, h=h, negative=negative)
-                    data.append({"b64_json": _image_to_b64(img)})
-                    STATE["images"] = STATE.get("images", 0) + 1
-            self._send(200, {"created": int(time.time()), "data": data})
-            _record(path, 200, time.time() - t0)
+                is_i2i = path == "/sdapi/v1/img2img"
+                images = None
+                if is_i2i:
+                    init = req.get("init_images") or []
+                    if not init:
+                        raise ValueError('"init_images" is required')
+                    images = [_b64_to_image(x) for x in init]
+                    w, h = (None, None)
+                    if req.get("width") and req.get("height"):
+                        w, h = _parse_size("%dx%d" % (int(req["width"]), int(req["height"])))
+                else:
+                    w, h = _parse_size("%dx%d" % (int(req.get("width") or 1024),
+                                                  int(req.get("height") or 1024)))
+                with LOCK:
+                    imgs_b64, seeds = [], []
+                    for i in range(n):
+                        if is_i2i:
+                            img = _edit(prompt, images, steps, seed + i, w=w, h=h, negative=negative)
+                        else:
+                            img = _gen(prompt, w, h, steps, seed + i, negative)
+                        imgs_b64.append(_image_to_b64(img))
+                        seeds.append(seed + i)
+                        STATE["images"] = STATE.get("images", 0) + 1
+                info = {"seed": seeds[0], "all_seeds": seeds, "steps": steps,
+                        "width": w, "height": h,
+                        "cfg_scale": req.get("cfg_scale"),
+                        "sampler_name": req.get("sampler_name"), "scheduler": req.get("scheduler"),
+                        "note": "DreamLite2 mobile: CFG-free (cfg_scale ignorado), sampler fixo FlowMatchEuler"}
+                self._send(200, {"images": imgs_b64, "parameters": req, "info": json.dumps(info)})
+                _record(path, 200, time.time() - t0)
+                return
+
+            # rota desconhecida (body ja foi drenado — keep-alive segue sao)
+            self._send(404, {"error": {"message": "not found", "type": "invalid_request_error"}})
+            _record(path, 404, time.time() - t0)
         except ValueError as e:
             self._send(400, {"error": {"message": str(e), "type": "invalid_request_error"}})
             _record(path, 400, time.time() - t0)
