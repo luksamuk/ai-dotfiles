@@ -106,150 +106,6 @@ models:
         image: false
       note: 'vram detalhe: ~0.1GB (CPU-only, -ngl 0, CUDA ctx overhead only) | Text-steered: queries ''task: {tarefa} | query:'' e docs ''title: {t} | text: {conteudo}'' (title: none se sem titulo); media SEM prefixo. Multimodal via mmproj (vision 212 tensors + audio 751 tensors no mmproj). MRL: truncate + re-normalizar client-side (768/512/256 perde pouco; 128 valida antes). Smoke 06/10/2026: MRR=1.0 retrieval 8q pt-BR, STS spearman 0.94 (par-a-par com nemotron-3-embed, 23ms vs 104ms query CPU). mmproj carrega vision+audio: aceita imagem/audio como input (vision tag = input, image false = nao gera). Lançamento 06/10/2026, GGUF oficial ggml-org; build 2796+ do llama.cpp necessita (arch gemma-embedding2, PR #30054).'
       context: 8192
-  minicpm-ocr-1.0:
-    name: MiniCPM-OCR 1.0
-    description: OpenBMB's 1.3B document parsing model - text, tables, formulas, charts and seals for EN/zh documents and PDFs via fixed prompts (Text/Table/Formula Recognition:).
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm-ocr-1.0/MiniCPM-OCR-1_0-Q8_0.gguf
-
-      --mmproj ${models_dir}/minicpm-ocr-1.0/mmproj-model-f16-4x.gguf
-
-      --model-draft ${models_dir}/minicpm-ocr-dspark/dspark-MiniCPM-OCR-1_0-Q8_0.gguf
-
-      --spec-type draft-dspark
-
-      -ngld 99
-
-      --jinja
-
-      --no-webui
-
-      --fit on
-
-      # 3072 (e nao ${vram_margin}): o fit NAO mede o draft dflash ("dflash requires
-
-      # ctx_other" — warning normal durante fitting) e planeja a VRAM so do principal;
-
-      # com margem padrao, o draft (-ngld 99) estoura e o boot morre em OOM de
-
-      # compute buffers. 3 GB de margem deixam o espaco do draft dentro do plano,
-
-      # boot medido OK em ~0.9 GB VRAM total usada (28/out/2026).
-
-      --fit-target 3072
-
-      --fit-ctx ${small_model_min_ctx}
-
-      --ctx-size ${small_model_max_ctx}
-
-      --temp 0
-
-      --cache-type-k f16
-
-      --cache-type-v f16
-
-      --flash-attn on
-
-      --metrics
-
-      '
-    ttl: 60
-    capabilities:
-      in:
-      - text
-      - image
-      out:
-      - text
-      tools: false
-      reranker: false
-      context: 131072
-    metadata:
-      size: ~0.81 GB backbone (Q8_0) + ~0.90 GB mmproj (F16) + ~0.33 GB DSpark draft (Q8_0)
-      context: 131072
-      vram_usage: ~3.5 GB (backbone + mmproj + draft + cache f16)
-      source: openbmb/MiniCPM-OCR-1.0-gguf + openbmb/MiniCPM-OCR-1.0-DSpark-gguf
-      kv_cache: f16
-      features:
-        completion: true
-        tools: false
-        thinking: false
-        vision: true
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: qwen35
-      parameters: 752000000
-      context_length: 262144
-      embedding_length: 1024
-      quantization: Q8_0
-      note: Thinking ja vem desabilitado no chat template embutido do GGUF (enable_thinking nao reativa; conversion propria exige --chat-template-kwargs enable_thinking:false). llama-mtmd-cli nao aceita draft - draft-dspark so com llama-cli ou llama-server. Para PDFs/pipeline completo, a SDK deles (minicpmvocr parse) encadeia layout + recon + Jev + DSpark; aqui fica o elemento isolado por decisao do dono.
-  minicpm-ocr-jev:
-    name: MiniCPM-OCR Jev
-    description: OpenBMB's 2B OCR quality scorer (Jev-style decision model) - scores text/formula/table OCR candidates 0-1 in a single pass by comparing the source image with the render.
-    env:
-    - CUDA_VISIBLE_DEVICES=
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm-ocr-jev/MiniCPM-OCR-Jev-Q8_0.gguf
-
-      --mmproj ${models_dir}/minicpm-ocr-jev/mmproj-model-f16.gguf
-
-      --ctx-size 16384
-
-      --batch-size 512
-
-      --ubatch-size 512
-
-      --parallel 1
-
-      --no-webui
-
-      -ngl 0
-
-      --cache-type-k q8_0
-
-      --cache-type-v q8_0
-
-      --metrics
-
-      '
-    filters:
-      stripParams: temperature, top_p, top_k, min_p, repeat_penalty
-    ttl: 3600
-    health_check_timeout: 90
-    capabilities:
-      in:
-      - text
-      - image
-      out:
-      - text
-      tools: false
-      reranker: false
-      context: 16384
-    metadata:
-      size: ~2.01 GB (Q8_0) + 0.67 GB mmproj (F16)
-      context: 16384
-      vram_usage: ~0 GB VRAM (CPU-only, doutrina decision da casa); ~3 GB RAM
-      source: openbmb/MiniCPM-OCR-Jev-gguf
-      kv_cache: q8_0
-      features:
-        decision: true
-        completion: false
-        tools: false
-        thinking: false
-        vision: true
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: qwen35
-      parameters: 1900000000
-      context_length: 262144
-      embedding_length: 2048
-      quantization: Q8_0
-      note: 'Decision exclusivo, FORA dos sets (padrao julia) - nao disputa VRAM. Scoring = um forward pass so, sem geracao de tokens. Contrato da request (/v1/systemone): "state" = STRING com o texto OCR reconhecido da regiao (nao objeto); "questions" = UMA pergunta fixa, so "choice" com criteria exatamente {"0": null, "1": null} ou "noul" (scores de 0-1 saem do modelo, as opcoes sao nomeadas 0=reprovado/1=aprovado pelo template do GGUF); as duas imagens vao em "images" (alias "files") como data URLs (data:image/...;base64,...), ordem: original primeiro, depois a render. O harness do pipeline OCR (layout -> recon -> Jev) fica na SDK/cript do dono - aqui o elemento fica separado no fleet de proposito.'
   minicpm-o-5.5:
     name: MiniCPM-o 5.5
     description: OpenBMB MiniCPM-o 5.5 (35B-A3B MoE omni, Q4_K_M) via llama.cpp-omni + ponte omni_lane. Subir a lane sobe o painel duplex (MiniCPM-o-Demo) em http://127.0.0.1:9529 (gateway+worker+frontend como filhos; chat OpenAI desligado nesse modo). Visao/audio/TTS ficam na CPU (6GB); 16K; sampling do card (temp 0.6, top_k 20, top_p 0.95).
@@ -799,231 +655,6 @@ models:
       context_length: 32768
       quantization: Q6_K
       note: 'Historia operacional: quirks provados na era stock 27/out valem por ser a mesma familia e o mesmo template - ASR pt impecavel em voz real de 45s com 2.2s e 77 t/s, NAO-thinking nas 3 condicoes, ASR via system prompt Perform ASR, ASR e QA ficam no idioma certo mas matematica pura pode responder em italiano, voz PT sai com sotaque EN do checkpoint (veredicto fechado, nao re-investigar), realtime nao proxeado pela swap. Smoke 05/dez do corpo heretico via swap: chat pt com par fatorial e fatoracao correto 3.4s, tools 4 de 4 com JSON limpo 1.0s, ASR pt real 133 palavras 2.6s, ping pt sane - bateria verde.'
-  minicpm5-15b-a2.5b:
-    name: MiniCPM5 15B A2.5B
-    description: 'OpenBMB''s 15B-parameter MoE on-device agent model with 2.5B active parameters, aimed at coding-agent, tool-use and long-context workflows. Deployed with 262K context. Handles: thinking on by default.'
-    cmd: '${ik_llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm5-15b-a2.5b-apex/MiniCPM5-15B-A2.5B-APEX-I-Quality.gguf
-
-      --jinja
-
-      --parallel 1
-
-      --ctx-size 262144
-
-      -ngl 99
-
-      -cmoe
-
-      --defer-experts
-
-      --prefetch-experts
-
-      --cache-type-k q4_0
-
-      --cache-type-v q4_0
-
-      --flash-attn on
-
-      -b 512
-
-      -ub 512
-
-      --min-p 0
-
-      --metrics
-
-      -ctx-ckpt-i 0
-
-      '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          temperature: 1.0
-          top_p: 0.95
-    ttl: 0
-    health_check_timeout: 600
-    capabilities:
-      in:
-      - text
-      out:
-      - text
-      tools: true
-      reranker: false
-      context: 262144
-    metadata:
-      size: ~10.5 GB
-      context: 262144
-      vram_usage: ~4.7 GB VRAM @262K, -cmoe (medido 19/dez, A/B)
-      source: mudler/MiniCPM5-15B-A2.5B-APEX-GGUF (APEX-I-Quality, sha 26a33f76 do refresh 24/dez — APEX v2 imatrix; anterior 7c4be2c2 apagado do SSD 24/dez (backup no HD); base OpenBMB oficial; DSpark 0.86 GB estacionado no disco/HD)
-      kv_cache: q4_0/q4_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: minicpm5_moe
-      parameters: 15000000000
-      active: 2500000000
-      embedding_length: 2048
-      context_length: 524288
-      quantization: APEX-I-Quality
-      note: 'PROMOVIDA 05/dez/2026: APEX-I-Compact mudler no fio (byte-exato ce9b7b52 local+HD; quant mudler/MiniCPM5-15B-A2.5B-APEX-GGUF, 8 tiers, 04/dez). LADDER bare 03/dez (unit-spawn da sessao irma, autorizacao do dono): R1d APEX @262K BOOTOU pp 676.6 t/s (o maior da casa!) / tg 30.24. ESCADA DE FLAGS 05/dez (régua informal, 3 gens x 200 tok): -n-cpu-moe 28 threads-padrao = 32.5 | -t 10 -tb 16 = 27.6 (FORA: o house-standard do 26B NAO transfere pro 15B/2.5B) | + moe-cache-mib 1024 = 25.9 (MISS via PCIe < compute CPU, FORA - 2 confirmaçoes) | threads-padrao + -n-cpu-moe 26 = 34.5 med / 37.0-37.1 warm VENCEDOR (+6% baseline; +25% vs era Q4_K_M) | n-cpu-moe 24 = 33.6 | 22 = OOM de boot. VRAM medida 3958 MiB @262K. Rename a2.5b 05/dez (fragment/footer/webui row/dirs local+HD). Gen 0.9 s com cache quente. Samplers vendor: min-p da casa. DSpark ESTACIONADO (A/B -11%: re-arm de 1 linha se preciso. RESTORE HD: models/llama-models/minicpm5-15b-a2.5b-apex/ + minicpm5-15b-a2.5b/ (DSpark 0.86 GB). TROCA DE QUANT 18/dez (A/B mesmo binario build 5474, mesma cmd, prompt 3372 tok): I-Compact 40.3 t/s decode / 568 t/s prefill / 4419 MiB VRAM / RAM 14.6G vs I-Quality 32.2 t/s (-20%) / 442 t/s (-22%) / 4696 MiB / RAM 17.4G. I-Quality = 0 Q3: experts Q6_K (blocos 1-4,23-27), Q5_K (5-9,18-22), IQ4_XS (10-17); Compact tinha 18/27 camadas em Q3_K. Escolhido pelo dono 18/dez: qualidade>velocidade, nada de Q3. sha 7c4be2c2. REFRESH 24/dez/2026: mudler recalibrou os APEX (imatrix APEX v2) — I-Quality novo = sha 26a33f76 (10,54 GB, mesmo tier/tamanho); anterior 7c4be2c2 apagado do SSD 24/dez (backup no HD); autor NAO publicou KL/bench.'
-  minicpm5-1b:
-    name: MiniCPM5 1B
-    description: Dense 1B Transformer built for on-device deployment, designed for local assistants, coding agents, tool-use workflows, and hybrid reasoning.
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm5-1b/MiniCPM5-1B-Q8_0.gguf
-
-      --jinja
-
-      --fit on
-
-      --fit-target ${vram_margin}
-
-      --fit-ctx ${small_model_min_ctx}
-
-      --ctx-size ${small_model_max_ctx}
-
-      --parallel 1
-
-      --temp 0.7
-
-      --top-p 0.95
-
-      --min-p 0.0
-
-      --repeat-penalty 1.05
-
-      --cache-type-k ${small_cache_k}
-
-      --cache-type-v ${small_cache_v}
-
-      --flash-attn on
-
-      --metrics
-
-      '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          chat_template_kwargs:
-            enable_thinking: false
-          temperature: 0.7
-          top_p: 0.95
-    ttl: 60
-    capabilities:
-      in:
-      - text
-      out:
-      - text
-      tools: true
-      reranker: false
-      context: 131072
-    metadata:
-      size: ~1.15 GB (Q8_0)
-      context: 131072
-      vram_usage: ~1.6 GB VRAM
-      source: openbmb/MiniCPM5-1B-GGUF (Q8_0)
-      note: 'vram detalhe: ~1.6GB (model + cache) Tool calling fixed (llama.cpp b9833+). Parser auto-detects via --jinja. NEVER use custom chat template.'
-      kv_cache: q8_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: llama
-      parameters: 1080632832
-      context_length: 131072
-      embedding_length: 1536
-      quantization: Q8_0
-  minicpm5-2b:
-    name: MiniCPM5 2B
-    description: OpenBMB MiniCPM5-2B (dense 2B) — on-device agent model for local assistants, coding agents, tool-use and reasoning; 131K context; hybrid thinking.
-    tags:
-    - tools
-    - think
-    cmd: '${llama_server} --port ${PORT}
-
-      --model ${models_dir}/minicpm5-2b/MiniCPM5-2B-Q8_0.gguf
-
-      --jinja
-
-      --fit on
-
-      --fit-target 900
-
-      --fit-ctx ${small_model_min_ctx}
-
-      --ctx-size ${small_model_max_ctx}
-
-      --parallel 1
-
-      --temp 1.0
-
-      --top-p 0.95
-
-      --min-p 0
-
-      --repeat-penalty 1.05
-
-      --cache-type-k ${small_cache_k}
-
-      --cache-type-v ${small_cache_v}
-
-      --flash-attn on
-
-      --metrics
-
-      '
-    filters:
-      stripParams: temperature, top_p
-      setParamsByID:
-        ${MODEL_ID}:
-          temperature: 1.0
-          top_p: 0.95
-    ttl: 60
-    capabilities:
-      in:
-      - text
-      out:
-      - text
-      tools: true
-      reranker: false
-      context: 131072
-    metadata:
-      size: ~2.68 GB (Q8_0)
-      context: 131072
-      vram_usage: ~4.9 GB VRAM @131K (85%), --fit-target 900 (medido 19/dez)
-      source: openbmb/MiniCPM5-2B-GGUF (Q8_0, 2679710688) + DSpark BF16 652730240 disponivel
-      kv_cache: q8_0/q8_0
-      features:
-        completion: true
-        tools: true
-        thinking: true
-        vision: false
-        embedding: false
-        insert: false
-        audio: false
-        image: false
-      architecture: llama
-      parameters: 2000000000
-      context_length: 131072
-      embedding_length: 2048
-      quantization: Q8_0
-      note: 'NOVO 19/dez/2026 (embaixador OpenBMB). Smoke: ok 33 t/s decode (48 tok cap). DSpark BF16 653MB em ~/.llama-models/minicpm5-2b-dspark/ — testado e NAO cabe com 131K (fit nao mede o draft; cudaMalloc falha); sem draft por enquanto. Samplers do card: temp 1.0 / top_p 0.95 / min_p 0.0; rep-penalty 1.05 se repetir.'
   mistral-5-nano-95b-a7b:
     name: Mistral 5 Nano 95B-A7B
     aliases:
@@ -1129,17 +760,13 @@ routing:
       fifo:
         priority:
           qwen4-35b-a3b: 10
-          minicpm5-15b-a2.5b: 1
 matrix:
   vars:
-    mocr: minicpm-ocr-1.0
-    mc5: minicpm5-15b-a2.5b
     q435: qwen4-35b-a3b
     tnn: mistral-5-nano-95b-a7b
     pkstt: parakeet-tdt-0.6b-v3
     pgo: pingo-ptbr-edge
     eg2: embeddinggemma-2
-    mojev: minicpm-ocr-jev
     d1: d1-2b
     jl2: julia-2
     lfm317: lfm3-1.7b
@@ -1147,22 +774,19 @@ matrix:
     krmg: kreamagine
     q21t: qwen-image-2.1-turbo
   sets:
-    small_embed: lfm317 & eg2 & pkstt & pgo & d1 & jl2 & mojev
-    small_only: lfm317 & pkstt & pgo & d1 & jl2 & mojev
-    image_dl2: dl2 & eg2 & pkstt & pgo & d1 & jl2 & mojev
-    image_krmg: krmg & eg2 & pkstt & pgo & d1 & jl2 & mojev
-    image_q21t: q21t & eg2 & pkstt & pgo & d1 & jl2 & mojev
-    heavy: (mc5 | q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2 & mojev
-    embed_only: eg2 & pkstt & pgo & d1 & jl2 & mojev
-    rerank_embed: eg2 & pkstt & pgo & d1 & jl2 & mojev
+    small_embed: lfm317 & eg2 & pkstt & pgo & d1 & jl2
+    small_only: lfm317 & pkstt & pgo & d1 & jl2
+    image_dl2: dl2 & eg2 & pkstt & pgo & d1 & jl2
+    image_krmg: krmg & eg2 & pkstt & pgo & d1 & jl2
+    image_q21t: q21t & eg2 & pkstt & pgo & d1 & jl2
+    heavy: (q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2
+    embed_only: eg2 & pkstt & pgo & d1 & jl2
+    rerank_embed: eg2 & pkstt & pgo & d1 & jl2
   evict_costs:
     pkstt: 1
     pgo: 1
-    mocr: 3
-    mojev: 1
     d1: 1
     jl2: 1
-    mc5: 9
     q435: 9
     tnn: 9
     lfm317: 2
