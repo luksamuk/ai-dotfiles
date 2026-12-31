@@ -1,0 +1,55 @@
+# ---- DreamLite2 (ByteDance, 0.39B DiT mobile) — geracao/edicao de imagem, backend proprio ----
+# Modelo: ByteDance/DreamLite2 (repo bytedance/DreamLite2, 30/dez/2026; licenca dos pesos CC-BY-NC 4.0).
+# Variante MOBILE (bf16 ~2,55GB; 4 steps sem CFG): text_encoder Qwen3.5 1,75GB + transformer 0,77GB + VAE TAEF2 10,7MB.
+#   Dir: ~/.llama-models/dreamlite2/DreamLite2-mobile/ (só a variante mobile; a base fp32 ~5,9GB fica fora).
+# Backend: pacote proprio `dreamlite2` (le safetensors direto; nao diffusers) via lane dreamlite2_lane.py.
+#   Python = venv do diffuse (torch 2.14.1+cu130, diffusers 0.39.0, accelerate 1.15) SEM venv novo;
+#   o transformers do venv e 4.57.6 < 5.16.1 (modelo exige Qwen3_5ForConditionalGeneration) -> dir isolado
+#   ~/.local/share/dreamlite2/tf5 (transformers 5.27.1 + deps, 181MB) injetado via sys.path.
+# Medido 31/dez: load ~3s; 1024² 4 steps ~1.0s (pico 3066 MiB VRAM); edit 1.4s (pico 3071 MiB); 512² 1.0s (pico 2580 MiB).
+# Endpoints (OpenAI images API): POST /v1/images/generations {"prompt","size"?,"n"?,"seed"?,"steps"?,"negative_prompt"?} -> b64_json;
+#   POST /v1/images/edits (multipart: image[]/image + prompt; ou JSON {"prompt","image"/"images":[b64|data-url]}) — 1a imagem = source, demais = refs.
+# matrix: var dl2 + set image_dl2 — exclusiva com LLMs (~3,1GB VRAM); convive so com os companions CPU-only.
+dreamlite2:
+  name: DreamLite2
+  description: "ByteDance DreamLite2 mobile (0.39B DiT, 4 steps sem CFG, bf16): text-to-image e edição instrucional (single/multi-ref) via pipeline dreamlite2 numa ponte HTTP (dreamlite2_lane.py). 1024² em ~1s, pico ~3,1 GB VRAM."
+  tags: [img]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: 'env -u PYTHONPATH ${dreamlite2_py} ${dreamlite2_lane} --port ${PORT}
+    --model-dir ${models_dir}/dreamlite2/DreamLite2-mobile
+    --repo ${dreamlite2_repo}
+    --tf5 ${dreamlite2_tf5}
+    --device cuda:0
+    --steps 4
+    --model-id dreamlite2
+    '
+  ttl: 0
+  concurrencyLimit: 1
+  health_check_timeout: 300
+  capabilities:
+    in:
+    - text
+    - image
+    out:
+    - image
+    tools: false
+    reranker: false
+  metadata:
+    size: "2.55 GB bf16 (text_encoder 1.75 + transformer 0.77 + vae 10.7MB)"
+    vram_usage: "pico ~3,1 GB @1024² (2,58 GB @512²); bf16"
+    source: "ByteDance/DreamLite2 — variante mobile (CC-BY-NC 4.0), 30/dez/2026; backend proprio dreamlite2 (repo bytedance/DreamLite2)"
+    kv_cache: n/a
+    features:
+      completion: false
+      tools: false
+      thinking: false
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: true
+    architecture: dreamlite2
+    parameters: 390000000
+    quantization: bf16
+    note: "Lane nova 31/dez/2026. Text-to-image 1024² 4 steps ~1s; edicao instrucional (source + refs) ~1.4s. Sem CFG (mobile). Sem quantizacao oficial ainda."

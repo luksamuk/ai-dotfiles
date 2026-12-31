@@ -152,6 +152,9 @@ def _model_installed(info: dict) -> bool:
         # Weights live in the WanGP ckpts/ tree, not in diffuse models/
         wgp = Path.home() / "git" / "Wan2GP" / "ckpts"
         return (wgp / "flux3_image_klein_sd_int8_convrot.safetensors").exists()
+    elif backend == "dreamlite2_swap":
+        # Pesos em ~/.llama-models/dreamlite2 (lane do llama-swap), fora do MODELS_DIR
+        return (Path.home() / ".llama-models" / "dreamlite2" / "DreamLite2-mobile" / "model_index.json").exists()
     elif backend == "krea2_wan2gp":
         # Weights live in the WanGP ckpts/ tree; um DiT por entry
         # (dir krea2-wan2gp = GonzaLomo v5.0, dir kreamagine-wan2gp = Kreamagine v1.0)
@@ -692,6 +695,8 @@ def main() -> None:
             args.steps = 4 if "turbo" in model_name else 20   # turbo: 4 passos (distill BRIA); dev: default do sd.cpp
         elif backend_type == "anima_sdcpp":
             args.steps = model_info.get("sample_steps", 10)   # receita do criador por variante (registry)
+        elif backend_type == "dreamlite2_swap":
+            args.steps = 4           # mobile: distill 4 steps, CFG-free (contrato do checkpoint; sem range pra mexer)
         else:
             args.steps = 4
 
@@ -724,8 +729,9 @@ def main() -> None:
     original_prompt = prompt
 
     # Pre-flight
-    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "h3img_wan2gp", "ideogram46_wan2gp", "krea2_wan2gp"):
+    if backend_type in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "moss_wan2gp", "h3img_wan2gp", "ideogram46_wan2gp", "krea2_wan2gp", "dreamlite2_swap"):
         # Weights live in the WanGP ckpts/ tree; backends/wan2gp verifies per-file
+        # dreamlite2_swap: pesos ficam em ~/.llama-models/dreamlite2 (lane do llama-swap cuida)
         pass
     else:
         require_model_dir(model_name)
@@ -733,7 +739,7 @@ def main() -> None:
     # ── Validate --edit (qwen21, flux-3 e fibo suportam) ──
     ref_image_paths = None
     if args.edit:
-        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "h3img_wan2gp", "ideogram46_wan2gp"):
+        if backend_type not in ("flux3_wan2gp", "qwen21_wan2gp", "qwen21_turbo_wan2gp", "fibo_sdcpp", "h3img_wan2gp", "ideogram46_wan2gp", "dreamlite2_swap"):
             print(f"  ⚠️  --edit is only supported with qwen-image-2.1, flux-3, fibo or h3-image (got {backend_type})")
             print(f"     Use: diffuse -m qwen-image-2.1 --edit {args.edit} -p 'instruction'")
             sys.exit(1)
@@ -830,6 +836,11 @@ def main() -> None:
     # ── Fibo 2.0 via sd.cpp (T2I + edição por referência) ──
     if backend_type == "fibo_sdcpp":
         _run_fibo_sdcpp_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
+        return
+
+    # ── DreamLite2 via llama-swap (lane dreamlite2; T2I + edição single/multi-ref) ──
+    if backend_type == "dreamlite2_swap":
+        _run_dreamlite2_swap_image(args, model_name, model_info, prompt, original_prompt, seed, width, height, ref_image_paths)
         return
 
     # ── Tessera early path (sprites 16x16, CPU-only) ──
@@ -1316,6 +1327,83 @@ def _run_tessera_image(
     save_metadata(
         model_name, prompt, seed, width, height, args.steps,
         load_time, diffusion_time, wall_time, peak_hbm, output_path,
+    )
+
+
+def _run_dreamlite2_swap_image(
+    args,
+    model_name: str,
+    model_info: dict,
+    prompt: str,
+    original_prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    ref_image_paths: list[str] | None,
+) -> None:
+    """DreamLite2 servido pelo llama-swap (lane dreamlite2) — wiring HTTP.
+
+    T2I via /v1/images/generations; edição via /v1/images/edits (1a imagem =
+    source, demais = referências). O llama-swap carrega/evicta a lane sozinho
+    (matrix image_dl2) — sem evict_llm() aqui.
+    """
+    from diffuse.backends.dreamlite2_swap import generate_image_dreamlite2_swap
+
+    is_edit = bool(ref_image_paths)
+    steps = args.steps if args.steps is not None else 4
+    print(f"  🎨 DreamLite2 {'edição' if is_edit else 'T2I'} via llama-swap: "
+          f"{width}×{height}, {steps} steps (CFG-free), seed={seed}")
+
+    # ── Prompt enhancement (opcional) ──
+    enhanced = None
+    if args.enhance or args.enhance_with:
+        enhance_model = args.enhance_with or _load_enhance_config(model_info)
+        enhance_type = model_info.get("enhance_type", "vision")
+        if enhance_type == "vision":
+            print(f"\n  ✨ Enhancing prompt via {enhance_model} (vision mode)...")
+            enhanced, _ = enhance_vision_prompt(prompt, enhance_model, nsfw=args.nsfw)
+        else:
+            enhanced, _ = enhance_prompt(prompt, enhance_model, nsfw=args.nsfw)
+        if enhanced and enhanced != prompt:
+            print(f"     Expanded to ({len(enhanced)} chars)")
+            _show_enhanced_if_requested(args, enhanced)
+            prompt = enhanced
+
+    # --enhance-only: persist the final prompt and stop
+    if args.enhance_only:
+        _finish_enhance_only(args, prompt)
+        return
+
+    orig_cwd = Path(os.environ.get("DIFFUSE_ORIG_CWD", str(Path.cwd())))
+    output_path = resolve_output_path(model_name, seed, args.output, cwd=orig_cwd)
+
+    print("  [1/2] Gerando via llama-swap (lane dreamlite2)...")
+    try:
+        output_path, wall_time = generate_image_dreamlite2_swap(
+            prompt=prompt,
+            seed=seed,
+            steps=steps,
+            width=width,
+            height=height,
+            output_path=output_path,
+            ref_images=ref_image_paths or None,
+        )
+    except RuntimeError as exc:
+        print(f"\n  ✗ {exc}")
+        sys.exit(1)
+
+    print("  [2/2] Done.")
+
+    save_metadata(
+        model_name, prompt, seed, width, height, steps,
+        0.0, 0.0, wall_time, 0.0, output_path,
+        enhanced_prompt=enhanced,
+    )
+    print_debrief(
+        model_name, model_info, prompt, seed,
+        width, height, steps, 0.0,
+        0.0, wall_time, 0.0, output_path,
+        enhanced_prompt=enhanced, original_prompt=original_prompt,
     )
 
 

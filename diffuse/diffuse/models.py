@@ -430,5 +430,23 @@ MODELS: dict[str, dict] = {
     # so perdendo aderencia literal ao campo lighting. Transformer de 8,4 GB deletado.
     # Unica vantagem do dev seria negative prompt (CFG 1 desliga guidance); se precisar, rebaixar.
 
+    # ── DreamLite2 (ByteDance 0.39B DiT mobile) — servido pelo llama-swap (lane dreamlite2) ──
+    # Wiring: backends/dreamlite2_swap.py (HTTP → /v1/images/generations | /v1/images/edits).
+    # Pesos em ~/.llama-models/dreamlite2/DreamLite2-mobile (fora do MODELS_DIR do diffuse);
+    # o load/evict é do llama-swap (matrix image_dl2). Mobile = 4 steps, CFG-free (sem negative).
+    "dreamlite2": {
+        "backend_id": "dreamlite2-llama-swap",
+        "dir": "dreamlite2/DreamLite2-mobile",
+        "backend_type": "dreamlite2_swap",
+        "category": "image",
+        "bits": "bf16 mobile (4 steps, CFG-free)",
+        "description": "ByteDance DreamLite2 mobile via llama-swap (lane dreamlite2): T2I + edicao instrucional single/multi-ref; 1024² em ~1s",
+        "enhance_model": "ornith-1.5-35b-heretic",
+        "enhance_type": "vision",
+        "default_size": (1024, 1024),
+        "components": [
+            {"name": "DreamLite2-mobile (text_encoder 1.75 + transformer 0.77 + vae 10.7MB) [em ~/.llama-models/dreamlite2]", "path": "dreamlite2", "size_gb": 2.55},
+        ],
+    },
 
 }
