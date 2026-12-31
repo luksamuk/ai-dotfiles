@@ -193,3 +193,19 @@ providers:
       input: [text]
       contextWindow: 4096
       maxTokens: 4096
+
+  # Qwen-Image 2.1 Turbo (T2I + edicao) via ponte diffuse_lane: provider com baseUrl
+  # /upstream/<model> pelo mesmo motivo do dreamlite2 — o OMP manda o edit como JSON
+  # para /images/edits e o /v1/images/edits do llama-swap e rota multipart.
+  # api openai-images => kind image; apiKey dummy (check authenticated() da cadeia).
+  llama-swap-image-q21t:
+    baseUrl: http://127.0.0.1:12434/upstream/qwen-image-2.1-turbo/v1
+    api: openai-completions
+    apiKey: local
+    models:
+    - id: qwen-image-2.1-turbo
+      name: Qwen-Image 2.1 Turbo
+      api: openai-images
+      input: [text, image]
+      contextWindow: 4096
+      maxTokens: 4096

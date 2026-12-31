@@ -12,9 +12,13 @@ Endpoints (OpenAI images API + SDAPI p/ playground do llama-swap):
   GET  /v1/models            modelos do registry que têm runner exposto
   GET  /props
   POST /v1/images/generations  {"model","prompt","size"?,"n"?,"seed"?,"steps"?,"cfg_scale"?}
+  POST /v1/images/edits        JSON {"model","prompt","images"|"image": [b64|dataURL|{image_url}] , ...}
+                               ou multipart (campo image/image[] + prompt/model/seed/steps/size)
+                               — só para modelos cujo runner aceita ref_image_paths (ex.: qwen-image-2.1-turbo)
   POST /sdapi/v1/txt2img       {"model","prompt","width"?,"height"?,"steps"?,"seed"?,"batch_size"?}
 
-Por enquanto é só texto→imagem (ref_image_paths=None). O EVICT quem faz é o llama-swap
+T2I sempre; edição quando o modelo suporta (ref_image_paths vira lista de arquivos temporários).
+O EVICT quem faz é o llama-swap
 (matrix): aqui `evict_llm`/`llama_swap_running_models` do cli são neutralizados — senão o
 runner chamaria `llama-swap-cli unload` e derrubaria a própria lane.
 
@@ -28,7 +32,9 @@ import inspect
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -100,7 +106,65 @@ def _seed_or_random(v):
     return s
 
 
-def _gen_one(model_name, prompt, seed, steps, cfg, w, h):
+def _parse_multipart(ctype, body):
+    """multipart/form-data -> (fields dict[str,str], [(name, bytes)] files)."""
+    import re as _re
+    m = _re.search(r"boundary=([^;]+)", ctype or "")
+    if not m:
+        raise ValueError("multipart sem boundary")
+    boundary = m.group(1).strip().strip('"').encode()
+    fields, files = {}, []
+    for chunk in body.split(b"--" + boundary):
+        if not chunk or chunk.startswith(b"--"):
+            continue
+        chunk = chunk.lstrip(b"\r\n")
+        head, sep, data = chunk.partition(b"\r\n\r\n")
+        if not sep:
+            continue
+        if data.endswith(b"\r\n"):
+            data = data[:-2]
+        head_s = head.decode("utf-8", "replace")
+        nm = _re.search(r'name="([^"]*)"', head_s)
+        name = nm.group(1) if nm else ""
+        if "filename=" in head_s:
+            files.append((name, data))
+        else:
+            fields[name] = data.decode("utf-8", "replace")
+    return fields, files
+
+
+def _image_bytes(item):
+    """aceita bytes, base64 cru, data URL ou dict {image_url|url|data|b64_json}."""
+    if isinstance(item, dict):
+        v = item.get("image_url", item.get("url"))
+        if v is None:
+            v = item.get("data", item.get("b64_json"))
+        if isinstance(v, dict):
+            v = v.get("url") or v.get("data")
+        item = v
+    if isinstance(item, (bytes, bytearray)):
+        return bytes(item)
+    if isinstance(item, str):
+        if item.startswith("data:"):
+            item = item.split(",", 1)[-1]
+        return base64.b64decode(item)
+    raise ValueError("imagem deve ser base64, data URL ou {image_url}/{data}")
+
+
+def _save_refs(items, tmpdir):
+    """normaliza cada imagem (RGB) e grava PNG no tmpdir; devolve a lista de paths."""
+    from PIL import Image
+    paths = []
+    for i, item in enumerate(items):
+        raw = _image_bytes(item)
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        p = Path(tmpdir) / f"ref_{i:02d}.png"
+        img.save(p, format="PNG")
+        paths.append(str(p))
+    return paths
+
+
+def _gen_one(model_name, prompt, seed, steps, cfg, w, h, ref_paths=None):
     model_info = MODELS[model_name]
     bt = model_info.get("backend_type", "")
     fn_name = RUNNERS.get(bt)
@@ -126,8 +190,10 @@ def _gen_one(model_name, prompt, seed, steps, cfg, w, h):
 
     sig = inspect.signature(fn)
     kw = {}
+    if ref_paths and "ref_image_paths" not in sig.parameters:
+        raise ValueError(f"modelo {model_name!r} nao suporta edicao (runner sem ref_image_paths)")
     if "ref_image_paths" in sig.parameters:
-        kw["ref_image_paths"] = None
+        kw["ref_image_paths"] = list(ref_paths) if ref_paths else None
     if "ref_mode" in sig.parameters:
         kw["ref_mode"] = None
 
@@ -193,6 +259,56 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # lê o body SEMPRE (HTTP/1.1 keep-alive: body não lido desincroniza a conexão)
             body = self._read_body()
+            if path == "/v1/images/edits":
+                ctype = self.headers.get("Content-Type") or ""
+                if ctype.lower().startswith("multipart/form-data"):
+                    fields, files = _parse_multipart(ctype, body)
+                    model_name = (fields.get("model") or "").strip()
+                    prompt = (fields.get("prompt") or "").strip()
+                    n = int(fields.get("n") or 1)
+                    steps = int(fields["steps"]) if fields.get("steps") not in (None, "") else None
+                    cfg = float(fields["cfg_scale"]) if fields.get("cfg_scale") not in (None, "") else None
+                    seed = _seed_or_random(fields.get("seed"))
+                    size_s = fields.get("size")
+                    items = [raw for _name, raw in files]
+                else:
+                    req = json.loads(body.decode("utf-8")) if body else {}
+                    if not isinstance(req, dict):
+                        raise ValueError("body must be a JSON object")
+                    model_name = (req.get("model") or "").strip()
+                    prompt = (req.get("prompt") or "").strip()
+                    n = int(req.get("n") or 1)
+                    steps = int(req["steps"]) if req.get("steps") is not None else None
+                    cfg = float(req["cfg_scale"]) if req.get("cfg_scale") is not None else None
+                    seed = _seed_or_random(req.get("seed"))
+                    size_s = req.get("size")
+                    items = req.get("images") or ([req["image"]] if req.get("image") else [])
+                if not model_name:
+                    raise ValueError('"model" is required')
+                if model_name not in MODELS:
+                    raise ValueError(f"modelo desconhecido: {model_name!r}")
+                if not prompt:
+                    raise ValueError('"prompt" is required')
+                if not items:
+                    raise ValueError('"images" is required (imagens de entrada da edição)')
+                if n < 1 or n > 4:
+                    raise ValueError("n fora de 1..4")
+                default = tuple(MODELS[model_name].get("default_size", (1024, 1024)))
+                w, h = _parse_size(size_s, default)
+                tmpdir = tempfile.mkdtemp(prefix="diffuse_lane_edit_")
+                try:
+                    ref_paths = _save_refs(items, tmpdir)
+                    with LOCK:
+                        data = []
+                        for i in range(n):
+                            raw = _gen_one(model_name, prompt, seed + i, steps, cfg, w, h,
+                                           ref_paths=ref_paths)
+                            data.append({"b64_json": base64.b64encode(raw).decode("ascii")})
+                            STATE["images"] += 1
+                finally:
+                    shutil.rmtree(tmpdir, ignore_errors=True)
+                self._send(200, {"created": int(time.time()), "data": data})
+                return
             req = json.loads(body.decode("utf-8")) if body else {}
             if not isinstance(req, dict):
                 raise ValueError("body must be a JSON object")

@@ -1084,6 +1084,44 @@ models:
     tags:
     - think
     - tools
+  qwen-image-2.1-turbo:
+    name: Qwen-Image 2.1 Turbo
+    description: Qwen-Image 2.1 Turbo oficial (Alibaba, 8 steps CFG 1.0, TE Sakura uncensored) — T2I + edição via WanGP pela ponte diffuse_lane; aderência forte ao prompt. ~45 s/imagem.
+    tags:
+    - img
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    cmd: env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}
+    ttl: 0
+    concurrencyLimit: 1
+    health_check_timeout: 300
+    timeouts:
+      responseHeader: 300
+    capabilities:
+      in:
+      - text
+      - image
+      out:
+      - image
+      tools: false
+      reranker: false
+    metadata:
+      size: 16.1 GB (DiT 6.8 + TE 8.1 + VAE 1.3) em WanGP ckpts/
+      vram_usage: profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)
+      source: Qwen-Image 2.1 Turbo oficial (DDM int8 convrot) + TE Sakura Qwen3-VL-8B uncensored; WanGP defaults/qwen_image_21_turbo_7B.json
+      kv_cache: n/a
+      features:
+        completion: false
+        tools: false
+        thinking: false
+        vision: true
+        embedding: false
+        insert: false
+        audio: false
+        image: true
+      architecture: qwen_image_21_turbo
+      quantization: INT8 ConvRot
+      note: Lane nova 31/dez/2026 (ponte diffuse_lane). ~44 s/1024². T2I + edicao (/v1/images/edits).
 routing:
   scheduler:
     use: fifo
@@ -1107,11 +1145,13 @@ matrix:
     lfm317: lfm3-1.7b
     dl2: dreamlite2
     krmg: kreamagine
+    q21t: qwen-image-2.1-turbo
   sets:
     small_embed: lfm317 & eg2 & pkstt & pgo & d1 & jl2 & mojev
     small_only: lfm317 & pkstt & pgo & d1 & jl2 & mojev
     image_dl2: dl2 & eg2 & pkstt & pgo & d1 & jl2 & mojev
     image_krmg: krmg & eg2 & pkstt & pgo & d1 & jl2 & mojev
+    image_q21t: q21t & eg2 & pkstt & pgo & d1 & jl2 & mojev
     heavy: (mc5 | q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2 & mojev
     embed_only: eg2 & pkstt & pgo & d1 & jl2 & mojev
     rerank_embed: eg2 & pkstt & pgo & d1 & jl2 & mojev
@@ -1128,4 +1168,5 @@ matrix:
     lfm317: 2
     dl2: 2
     krmg: 1
+    q21t: 1
     eg2: 1

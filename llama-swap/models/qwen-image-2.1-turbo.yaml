@@ -1,0 +1,49 @@
+# ---- Qwen-Image 2.1 Turbo (oficial Alibaba) — T2I via WanGP exposto pela ponte diffuse_lane.py ----
+# Modelo: Qwen-Image 2.1 Turbo oficial (8 steps CFG 1.0), TE Sakura Qwen3-VL-8B uncensored (GGUF).
+# Pesos em WanGP ckpts/: qwen_image_21_turbo_7B_int8_convrot.safetensors 6.8 GB (DiT) +
+#   Qwen3-VL-8B-Instruct/Sakura-TextEncoder-Qwen3VL-8B-Uncensored-8bit-8.11GiB.gguf 8.1 GB (TE) +
+#   qwen_image_21/qwen_image_21_vae.safetensors 1.3 GB (VAE) = 16.1 GB. Restaurado do HD 31/dez.
+# Lane: diffuse_lane.py (mesma ponte do kreamagine): chama o runner _run_qwen21_turbo_wan2gp_image
+#   do diffuse.cli — mesmo caminho do `diffuse generate -m qwen-image-2.1-turbo`. LANE FAKE: cada
+#   request dispara o WanGP (wgp.py --process, profile 5). Medido 31/dez: 44.4 s p/ 1024² 8 steps.
+#   T2I + EDICAO: /v1/images/edits (JSON images[] ou multipart) vira ref_image_paths (1a img = source;
+#   demais = refs); mesmo caminho do --edit do CLI.
+# Evict: llama-swap (matrix); var q21t + set image_q21t (exclusiva com LLMs; companions CPU-only).
+# timeouts.responseHeader 300 (resposta ~45 s-1 min).
+qwen-image-2.1-turbo:
+  name: Qwen-Image 2.1 Turbo
+  description: "Qwen-Image 2.1 Turbo oficial (Alibaba, 8 steps CFG 1.0, TE Sakura uncensored) — T2I + edição via WanGP pela ponte diffuse_lane; aderência forte ao prompt. ~45 s/imagem."
+  tags: [img]
+  proxy: http://127.0.0.1:${PORT}
+  checkEndpoint: /health
+  cmd: 'env -u PYTHONPATH ${diffuse_py} ${diffuse_lane} --port ${PORT}'
+  ttl: 0
+  concurrencyLimit: 1
+  health_check_timeout: 300
+  timeouts:
+    responseHeader: 300
+  capabilities:
+    in:
+    - text
+    - image
+    out:
+    - image
+    tools: false
+    reranker: false
+  metadata:
+    size: "16.1 GB (DiT 6.8 + TE 8.1 + VAE 1.3) em WanGP ckpts/"
+    vram_usage: "profile 5 offload por blocos (mmgp); GPU 6GB + RAM ate 20G (systemd-run scope)"
+    source: "Qwen-Image 2.1 Turbo oficial (DDM int8 convrot) + TE Sakura Qwen3-VL-8B uncensored; WanGP defaults/qwen_image_21_turbo_7B.json"
+    kv_cache: n/a
+    features:
+      completion: false
+      tools: false
+      thinking: false
+      vision: true
+      embedding: false
+      insert: false
+      audio: false
+      image: true
+    architecture: qwen_image_21_turbo
+    quantization: INT8 ConvRot
+    note: "Lane nova 31/dez/2026 (ponte diffuse_lane). ~44 s/1024². T2I + edicao (/v1/images/edits)."
