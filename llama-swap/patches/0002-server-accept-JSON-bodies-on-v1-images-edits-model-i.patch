@@ -1,0 +1,60 @@
+From 2e13403563c423514a37cb768fd8cbe2bdc32c49 Mon Sep 17 00:00:00 2001
+From: Lucas Vieira <lucasvieira@protonmail.com>
+Date: Thu, 31 Dec 2026 19:10:55 -0300
+Subject: [PATCH] server: accept JSON bodies on /v1/images/edits (model in
+ body) alongside multipart
+
+OpenAI gpt-image style clients (e.g. oh-my-pi) POST JSON to
+/v1/images/edits. The route was in modelPostFormRoutes (multipart-only),
+so JSON got 400 'no model id could be identified'. Treat images/edits as
+bodyJSON: multipart still passes untouched, JSON is validated and routed
+by its model field. /v1/audio/transcriptions stays multipart-only.
+---
+ internal/server/contenttype.go      | 10 +++++++++-
+ internal/server/contenttype_test.go |  8 ++++++++
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/internal/server/contenttype.go b/internal/server/contenttype.go
+index 7df0f0d..e5e2db6 100644
+--- a/internal/server/contenttype.go
++++ b/internal/server/contenttype.go
+@@ -27,8 +27,16 @@ const (
+ 
+ // bodyKindForPath returns the body format a model-dispatched POST endpoint
+ // expects: multipart for the form routes, JSON for everything else.
++//
++// /v1/images/edits is listed in modelPostFormRoutes because multipart is the
++// canonical OpenAI upload form, but the endpoint also accepts a JSON body
++// (gpt-image style: {"model":..., "prompt":..., "image":...} when the client
++// sends JSON). It therefore takes the JSON path: normalizeBodyContentType
++// still lets multipart bodies through untouched, while a JSON body is
++// validated and routed by its "model" field. /v1/audio/transcriptions stays
++// multipart-only.
+ func bodyKindForPath(path string) bodyKind {
+-	if slices.Contains(modelPostFormRoutes, path) {
++	if slices.Contains(modelPostFormRoutes, path) && path != "/v1/images/edits" {
+ 		return bodyMultipart
+ 	}
+ 	return bodyJSON
+diff --git a/internal/server/contenttype_test.go b/internal/server/contenttype_test.go
+index 4a65684..ac3e02d 100644
+--- a/internal/server/contenttype_test.go
++++ b/internal/server/contenttype_test.go
+@@ -93,6 +93,14 @@ func TestServer_ContentType_FormRoutes(t *testing.T) {
+ 		require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
+ 		assert.Contains(t, gjson.Get(w.Body.String(), "error.message").String(), "expects multipart/form-data")
+ 	})
++
++	t.Run("images/edits accepts json", func(t *testing.T) {
++		req := httptest.NewRequest(http.MethodPost, "/v1/images/edits", strings.NewReader(`{"model":"m","prompt":"p","image":"data:image/png;base64,AAAA"}`))
++		req.Header.Set("Content-Type", "application/json")
++		w := httptest.NewRecorder()
++		s.ServeHTTP(w, req)
++		assert.Equal(t, http.StatusOK, w.Code, w.Body.String())
++	})
+ }
+ 
+ func TestServer_ContentType_GetRoutesUntouched(t *testing.T) {
+-- 
+2.98.0
+

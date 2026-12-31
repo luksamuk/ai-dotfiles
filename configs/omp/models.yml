@@ -142,14 +142,13 @@ providers:
       contextWindow: 32768
       maxTokens: 8192
 
-  # DreamLite2 (lane de imagem do llama-swap, 0.39B DiT) — provider dedicado
-  # com baseUrl /upstream/<model>: o OMP manda o EDIT como JSON
-  # {images:[{image_url}]} para /images/edits, e o /v1/images/edits do
-  # llama-swap é rota multipart (recusaria JSON com 400). O
-  # /upstream/<model>/... fixa o modelo e pula a extração de body.
-  # api openai-images => kind image (role "image" do OMP).
+  # Geradores de imagem do llama-swap: UM provider com baseUrl /v1 — o
+  # llama-swap despacha pelo campo "model" do body (gen E edit: o fork local
+  # aceita JSON em /v1/images/edits desde o patch de 31/dez no contenttype.go,
+  # e multipart continua funcionando). api openai-images => kind image
+  # (role "image" do OMP).
   llama-swap-image:
-    baseUrl: http://127.0.0.1:12434/upstream/dreamlite2/v1
+    baseUrl: http://127.0.0.1:12434/v1
     api: openai-completions
     # apiKey dummy (o llama-swap ignora Authorization): o check "authenticated()" da
     # cadeia de imagem do OMP rejeita o sentinel "N/A" de providers auth: none
@@ -162,47 +161,18 @@ providers:
       input: [text, image]
       contextWindow: 4096
       maxTokens: 4096
-
-  # Modelos do diffuse expostos pela ponte diffuse_lane.py (llama-swap): T2I via WanGP
-  # one-shot (~55 s/imagem). Provider separado (como o llama-swap-image) porque a cadeia
-  # de imagem do OMP exige apiKey nao-vazio: provider auth: none vira sentinel "N/A" ->
-  # "credentials unavailable". baseUrl raiz: o gen vai em POST /v1/images/generations
-  # (JSON) e o llama-swap despacha pelo campo model. Sem edit nesses modelos.
-  llama-swap-diffuse:
-    baseUrl: http://127.0.0.1:12434/v1
-    api: openai-completions
-    apiKey: local
-    models:
     - id: kreamagine
       name: Kreamagine
       api: openai-images
       input: [text]
       contextWindow: 4096
       maxTokens: 4096
-
-  # Qwen-Image 2.1 Turbo (T2I + edicao) via ponte diffuse_lane: provider com baseUrl
-  # /upstream/<model> pelo mesmo motivo do dreamlite2 — o OMP manda o edit como JSON
-  # para /images/edits e o /v1/images/edits do llama-swap e rota multipart.
-  # api openai-images => kind image; apiKey dummy (check authenticated() da cadeia).
-  llama-swap-image-q21t:
-    baseUrl: http://127.0.0.1:12434/upstream/qwen-image-2.1-turbo/v1
-    api: openai-completions
-    apiKey: local
-    models:
     - id: qwen-image-2.1-turbo
       name: Qwen-Image 2.1 Turbo
       api: openai-images
       input: [text, image]
       contextWindow: 4096
       maxTokens: 4096
-
-  # Ideogram 4.6 Dev (T2I + edicao multi-ref) via ponte diffuse_lane — mesmo esquema do
-  # llama-swap-image-q21t: baseUrl /upstream/<model> pro edit JSON passar pelo swap.
-  llama-swap-image-ideogram:
-    baseUrl: http://127.0.0.1:12434/upstream/ideogram4-6/v1
-    api: openai-completions
-    apiKey: local
-    models:
     - id: ideogram4-6
       name: Ideogram 4.6 Dev
       api: openai-images
