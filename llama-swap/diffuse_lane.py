@@ -172,6 +172,16 @@ def _gen_one(model_name, prompt, seed, steps, cfg, w, h, ref_paths=None):
         raise ValueError(f"modelo {model_name!r} (backend {bt!r}) nao exposto pela lane")
     fn = getattr(CLI, fn_name)
 
+    # OMP media.image.gen monta o prompt com o builder dele e SEMPRE fecha com
+    # "." (subject + ". " + ... + "."); num caption JSON do ideogram isso vira
+    # "Extra data" no validador do WanGP. Se comecar com '{', corta o lixo
+    # depois do ultimo '}'.
+    if prompt.lstrip().startswith("{"):
+        _s = prompt.strip()
+        _end = _s.rfind("}")
+        if _end != -1 and _end != len(_s) - 1:
+            prompt = _s[:_end + 1]
+
     out_dir = Path(OUTPUTS_DIR) / model_name
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"lane_{time.strftime('%Y%m%d_%H%M%S')}_seed{seed}.png"
