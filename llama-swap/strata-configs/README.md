@@ -30,3 +30,10 @@ Rollback = copiar de volta pro caminho vivo e reiniciar a lane.
   11,72 GB pinada (2881 host + 191 GPU, tier pool 0.65 GiB) -> 19 t/s decode no smoke 02/jan. Nao baixar o ram-experts-gb
   pra <=10 sem conferir o log. Copia viva: ~/git/strata/terminal/strata-inkling-2-mini-unc.json (gitignored no repo do Strata;
   o fragment aponta pra la).
+
+- tundra-qwen4-35b-a3b-apex-i-compact.json — 02/jan/2027: lane qwen4-35b-a3b MIGRADA pro Tundra 0.3.2 (fork Ampere-first do
+  Strata; build ampere-first em ~/git/Tundra, CUDA 13.5 sm_86). Mesmo pack APEX v2 + trunk40; --ple-gguf ngram IQ4_NL
+  (models/qwen4/ngram, 10,7GB, --ple-io direct); --kv int8 + --kv-resident 20480; --expert-cache auto (520 slots);
+  --prefill-head-alias --short-read 0; DFlash-2 draft (spec 6, conf 0.35, tap block-input). Fonte viva:
+  ~/git/Tundra/qwen4-apex.json (o fragment aponta pra la). Bench 02/jan (64 tok, N=3): decode 67/60/55 t/s
+  (short/2,8K/10,9K) e prefill 1.044/1.180 vs Strata 40/40/43 e 1.037/1.193.

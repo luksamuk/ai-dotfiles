@@ -26,6 +26,7 @@
 | **llama.cpp** (upstream) | `~/git/llama.cpp/build/bin/llama-server` | densos, VLMs, LFM3, MiniCPM5 1B/2B, Mistral 5 Nano, OCR/TTS/ASR |
 | **ik_llama.cpp** | `~/git/ik_llama.cpp/build/bin/llama-server` | MoE com KV/offload: `minicpm5-15b-a2.5b` |
 | **Strata** | `~/git/strata/serve/server.py` + config do qwen4 | `qwen4-35b-a3b` (geometria q4_lite, CUDA sm_86, PLE n-gram) |
+| **Tundra** | `~/git/Tundra/.venv/bin/python terminal/strata.py serve --config ~/git/Tundra/qwen4-apex.json` (fork Ampere-first do Strata; ampere-first/Q4_LITE, CUDA 13.5) | `qwen4-35b-a3b` (02/jan/2027; APEX v2 pack + ngram IQ4_NL + DFlash-2) |
 | **cafe-llama.cpp** | `~/git/cafe-llama.cpp/build/bin` | experimentais unlisted: `qwen38-flash-next-1m`, `whittle-45b` |
 | **julia2 (PyTorch)** | wrapper próprio (CPU) | `julia-2` (decision, `/decide` + `/v1/systemone`) |
 
@@ -38,7 +39,7 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 
 | ID | Nome | Engine | Ctx | Tools | Think | Vision | Quant | VRAM |
 |----|------|--------|-----|-------|-------|--------|-------|------|
-| `qwen4-35b-a3b` | Qwen4 35B-A3B (APEX I-Compact) | strata | 204800 | sim | sim (`off/low/high/xhigh`) | sim (CPU) | APEX-I-Compact | ~4,8-5,5 GB (pack v2) |
+| `qwen4-35b-a3b` | Qwen4 35B-A3B (APEX I-Compact) | tundra 0.3.2 | 204800 | sim | sim (`off/low/high/xhigh`) | sim (CPU) | APEX-I-Compact | ~5,1-5,4 GB (520 slots) |
 | `inkling-2-mini` | Inkling-2-Mini (VAL-APEX-I-MiniPlus V2.1 abliterated) | strata-inkling | 131072 | sim | sim (`off/low/medium/high/xhigh`) | sim (Vision-v2 CPU) | VAL-APEX-I-MiniPlus (12,98 GB) + vision 0,64 | ~4,5 GB VRAM + ~17 GB RAM |
 | `lfm3-1.7b` | LFM3 1.7B (Q6_K_S) | llama.cpp | 262144 | sim | sim (dual-mode) | não | Q6_K_S (1,4 GB) | ~4,1 GB @262K |
 | `lfm3-audio-2b` | LFM3 Audio 2B (Q6_K) | llama.cpp | 32768 | sim | não | não (áudio in/out) | Q6_K (1,43 GB) + mmproj F16 | ~3,9 GB @32K | 
@@ -122,7 +123,7 @@ Os outros `.jinja` em
 
 - **Nunca editar `config.yaml`** — editar fragmento em `models/` + `python3 build-config.py` (o script sincroniza o runtime; o daemon recarrega com `-watch-config`).
 - **VRAM ≤ 86%** é a régua da casa; subir ctx exige cortar em outro lugar.
-- `qwen4-35b-a3b`: PLE file-backed (~41 GB no HD) — o pack v2 é o do refresh 23/dez; visão roda na CPU.
+- `qwen4-35b-a3b`: desde 02/jan no Tundra 0.3.2 (--ple-gguf ngram IQ4_NL 10,7GB, --ple-io direct; DFlash-2 draft pack; --kv-resident 20480; --prefill-head-alias). Visão CPU (tundra-vision).
 - `minicpm5-15b-a2.5b`: `-n-cpu-moe 26` é o piso vencedor do A/B (22 = OOM); DSpark draft estacionado (A/B -11%).
 - `inkling-2-mini`: lane Strata `strata-inkling` 0.101 (v0.2.49, DFlash-2 default-on); 131072 ctx, `--chunk 416`, `--vram-reserve-mib 2500`, `--ram-experts-gb 6`, KV fp8 auto; visão via Vision-v2 CPU (`--vision`).
 - `lfm3-audio-2b`: a saída de fala depende do llama-tts; realtime não é proxyado pelo swap.

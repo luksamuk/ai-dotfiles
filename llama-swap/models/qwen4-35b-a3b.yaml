@@ -1,3 +1,25 @@
+
+# ==========================================================
+# 02/jan/2027: LANE MIGRADA Strata -> TUNDRA 0.3.2 (fork Ampere-first do Strata; decisao do
+# dono apos tweaks+bench). Mesmo APEX I-Compact v2 dos dois lados: Tundra decode 60-67 t/s
+# vs 40-43 do Strata, prefill ~igual (1.044/1.180 vs 1.037/1.193); bench 64 tokens, N=3.
+# Config viva: ~/git/Tundra/qwen4-apex.json (copia versionada em strata-configs/
+# tundra-qwen4-35b-a3b-apex-i-compact.json). Args: --pack APEX-v2/strata-pack --native
+# trunk40.gguf --ple-gguf models/qwen4/ngram (IQ4_NL, 10,7GB; Tundra nao usa a tabela BF16)
+# --ple-io direct --max-context 204800 --kv int8 --kv-resident 20480 --expert-cache auto
+# --expert-profile strata-expert-profile.bin --prefill auto --vision
+# --conversation-cache-mib 0 --temperature 1.0 --top-p 0.95 --top-k 20 --prefill-head-alias
+# --short-read 0. DFlash-2: draft pack dflash2-q4_0-sel4.pack, --draft dflash2, --spec 6
+# (launcher), --draft-conf 0.35, --draft-tap block-input.
+# Tokenizer: strata-pack-iq3xxs-nail/tokenizer (mesmos arquivos do pack v2; o chat_template
+# de la e o Sharp Qwen4 v1.0.0 — o tokenizer do pack APEX-v2 tem o template oficial).
+# Tuning 02/jan (harness2, 64 tokens, N=3): UNICO ganho real = --prefill-head-alias +
+# --short-read 0 (prefill 984->1044 @2,8K, 1135->1180 @10,9K); dconf50/60, spec4/8,
+# nvchunk16, adaptive-draft, corpus-draft, kv-grow, w4a8 e lookup-max-t 16 = neutro;
+# pcie-frac 0/0.05, kv q4 e --prefill fixo = pior; sem DFlash-2 o decode cai (43/42).
+# Rollback: versao anterior deste fragmento no git (engine Strata) +
+# strata-configs/strata-qwen4-35b-a3b-apex-icompact-unc-v2.json.
+# ==========================================================
 # 17/dez/2026 (noite): PESOS = APEX I-Compact UNCE NSORED do mudler (escolha do dono apos A/B medido:
 # decode 31-36 t/s @50K, prefill 594 t/s, VRAM 4,8-4,9 GB = 78-80%, probe de recuperacao ok), com a
 # tabela n-gram BF16 da casa via --ple-gguf (a IQ4_NL embutida dele e ignorada) e o mmproj BF16 de sempre.
@@ -26,7 +48,7 @@
 # ~/git/strata/terminal/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json.
 qwen4-35b-a3b:
   name: Qwen4 35B-A3B
-  description: "Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Strata upstream (compilado da fonte, geometria q4_lite, CUDA sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram BF16 externa; KV int8 elastico (8K celulas na VRAM, resto em RAM); visao em CPU (zero VRAM); sem camada PolyStrata."
+  description: "Qwen4 35B-A3B APEX I-Compact (mudler, base OpenUncensored) no engine Tundra 0.3.2 (fork Ampere-first do Strata; q4_lite, CUDA 13.5 sm_86), template Sharp Qwen4 v1.0.0. Tabela n-gram IQ4_NL via --ple-io direct; KV int8 com 20K celulas na VRAM + resto em RAM pinada; visao em CPU (tundra-vision); DFlash-2 (draft pack) com --spec 6."
   health_check_timeout: 900
   capabilities:
     context: 204800
@@ -51,24 +73,14 @@ qwen4-35b-a3b:
     - xhigh
   filters:
     stripParams: temperature, top_p
-  cmd: '${strata_py} ${strata_dir}/serve/server.py
-
-    --engine strata
-
-    --config ${strata_dir}/strata-qwen4-35b-a3b-gsq-rco-q3kxxs.json
-
-    --tokenizer ${models_dir}/Qwen4-35B-A3B/strata-pack-iq3xxs-nail/tokenizer
-
-    --port ${PORT}
-
-    '
+  cmd: 'sh -c "cd ${tundra_dir} && exec env -u PYTHONPATH ${tundra_py} terminal/strata.py serve --config ${tundra_dir}/qwen4-apex.json --port ${PORT}"'
   ttl: 0
   metadata:
     architecture: qwen4exp
     context: 204800
     context_length: 204800
     embedding_length: 2048
-    engine: "Strata 0.2.48 main engine (fonte local, geometria q4_lite, CUDA sm_86, 31/dez)"
+    engine: "Tundra 0.3.2 (ampere-first, q4_lite, CUDA 13.5 sm_86; fork Ampere-first do Strata) — 02/jan/2027"
     kv_cache: int8
     native_context: 1048576
     parameters: 35000000000
@@ -88,10 +100,10 @@ qwen4-35b-a3b:
       low: low
       high: high
       xhigh: xhigh
-    size: "~58 GB (trunk 16,8 + PLE 41,0 file-backed)"
+    size: "~28 GB: APEX v2 (pack 0,8 + trunk40 17,1) + ngram IQ4_NL 10,7 + dflash pack 0,2 + mmproj 0,9 + cvec"
     source: "mudler/Qwen4-35B-A3B-Uncensored-APEX-GGUF :I-Compact (sha256 dec6fe59... 29,16 GB = refresh 24/dez/2026 APEX v2 imatrix; anterior 5c6f77af... 29,28 GB; base OpenUncensored/Qwen4-35B-A3B-Uncensored) + tabela n-gram BF16 do repo ISTA-DASLab (shard2, via --ple-gguf) + mmproj BF16 ISTA; template Sharp (peculiar-ragdoll/Qwen-Sharp-Chat-Templates qwen4) do pack nail da casa"
-    spec_decode: "lookup --spec 2 (sidecar MTP do qwen4 nao suportado no engine; DFlash2 sob avaliacao)"
-    vram_usage: "~5,4-5,5 GB em servico com o pack v2 (card ~89% c/ desktop idle; reserva 1920, cache 48 slots); pack 17/dez media 4,8-4,9 GB (78-80%)"
+    spec_decode: "DFlash-2: draft pack dflash2-q4_0-sel4.pack (--draft dflash2, --spec 6, --draft-conf 0.35, --draft-tap block-input)"
+    vram_usage: "~5,1-5,4 GB em servico (Tundra: 520 slots de expert cache 0,70 GiB; 703 MiB livres; reserva adaptativa 511 MiB; head-alias)"
     features:
       audio: false
       completion: false
