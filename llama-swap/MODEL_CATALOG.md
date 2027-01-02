@@ -1,6 +1,6 @@
 # Model Catalog — llama-swap on RTX 3050 6GB
 
-> **Atualizado 24/dez/2026.** Fonte de verdade = `config.yaml` (gerado de `models/*.yaml`).
+> **Atualizado 02/jan/2027.** Fonte de verdade = `config.yaml` (gerado de `models/*.yaml`).
 > Ids "listados" aparecem no `/v1/models`; "unlisted" é lane registrada sem aparecer
 > na listagem (pesos deletados — não usar).
 
@@ -34,12 +34,12 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 
 ---
 
-## Active Models (listed, 13)
+## Active Models (listed, 12)
 
 | ID | Nome | Engine | Ctx | Tools | Think | Vision | Quant | VRAM |
 |----|------|--------|-----|-------|-------|--------|-------|------|
 | `qwen4-35b-a3b` | Qwen4 35B-A3B (APEX I-Compact) | strata | 204800 | sim | sim (`off/low/high/xhigh`) | sim (CPU) | APEX-I-Compact | ~4,8-5,5 GB (pack v2) |
-| `mistral-5-nano-95b-a7b` | Mistral 5 Nano 95B-A7B — Abliterated UD-IQ2_XXS-F32-Edit (onemunanoyo) | strata ncx | 204800 | sim | sim (`low/high/max`) | sim (Vision.strata CPU) | UD-IQ2_XXS-F32-Edit + Q4_K swap (25,03 GiB) | ~5,17 GB (84,2%) boot · pico 5,57 · RAM 17 pin |
+| `inkling-2-mini` | Inkling-2-Mini (VAL-APEX-I-MiniPlus V2.1 abliterated) | strata-inkling | 131072 | sim | sim (`off/low/medium/high/xhigh`) | sim (Vision-v2 CPU) | VAL-APEX-I-MiniPlus (12,98 GB) + vision 0,64 | ~4,5 GB VRAM + ~17 GB RAM |
 | `lfm3-1.7b` | LFM3 1.7B (Q6_K_S) | llama.cpp | 262144 | sim | sim (dual-mode) | não | Q6_K_S (1,4 GB) | ~4,1 GB @262K |
 | `lfm3-audio-2b` | LFM3 Audio 2B (Q6_K) | llama.cpp | 32768 | sim | não | não (áudio in/out) | Q6_K (1,43 GB) + mmproj F16 | ~3,9 GB @32K | 
 | `d1-2b` | Liquid d1-2B (decision) | llama.cpp | 8192 | não | não | sim | Q8_0 (2,05 GB) | CPU-only |
@@ -48,17 +48,20 @@ ik prefere MoE (pinned memory); decisões/embeddings são CPU-only (doutrina da 
 | `parakeet-tdt-0.6b-v3` | Parakeet TDT 0.6B v3 (ASR) | llama.cpp | — | não | não | não (áudio) | Q3_K (644 MB) | CPU-only |
 | `pingo-ptbr-edge` | Pingo pt-BR Edge (TTS) | llama.cpp | — | não | não | não (TTS) | 4-bit/int8 (8,8 MB) | CPU-only |
 | `dreamlite2` | DreamLite2 mobile (0.39B DiT) | dreamlite2_lane | — | não | não | sim (edição) | bf16 (2,55 GB) | ~3,1 GB @1024² |
-| `kreamagine` | Kreamagine v1.0 (Krea-2-Turbo ft) | diffuse_lane (WanGP) | — | não | não | não | INT8 ConvRot (13,16 GB) | offload (pico ~5,5 GB) |
-| `qwen-image-2.1-turbo` | Qwen-Image 2.1 Turbo | diffuse_lane (WanGP) | — | não | não | sim (edição) | INT8 ConvRot (6,8 GB) | offload |
+| `ideogram4-6` | Ideogram 4.6 Dev (9.3B) | diffuse_lane (WanGP) | — | não | não | sim (edição multi-ref) | INT8 ConvRot (9,59+8,94+0,35 GB) | offload (pico ~5,5 GB) |
+| `minicpm-o-5.5` | MiniCPM-o 5.5 (35B-A3B omni) | llama.cpp-omni + omni_lane | 16384 | não | não | sim (CPU) + áudio | Q4_K_M (21,17 GB) | trunk ~4,4 GB; experts 21 GB RAM |
 
 ---
 
-## Aposentados / removidos (31/dez/2026)
+## Aposentados / removidos (02/jan/2027)
 
 Nenhum modelo `unlisted` restou: os 6 que estavam em hiato foram resolvidos.
 
 | ID | Destino | Pesos | Nota |
 |----|---------|-------|------|
+| `mistral-5-nano-95b-a7b` | `models/_retired/` | backup byte-exato no HD (`models/llama-models/nemochonk-ud-q4swap/`, sha provado 02/jan; engine ncx no HD tools/strata) | Gordão desinstalado 02/jan/2027 (dono; SSD apertado). Restaura no epitáfio. |
+| `kreamagine` | `models/_retired/` | backup HD (`models/image/krea2/`, sha provado 02/jan) | desinstalada 02/jan/2027 (dono; SSD) |
+| `qwen-image-2.1-turbo` | `models/_retired/` | backup HD (`models/image/qwen-image-2.1-turbo/` + LoRAs em `tools/diffuse/models/qwen-image-2.1/`, sha provado 02/jan) | desinstalada 02/jan/2027 (dono; SSD) |
 | `glm-ocr` | `models/_retired/` | backup byte-exato no HD (`models/llama-models/glm-ocr/`, Q8_0 + mmproj Q8_0, sha256 no epitáfio) | aposentado com honras 25/nov (sem uso); backup feito 31/dez |
 | `minicpm5-15b-a2.5b` | `models/_retired/` | backup byte-exato no HD (`models/llama-models/minicpm5-15b-a2.5b-apex/` + `minicpm5-15b-a2.5b/`, sha no epitáfio) | aposentado 31/dez (dono: sem uso; espaço p/ ideogram4-6) |
 | `minicpm5-1b` | `models/_retired/` | backup HD (`models/llama-models/minicpm5-1b/`) | aposentado 31/dez (dono) |
@@ -78,14 +81,14 @@ histórico do git para os removidos).
 
 ## Matriz (config-footer.yaml)
 
-- `vars`: `q435`, `tnn`, `dl2`, `krmg`, `q21t`, `pkstt`, `pgo`, `eg2`, `lfm317`, `d1`, `jl2`.
+- `vars`: `q435`, `ink`, `dl2`, `pkstt`, `pgo`, `eg2`, `lfm317`, `d1`, `jl2` (02/jan: `tnn`/`krmg`/`q21t` saíram; `ink` voltou).
 - `sets`:
   - `small_embed`: `lfm317 & eg2 & pkstt & pgo & d1 & jl2`
   - `small_only`: `lfm317 & pkstt & pgo & d1 & jl2`
-  - `heavy`: `(q435 | tnn) & eg2 & pkstt & pgo & d1 & jl2`
+  - `heavy`: `(q435 | ink) & eg2 & pkstt & pgo & d1 & jl2`
   - `embed_only` / `rerank_embed`: `eg2 & pkstt & pgo & d1 & jl2`
-  - `image_dl2`: `dl2 & eg2 & pkstt & pgo & d1 & jl2`; `image_krmg`: `krmg & ...`; `image_q21t`: `q21t & ...` (lanes de imagem; exclusivas com LLM)
-- `evict_costs`: classe pesada = 9 (`q435`, `tnn`); `lfm317`/`dl2` 2; `pkstt`/`pgo`/`eg2`/`d1`/`jl2`/`krmg`/`q21t` 1.
+  - `image_dl2`: `dl2 & eg2 & pkstt & pgo & d1 & jl2`; `image_idg`: `idg & ...` (lanes de imagem; exclusivas com LLM)
+- `evict_costs`: classe pesada = 9 (`q435`, `ink`); `lfm317`/`dl2` 2; `pkstt`/`pgo`/`eg2`/`d1`/`jl2`/`idg` 1.
 - `routing.scheduler`: fila fifo com prioridade `qwen4-35b-a3b` 10.
 
 Regra de ouro: embedding/TTS/ASR/OCR CPU-only ENTRAM no `&` de todo set de LLM
@@ -121,7 +124,7 @@ Os outros `.jinja` em
 - **VRAM ≤ 86%** é a régua da casa; subir ctx exige cortar em outro lugar.
 - `qwen4-35b-a3b`: PLE file-backed (~41 GB no HD) — o pack v2 é o do refresh 23/dez; visão roda na CPU.
 - `minicpm5-15b-a2.5b`: `-n-cpu-moe 26` é o piso vencedor do A/B (22 = OOM); DSpark draft estacionado (A/B -11%).
-- `mistral-5-nano-95b-a7b`: lane Strata ncx (GSQ-RCO IQ2_XXS abliterated onemunanoyo, `--ram-gib 18`, pageable 0; VRAM 4.9 cap; visao via Vision.strata CPU; tools ok) — reativada 26/dez por exceção de velocidade (ternária a 6 t/s no uso real; `_retired/mistral-5-nano-95b-a7b-ternary.yaml`).
+- `inkling-2-mini`: lane Strata `strata-inkling` 0.101 (v0.2.49, DFlash-2 default-on); 131072 ctx, `--chunk 416`, `--vram-reserve-mib 2500`, `--ram-experts-gb 6`, KV fp8 auto; visão via Vision-v2 CPU (`--vision`).
 - `lfm3-audio-2b`: a saída de fala depende do llama-tts; realtime não é proxyado pelo swap.
 - `d1-2b` / `julia-2` / `minicpm-ocr-jev`: decision — não geram texto (rota `/v1/systemone` / `/decide`); CPU-only enforced (env `CUDA_VISIBLE_DEVICES=` + `-ngl 0`; julia `--device cpu`) e membros `&` de todos os sets (nunca evictam nem são evictados por lane de set).
 - `minicpm-ocr-1.0`: DSpark draft acoplado no cmd (não carrega standalone).
@@ -139,3 +142,4 @@ Os outros `.jinja` em
 | 2026-12-24 | Catalog reescrito com a frota atual (14 listados + 6 unlisted); seções de modelos de maio–outubro (gemma4, qwen3.5/3.6, gpt-oss, world, sensenova, kat-coder…) arquivadas em `models/_retired` / `_disabled` / `_removed` |
 | 2026-12-31 | 6 unlisted resolvidos: `glm-ocr` (honras, backup HD), `s5-nano-heretic`, `raon-1-nano`, `qwen38-flash-next-1m` → `_retired`; `nanbeige4.2-3b` e `whittle-45b` → git rm. Decision CPU-only (`d1-2b`, `julia-2`, `minicpm-ocr-jev`) ganham CPU enforced
 | 2026-12-31 | Imagem: `dreamlite2`, `kreamagine`, `qwen-image-2.1-turbo` entram (lanes `dreamlite2_lane`/`diffuse_lane`); **aposentados c/ honras**: `minicpm5-15b-a2.5b`, `minicpm5-1b`, `minicpm5-2b`, `minicpm-ocr-1.0`, `minicpm-ocr-jev` (dono; espaço p/ ideogram4-6) | + assento `&` nos 5 sets (fim do evict por judge call): frota 15 listados, 0 unlisted. |
+| 2027-01-02 | **Desinstalados** (dono; SSD apertado): `mistral-5-nano-95b-a7b` (Gordão), `kreamagine`, `qwen-image-2.1-turbo` + LoRAs qwen21 → `_retired/` com epitáfio; backup HD sha-provado. **Restaurado** `inkling-2-mini` (Strata 0.2.49 `strata-inkling` 0.101, DFlash-2). Set `heavy` = `(q435 | ink)`; `ink` evict 9; `tnn`/`krmg`/`q21t` fora. |
