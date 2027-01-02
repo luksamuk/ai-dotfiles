@@ -37,3 +37,5 @@ Rollback = copiar de volta pro caminho vivo e reiniciar a lane.
   --prefill-head-alias --short-read 0; DFlash-2 draft (spec 6, conf 0.35, tap block-input). Fonte viva:
   ~/git/Tundra/qwen4-apex.json (o fragment aponta pra la). Bench 02/jan (64 tok, N=3): decode 67/60/55 t/s
   (short/2,8K/10,9K) e prefill 1.044/1.180 vs Strata 40/40/43 e 1.037/1.193.
+  Apoio do Tundra (ngram IQ4_NL, mmproj-F16, dflash pack, cvec, expert-profile-40x256, dir-NHT):
+  ~/.llama-models/Qwen4-35B-A3B/tundra/ (movidos do ~/git/Tundra/models em 02/jan — peso de LLM mora em .llama-models).
