@@ -20,3 +20,13 @@ Rollback = copiar de volta pro caminho vivo e reiniciar a lane.
   Binario ncx do checkout ~/git/strata (build-nemochonk, v0.2.42). --ctx 204800, --kv q4_0, --cpu-experts 20,
   --vram-reserve-mib 256 em args; user_args = --vram-gib 4.9 --ram-gib 18 (24/dez noite: baixado de 5.1 -> 4.9 p/ aliviar VRAM; plano 4.53 de 4.90, pool 375, nvidia 84.2% no boot); env NCX_PAGEABLE_RAM_GIB=0 (24/dez noite, pos-teste: com 1,8 o residente ia a 91,5% de RAM; sem, 78-83%; custo ~22% no decode frio).
   Copia viva: ~/git/strata/terminal/strata-mistral-5-nano-95b-a7b.json (o fragment aponta pra la).
+
+- strata-inkling-2-mini-unc.json — 02/jan/2027 (reativacao, Strata v0.2.49): lane inkling-2-mini (VAL-APEX-I-MiniPlus V2.1
+  abliterated no strata-inkling 0.1.101, build-q4/src/inkling2). Pesos ~/.llama-models/inkling-2-mini-apex-unc/ (restaurados
+  do HD 02/jan, GGUF sha daa17967...). args: --max-context 131072, --kv auto (fp8), --vram-reserve-mib 2500, --chunk 416,
+  --ram-experts-gb 12, --parallel 1, --vision (Vision-v2). env: STRATA_INK_PIN_GB=12.
+  ATENCAO (v0.2.49): com --ram-experts-gb 6 o cap virou DURO e o excesso (1052 de 3072 experts) ia pro novo tier de
+  streaming SSD (#7169 "GGUF GPU+RAM+SSD streaming active") -> 9 t/s. Com 12 + STRATA_INK_PIN_GB=12 a arena fica
+  11,72 GB pinada (2881 host + 191 GPU, tier pool 0.65 GiB) -> 19 t/s decode no smoke 02/jan. Nao baixar o ram-experts-gb
+  pra <=10 sem conferir o log. Copia viva: ~/git/strata/terminal/strata-inkling-2-mini-unc.json (gitignored no repo do Strata;
+  o fragment aponta pra la).
